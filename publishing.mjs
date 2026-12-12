@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { field, guid, parseObject, Problem, text } from './quicker.mjs';
+import { interactiveSource } from './action-patch.mjs';
 
 function shareIdFor(accountId, itemId) {
   const hash = createHash('sha256').update(JSON.stringify([accountId.toLowerCase(), itemId])).digest();
@@ -58,71 +59,91 @@ function actionArtifact(item, raw) {
   return { action, payload };
 }
 
-export async function preparePublish(client, session, key) {
+export async function preparePublish(client, session, key, update) {
   const item = session.catalog?.items.get(key);
   if (!item) throw new Problem(404, '请先刷新目录并选择要发布的动作。');
   if (item.type !== 1) throw new Problem(422, '网页版发布目前支持 Quicker 2.x 动作。');
-  const { action, payload } = actionArtifact(item, await client.readItem(session, item));
+  const source = update ?? await interactiveSource(client, session, item);
+  const { action, payload } = actionArtifact(item, source.snapshot);
   const priorId = guid(field(field(action, 'sharedActionInfo'), 'sharedActionId'));
-  const id = priorId ?? shareIdFor(session.accountId, item.id);
+  if (update && (!guid(update.id) || (priorId && priorId !== update.id))) {
+    throw new Problem(409, '目标分享与账号动作的分享绑定不一致。');
+  }
+  const id = update?.id ?? priorId ?? shareIdFor(session.accountId, item.id);
   if (field(await client.capabilities(session), 'unifiedPublishing') !== true) {
     throw new Problem(422, '当前 Quicker 服务未启用统一发布。');
   }
   const remote = await client.publishingState(session, id);
-  if (priorId && !remote) {
+  if ((priorId || update) && !remote) {
     throw new Problem(422, '账号同步中记录的分享尚未接入统一发布，请先在桌面客户端核对。');
   }
   const revision = remote ? field(remote, 'latestRevision') : 0;
   const metadataVersion = remote ? field(remote, 'metadataVersion') : 0;
+  if (update && (revision < 1 || (field(remote, 'originalActionId') && guid(field(remote, 'originalActionId')) !== item.id)
+      || (update.expectedRevision !== undefined && update.expectedRevision !== revision))) {
+    throw new Problem(409, '远端分享的来源动作或修订号不匹配。');
+  }
   if (remote && (field(remote, 'asSubProgram') !== false || guid(field(remote, 'actionId')) !== id
       || !Number.isSafeInteger(revision) || !Number.isSafeInteger(metadataVersion))) {
     throw new Problem(422, '已有分享的资源类型或版本信息不匹配。');
   }
   const presentation = field(action, 'presentation');
   const minVersion = text(field(field(action, 'options'), 'minQuickerVersion'));
+  const limitation = field(remote, 'userLimitation') ?? 0;
+  if (![0, 1, 2].includes(limitation)) throw new Problem(422, '已有分享的使用限制无法识别。');
+  const bytes = Buffer.byteLength(payload);
+  const maxBytes = limitation === 2 ? 2_000_000 : 500_000;
+  if (bytes > maxBytes) throw new Problem(422, '动作正文超过 Quicker 发布大小限制。');
   const preview = {
     id,
     revision,
+    sourceKey: key,
+    sourceTitle: item.title,
+    bytes, maxBytes,
     title: text(field(remote, 'title') ?? field(presentation, 'title')) || item.title,
     description: text(field(remote, 'description') ?? field(presentation, 'description') ?? item.description),
     isPublic: field(remote, 'isPublic') === true,
     catalogRevision: item.revision,
+    dependencies: source.references.map(({ id, name, revision }) => ({ id, name, revision })),
+    artifactHash: createHash('sha256').update(payload).digest('hex'),
     draftId: randomUUID(),
   };
   session.draft = {
-    preview, payload, originalId: item.id, remote, metadataVersion,
+    preview, payload, originalId: item.id, remote, metadataVersion, references: source.references,
     minVersion: /^\d+(\.\d+){1,3}$/.test(minVersion) ? minVersion : null,
     icon: field(remote, 'icon') ?? field(presentation, 'icon') ?? null,
   };
   return preview;
 }
 
-export async function publish(client, session, input) {
+export function releaseBody(session, input, version) {
   const draft = session.draft;
   if (!draft || draft.preview.draftId !== input.draftId) {
     throw new Problem(409, '这个发布预览已失效，请重新准备。');
   }
   const title = text(input.title);
+  if (draft.references.length && input.includeDependencies !== true) {
+    throw new Problem(400, '请确认允许分享列出的公共子程序正文。');
+  }
   const description = text(input.description);
   const changeLog = text(input.changeLog);
-  const isPublic = input.isPublic === true;
+  if (input.isPublic !== undefined && typeof input.isPublic !== 'boolean') {
+    throw new Problem(400, '请检查分享范围。');
+  }
+  const isPublic = input.isPublic ?? draft.preview.isPublic;
   if (!title || title.length > 400 || description.length > 20_000 || changeLog.length > 2_000
       || (isPublic && !description) || (draft.preview.revision > 0 && !changeLog)) {
     throw new Problem(400, '请检查标题、说明和更新日志。公开分享需要说明，更新已有分享需要更新日志。');
   }
 
   const limitation = field(draft.remote, 'userLimitation') ?? 0;
-  if (![0, 1, 2].includes(limitation)) throw new Problem(422, '已有分享的使用限制无法识别。');
-  if (Buffer.byteLength(draft.payload) > (limitation === 2 ? 2_000_000 : 500_000)) {
-    throw new Problem(422, '动作正文超过 Quicker 发布大小限制。');
-  }
   const body = JSON.stringify({
     actionId: draft.preview.id,
     resourceType: 1,
     expectedLatestRevision: draft.preview.revision,
     idempotencyKey: draft.preview.draftId,
     changeLog: changeLog || null,
-    clientVersion: client.version,
+    clientVersion: version,
     minClientVersion: draft.minVersion,
     originalActionId: draft.originalId,
     metadata: {
@@ -140,6 +161,12 @@ export async function publish(client, session, input) {
   if (draft.body && body !== draft.body) {
     throw new Problem(400, '上次发布结果未确认。请以原内容重试，或重新准备以检查远端当前版本。');
   }
+  return body;
+}
+
+export async function publish(client, session, input) {
+  const body = releaseBody(session, input, client.version);
+  const draft = session.draft;
   draft.body = body;
   try {
     const result = await client.submitRelease(session, draft.body);

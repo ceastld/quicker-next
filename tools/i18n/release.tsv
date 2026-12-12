@@ -1,0 +1,65 @@
+分享预览	Share preview	共有プレビュー	공유 미리 보기
+发布来源	Source	公開元	게시 원본
+正文大小	Payload size	データサイズ	본문 크기
+只写回当前账号，不会发布分享。	Saves to this account only. Nothing will be published.	このアカウントだけに保存し、共有は公開しません。	현재 계정에만 저장하며 공유를 게시하지 않습니다.
+复制链接	Copy link	リンクをコピー	링크 복사
+确认分享内容和可见范围	Review the content and visibility	共有内容と公開範囲を確認	공유 내용과 공개 범위 확인
+公开	Public	公開	공개
+仅链接	Unlisted	リンク限定	링크 전용
+暂无说明	No description	説明なし	설명 없음
+发布的是已同步的云端版本。	The synced cloud version will be published.	同期済みのクラウド版を公開します。	동기화된 클라우드 버전을 게시합니다.
+更新已有分享时，请填写更新日志。	Enter a changelog to update this share.	共有を更新するには変更履歴を入力してください。	공유를 업데이트하려면 변경 기록을 입력하세요.
+必填	Required	必須	필수
+选填	Optional	任意	선택
+当前编辑尚未同步，本次仅发布云端原版。	Unsynced edits won't be included. Only the cloud version will be published.	未同期の編集は含めず、クラウド版だけを公開します。	미동기화 편집 내용을 제외하고 클라우드 원본만 게시합니다.
+结果暂未确认，请用原内容重试。	Result unconfirmed. Retry with the same content.	結果が未確認です。同じ内容で再試行してください。	결과를 확인하지 못했습니다. 같은 내용으로 다시 시도하세요.
+重试提交	Retry submission	再送信	제출 재시도
+链接已复制	Link copied	リンクをコピーしました	링크 복사됨
+请手动复制上方链接。	Copy the link above manually.	上のリンクを手動でコピーしてください。	위 링크를 직접 복사하세요.
+变更字段：{0}	Changed fields: {0}	変更した項目：{0}	변경된 필드: {0}
+内容已变化，请重新预览。	Content changed. Preview again.	内容が変わりました。再確認してください。	내용이 변경되었습니다. 다시 확인하세요.
+已保存到云端 r{0}	Saved to the cloud at r{0}	クラウドに r{0} として保存しました	클라우드에 r{0} 버전으로 저장했습니다
+正文格式无效或包含重复字段。	The content is invalid or contains duplicate fields.	本文の形式が無効か、項目が重複しています。	본문 형식이 잘못되었거나 필드가 중복되었습니다.
+不能更改身份、共享来源、保护设置或程序类型。	Identity, source, protection and program type must be preserved.	ID、共有元、保護設定、プログラムの種類は変更できません。	식별자, 공유 출처, 보호 설정 또는 프로그램 유형을 변경할 수 없습니다.
+无法确认正文保存结果，请刷新后核对云端版本。	Save unconfirmed. Refresh and check the cloud version.	保存を確認できません。更新してクラウド版を確認してください。	저장 결과를 확인할 수 없습니다. 새로 고침한 후 클라우드 버전을 확인하세요.
+正文与云端相同，无需保存。	The content is already up to date.	クラウド版と同じため、保存は不要です。	클라우드와 내용이 같아 저장할 필요가 없습니다.
+保存预览已过期，请重新确认。	Save preview expired. Review again.	保存プレビューの期限が切れました。再確認してください。	저장 미리 보기가 만료되었습니다. 다시 확인하세요.
+请检查分享范围。	Check the share visibility.	公開範囲を確認してください。	공유 공개 범위를 확인하세요.
+随动作分享的公共子程序	Global subprograms included in this share	共有に含まれるグローバルサブルーチン	공유에 포함되는 전역 하위 프로그램
+允许将以上子程序正文嵌入分享	Include the code of these subprograms in the share	上記のサブルーチンの内容を共有に含める	위 하위 프로그램의 코드를 공유에 포함
+发布格式	Format	公開形式	게시 형식
+复制 API 更新模板	Copy API update template	API 更新テンプレートをコピー	API 업데이트 템플릿 복사
+已复制预览请求，不含账号令牌。	Preview request copied without an account token.	アカウントトークンを含めずにプレビューリクエストをコピーしました。	계정 토큰 없이 미리 보기 요청을 복사했습니다.
+保存后打开发布预览	Open the share preview after saving	保存後に共有プレビューを開く	저장한 뒤 공유 미리 보기 열기
+重新预览	Review again	再プレビュー	다시 미리 보기
+新增变量	Variable added	変数を追加	변수 추가
+移除变量	Variable removed	変数を削除	변수 삭제
+修改变量	Variable edited	変数を変更	변수 수정
+已修改，共 {0} 步	Edited · {0} steps	変更済み、全 {0} ステップ	수정됨 · 총 {0}단계
+已修改	Edited	変更済み	수정됨
+执行步骤	Steps	実行ステップ	실행 단계
+右键菜单	Context menu	コンテキストメニュー	상황에 맞는 메뉴
+另有 {0} 项修改	{0} more changes	ほか {0} 件の変更	그 외 변경 {0}개
+请填写此项。	Enter a value for this field.	この項目を入力してください。	이 항목을 입력하세요.
+请核对随动作分享的子程序。	Review the included subprograms.	共有するサブルーチンを確認してください。	공유할 하위 프로그램을 확인하세요.
+刷新失败，请重试。	Could not refresh. Try again.	更新できませんでした。もう一度お試しください。	새로 고치지 못했습니다. 다시 시도하세요.
+动作已不存在。	The action no longer exists.	このアクションは存在しません。	작업이 더 이상 존재하지 않습니다.
+无法写入剪贴板。	Could not copy to the clipboard.	クリップボードにコピーできませんでした。	클립보드에 복사할 수 없습니다.
+版本已变化。重新预览会保留填写的文案。	The version changed. Your text will be kept when you review again.	バージョンが変わりました。再プレビュー時も入力したテキストは保持されます。	버전이 변경되었습니다. 다시 미리 볼 때 입력한 내용이 유지됩니다.
+保存已完成，发布预览失败。	Saved. Could not prepare the share preview.	保存しましたが、共有プレビューを作成できませんでした。	저장했지만 공유 미리 보기를 준비하지 못했습니다.
+请确认允许分享列出的公共子程序正文。	Confirm that the listed subprograms can be shared.	一覧のサブルーチンの共有を確認してください。	나열된 하위 프로그램 공유를 확인하세요.
+公共子程序包含来源绑定或分享限制，无法嵌入。	A linked or restricted global subprogram cannot be embedded.	リンクまたは共有制限のあるサブルーチンは埋め込めません。	원본 연결 또는 공유 제한이 있는 하위 프로그램은 포함할 수 없습니다.
+动作与依赖正文过大，无法准备分享。	The action and its dependencies are too large to share.	アクションと依存関係のサイズが共有上限を超えています。	작업과 종속 항목이 너무 커서 공유할 수 없습니다.
+公共子程序身份不匹配。	The global subprogram ID does not match.	グローバルサブルーチンの ID が一致しません。	전역 하위 프로그램 ID가 일치하지 않습니다.
+步骤嵌套过深。	Steps are nested too deeply.	ステップの入れ子が深すぎます。	단계의 중첩 수준이 너무 깊습니다.
+步骤列表格式错误。	Invalid step list.	ステップ一覧の形式が無効です。	단계 목록 형식이 잘못되었습니다.
+缺少步骤类型。	A step type is missing.	ステップの種類がありません。	단계 유형이 없습니다.
+无法核对动态子程序调用。	Dynamic subprogram calls cannot be verified.	動的サブルーチン呼び出しを確認できません。	동적 하위 프로그램 호출을 확인할 수 없습니다.
+子程序引用为空。	The subprogram reference is empty.	サブルーチン参照が空です。	하위 프로그램 참조가 비어 있습니다.
+子程序 ID 或名称缺失、重复或超出支持范围。	Check the subprogram IDs, names and nesting depth.	サブルーチンの ID、名前、階層を確認してください。	하위 프로그램 ID, 이름 및 중첩 수준을 확인하세요.
+子程序列表格式错误。	Invalid subprogram list.	サブルーチン一覧の形式が無効です。	하위 프로그램 목록 형식이 잘못되었습니다.
+公共子程序必须通过 GUID 引用。	Reference global subprograms by GUID.	グローバルサブルーチンは GUID で参照してください。	GUID로 전역 하위 프로그램을 참조하세요.
+子程序调用目标不唯一。	The subprogram call is ambiguous.	サブルーチンの呼び出し先を特定できません。	하위 프로그램 호출 대상이 명확하지 않습니다.
+动作引用的子程序不存在。	A referenced subprogram is missing.	参照先のサブルーチンが見つかりません。	참조한 하위 프로그램이 없습니다.
+存在无法从动作入口核实的子程序。	Some subprograms cannot be reached from the action.	アクションから到達できないサブルーチンがあります。	작업에서 접근할 수 없는 하위 프로그램이 있습니다.
+公共子程序引用不完整。	A global subprogram reference is incomplete.	グローバルサブルーチン参照が不完全です。	전역 하위 프로그램 참조가 불완전합니다.

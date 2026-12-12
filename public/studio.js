@@ -102,7 +102,7 @@ function buttonIcon(label, glyph, action, disabled = false) {
 
 export function createStudio(host, options) {
   const agentTargets = new WeakMap();
-  let documentSession;
+  let documentSession, cloudBaseline;
   let doc, model, scope, selected, selectedList, baseline, saved, storageKey, storageValue;
   let inspector, find, drag, slotIndex, lastInput, timeout;
   const undo = [];
@@ -193,6 +193,7 @@ export function createStudio(host, options) {
     canvas.setAttribute('aria-label', doc.type === 11 ? t('动作面板') : doc.composite ? t('步骤列表') : t('操作预览'));
     options.changed({ title: title(), icon: field(model.presentation, 'icon') || doc.item?.icon,
       type: doc.type, dirty: isDirty(), stored: Boolean(storageValue), storageKey,
+      cloudPending: cloudBaseline != null && cloudBaseline !== baseline,
       info: doc.type === 11 || doc.type === 3 ? resourceInfo(doc.type, doc.root) : undefined,
       outline: model.scopes?.slice(1).map(({ path, name, level, icon }) => ({ path, name, level, icon })) ?? [] });
   }
@@ -1153,6 +1154,7 @@ export function createStudio(host, options) {
     selected = scope?.steps[0]?.data;
     locate();
     baseline = saved = doc.serialize();
+    cloudBaseline = session.cloud ? (session.cloudBaseline ??= baseline) : null;
     pageOther = doc.type === 11 ? session.position?.pageOther ?? otherSettings(doc.root) : null;
     cloudLayout = doc.type === 11 ? session.position?.cloudLayout ?? pageLayoutKey(model) : null;
     page.reset(session.position?.pageCapacity);
@@ -1476,7 +1478,7 @@ export function createStudio(host, options) {
     const data = { content: baseline, position, storageValue };
     host.hidden = true;
     doc = model = scope = selected = selectedList = lastInput = drag = null;
-    saved = storageValue = baseline = null;
+    saved = storageValue = baseline = cloudBaseline = null;
     folded.clear();
     clearTimeout(timeout);
     byId('message').hidden = true;
@@ -1526,6 +1528,15 @@ export function createStudio(host, options) {
 
   return {
     suspend,
+    content: () => baseline,
+    acceptCloud(entry, content) {
+      const opened = openDocument(content, entry, options.catalog());
+      const next = opened.serialize();
+      doc.item = entry;
+      saved = cloudBaseline = next;
+      restore({ ...snapshot(), content: next });
+      return next;
+    },
     refreshLanguage,
     goScope,
     agentAvailable,

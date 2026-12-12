@@ -275,13 +275,15 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
   const pullCatalog = (session) => updateCatalog(session, { full: true });
   const refreshCatalog = (session, { force = false } = {}) => updateCatalog(session, { force });
 
-  // 三个入口限定可写类型，动作墓碑不能混在清理位置的批次里。
+  // 各入口限定可写类型，正文、动作墓碑和位置变更分别提交。
   async function savePanel(session, item, raw) {
     const [receipt] = await upload(session, [{ item, raw }], 'panel');
     return receipt;
   }
   const savePlacements = (session, changes) => upload(session, changes, 'placements');
   const deleteActions = (session, items) => upload(session, items, 'delete');
+  const savePrograms = (session, changes) => upload(session, changes, 'program');
+  const saveProgram = (session, change) => savePrograms(session, [change]);
 
   async function upload(session, changes, mode) {
     if (!text(session.token)) throw new Problem(401, 'Quicker 会话已失效，请重新登录。');
@@ -299,7 +301,7 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
       const item = mode === 'delete' ? change : change?.item;
       if (!item || ids.has(item.id)) throw new Problem(409, errors.conflict);
       ids.add(item.id);
-      updates.push(prepareUpdate(session.catalog, item, change.raw, mode, errors));
+      updates.push(prepareUpdate(session.catalog, item, change.raw, mode, errors, change.metadata));
     }
 
     try {
@@ -354,6 +356,8 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     refreshCatalog,
     savePanel,
     savePlacements,
+    saveProgram,
+    savePrograms,
     deleteActions,
     loadContents,
     readItem,
@@ -444,15 +448,19 @@ function checkPage(before, after) {
   if (!isDeepStrictEqual(original, next)) throw invalid();
 }
 
-function prepareUpdate(catalog, item, raw, mode, errors) {
+function prepareUpdate(catalog, item, raw, mode, errors, metadata) {
   const { type, id, revision } = item;
   const deleting = mode === 'delete';
-  const allowed = deleting ? type === 1 : type === 14 || (mode === 'placements' && type === 11);
+  const allowed = mode === 'program' ? type === 1 || type === 2
+    : deleting ? type === 1 : type === 14 || (mode === 'placements' && type === 11);
   const current = type === 14 ? catalog.panels.get(id) : catalog.items.get(itemKey(type, id));
   if (!allowed || !guid(id) || current !== item) throw new Problem(409, errors.conflict);
   const original = syncFields(item.sync, type, item.logicalId);
   if (!validRevision(revision) || !original) throw new Problem(409, errors.missing);
-  if (type === 14) {
+  if (mode === 'program') {
+    if (guid(field(parseObject(raw), 'id')) !== id || !parseObject(metadata)) throw new Problem(422, errors.missing);
+    original.ItemMetadata = metadata;
+  } else if (type === 14) {
     const sceneExe = text(field(parseObject(raw), 'sceneExe'));
     if (sceneExe.toLowerCase() !== item.logicalId.slice(6).toLowerCase()) {
       throw new Problem(422, '面板正文格式无效。');
@@ -694,7 +702,7 @@ function catalogWriter(catalog, previous) {
     if (!Number.isSafeInteger(revision) || revision < 0) throw new Problem(502, 'Quicker 返回了无效的条目版本。');
     const path = text(field(row, 'itemDataPath'));
     const panel = type === 14;
-    const writable = panel || type === 1 || type === 11;
+    const writable = panel || type === 1 || type === 2 || type === 11;
     const collection = panel ? panels : items;
     const key = panel ? id : itemKey(type, id);
     const old = collection.get(key);
@@ -724,7 +732,7 @@ function catalogWriter(catalog, previous) {
       }
       if (writable) item.sync = syncFields(row, type, logicalId, metadata);
       const references = field(row, 'referencedItems');
-      if (!writable || (!item.sync && references != null)) {
+      if (type === 2 || !writable || (!item.sync && references != null)) {
         item.references = references == null || typeof references === 'string' ? referenceIds(references) : null;
       }
     }

@@ -1,6 +1,6 @@
 # Quicker Next
 
-Quicker Next 是独立开发的 Quicker 版本。当前提供网页工作台，后续计划增加命令行客户端（CLI）。
+Quicker Next 是独立开发的 Quicker 版本。网页工作台和[命令行](#命令行)共用一套 [HTTP API](#http-api)。浏览、编辑已有动作与公共子程序、写回账号和发布兼容动作都不需要运行 Quicker.exe。
 
 在网页工作台中，你可以使用现有 Quicker 账号浏览云端动作、公共子程序、动作页和文本指令，整理面板与动作页，备份或删除个人动作，也可以将兼容的 Quicker 2.x 动作提交到 Quicker 分享。
 
@@ -12,6 +12,131 @@ Quicker Next 是独立开发的 Quicker 版本。当前提供网页工作台，�
 
 开发时先看[代码入口、定向测试与资源生成](AGENTS.md)。网页和服务端都在本仓库修改。桌面仓库 `../quickerorg/Quicker/` 仅供核对数据格式、交互行为和内置资源。
 
+## 命令行
+
+用 Node.js 22+ 在一个终端运行 `node cli.mjs serve` 或 `npm start`，另开终端执行 `node cli.mjs --help`。也可以用 `npm run cli -- list`。脚本请直接调用 `node cli.mjs`，业务命令成功时标准输出为 JSON，出错时标准错误输出 JSON，退出码非零。可选的 `npm link` 会注册 `quicker-next` 命令，旧版 .NET `quicker` 命令保持独立。
+
+**先用模拟账号试跑。** 用 `npm run demo` 启动独立的内存服务，打开 [模拟工作台](http://127.0.0.1:5098/?view=editor)，用临时令牌 `one-shot` 登录。命令行也可单独登录，两个客户端共享模拟数据。服务退出后数据清空。模拟发布只生成演示回执。
+
+```powershell
+$env:QUICKER_NEXT_SERVER = 'http://127.0.0.1:5098'
+'one-shot' | node cli.mjs login
+node cli.mjs whoami
+node cli.mjs list --type action
+node cli.mjs export "示例动作" --out action.json
+# 用编辑器修改 action.json 中的 itemData，例如 operationPayload.text
+$plan = node cli.mjs save action.json | ConvertFrom-Json
+$plan.preview
+# 确认预览后再执行。ticket 绑定会话，三分钟内只能应用一次
+node cli.mjs apply $plan.ticket --confirm
+
+node cli.mjs publish "示例动作" --out share.json
+# 检查或修改 title、description、changeLog、isPublic，再确认提交
+node cli.mjs submit share.json --confirm
+node cli.mjs logout
+Remove-Item Env:QUICKER_NEXT_SERVER
+```
+
+连接正式账号时默认使用本机服务 `http://127.0.0.1:5088`。执行 `node cli.mjs login` 后输入临时令牌，或 `node cli.mjs login --username 账号` 后输入密码。交互输入隐藏，也可从标准输入传入。CLI 不读取浏览器凭据。会话 Cookie 和会话标签按服务地址隔离在 `~/.quicker-next/`（可通过 `QUICKER_NEXT_HOME` 指定私有目录），请保护该目录，使用后执行 `logout`。服务重启或会话失效后需重新登录。
+
+- `list [关键词]` 可按 `--type action|subprogram|page|command` 过滤。导出支持资源键、ID 或完整名称。重名时用资源键。省略 `--out` 输出 JSON，指定文件时不覆盖已有文件。
+- `save` 只预览已有动作和公共子程序的正文修改。仅编辑 `itemData`，保留外层字段和原始数字精度。使用本项目的 `quicker-next.program.v1` 文件，旧 CLI 的导出请重新获取。版本冲突时重新导出并合并编辑。
+- `publish` 准备当前云端版本的分享文件。每个会话只保留最近一次发布预览。已有分享需要更新日志，公开分享需要说明。提交结果不确定时用同一文件重试，避免重复创建。不要提交导出文件、会话或分享草稿到 Git。
+- 如果预览给出 `dependencies`，先核对随动作一起发布的公共子程序及修订号，确认后在分享文件中将 `includeDependencies` 改为 `true`。任一依赖变化都需要重新预览。
+
+### 用示例演练批量更新
+
+先运行 `npm run demo`，另开一个 PowerShell 7 终端执行以下命令。示例 ID 只用于内存服务。可在工作台中用模拟登录令牌 `one-shot` 查看同一批数据，也可以在网页发布预览中点「复制 API 更新模板」取得真实动作对应的请求格式。
+
+```powershell
+$env:QUICKER_NEXT_SERVER = 'http://127.0.0.1:5098'
+$env:QUICKER_ACCOUNT_TOKEN = 'private-upstream-token'  # 只用于模拟服务
+$file = 'examples/updates/clip.json'
+$preview = node cli.mjs update $file | ConvertFrom-Json
+$preview.items | ForEach-Object { $_.details } | Format-Table
+$preview.actions | Select-Object actionId, shareRevision, hostVersion, launcherVersion
+# 核对预览后执行一次，两个入口共用的宿主版本只写回一次
+node cli.mjs update $file --mode publish --plan $preview.plan --confirm
+# 仅预览另一种按变量更新的方式
+node cli.mjs update examples/updates/raishot.json
+Remove-Item Env:QUICKER_ACCOUNT_TOKEN, Env:QUICKER_NEXT_SERVER
+```
+
+可直接修改 [Clip 批量示例](examples/updates/clip.json) 或 [RaiShot 变量示例](examples/updates/raishot.json) 的本地副本。使用真实服务时替换动作、分享 ID 和版本，确认依赖已可下载。模板默认 `preview`，网页复制的模板包含版本校验和填写的更新日志，没有账号令牌、动作正文或分享页文案。
+
+## HTTP API
+
+### 用账号令牌更新 V2 动作
+
+网页服务默认在 `5088` 提供此接口。也可独立运行 `node cli.mjs serve --api-only`，仅在本机 `5089` 端口提供动作更新，不打开网页会话库。此时在调用端设置 `$env:QUICKER_NEXT_SERVER = 'http://127.0.0.1:5089'`。
+
+启动 `npm start` 后，发布脚本直接请求 `POST /api/v1/actions/update`。只需在请求头传 `Authorization: Bearer <账号访问令牌>` 和 `Content-Type: application/json`。如使用临时登录令牌，可改用 `Authorization: QuickerToken <临时令牌>`，每次请求都会重新兑换。此入口不创建登录会话，拒绝 Origin 和 Cookie。令牌从凭据管理器注入，不放在文件、URL 或命令行参数里。
+
+例如，用 PowerShell 7 更新 RaiShot 的已有依赖版本。先将环境变量 `QUICKER_ACCOUNT_TOKEN`、`RAISHOT_ACTION_ID`、`RAISHOT_SHARE_ID` 分别绑定到账号访问令牌、账号内动作 ID、已有分享 ID。
+
+```powershell
+$uri = ($env:QUICKER_NEXT_SERVER ?? 'http://127.0.0.1:5088') + '/api/v1/actions/update'
+$headers = @{ Authorization = "Bearer $env:QUICKER_ACCOUNT_TOKEN" }
+$body = @{
+    actions = @(@{
+        actionId = $env:RAISHOT_ACTION_ID
+        sharedActionId = $env:RAISHOT_SHARE_ID
+        requireVariables = @{ package_name = 'cea.rustshot' }
+        defaults = @{ package_version = '0.4.18' }
+    })
+    changeLog = '更新截图程序依赖至 0.4.18'
+}
+$preview = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -NoProxy -MaximumRedirection 0 -ContentType 'application/json; charset=utf-8' -Body ($body | ConvertTo-Json -Depth 8)
+$preview.items
+```
+
+| `mode` | 行为 |
+|---|---|
+| `preview`（默认） | 只读取。返回条目、修改字段、修订号、分享范围及 `plan` |
+| `apply` | 保存并回读核对。只改账号可省略 `sharedActionId` 和 `changeLog` |
+| `publish` | 一次请求完成账号写回、回读和逐个更新已有分享。需要每项的 `sharedActionId` 和一份非空 `changeLog` |
+
+核对后可给上面的请求加 `$body.mode = 'publish'` 与 `$body.expectedPlan = $preview.plan` 再提交。也可将同一 JSON 写到 `update.json`，运行 `node cli.mjs update update.json`。CLI 执行写操作还要加 `--confirm`。API 支持直接指定模式，无需事先登录或取得票据。
+
+- `actions` 一次接收 1 至 20 个动作。每项需要 `actionId`，可选 `expectedRevision` 和 `expectedShareRevision`。可选的 `expectedPlan` 绑定请求内容、账号条目和分享版本，变更后返回 409。预览与执行只改模式及校验字段。
+- `requireVariables` 校验已有默认值，`defaults` 仅修改已有变量。按键合并变量用 `variables: [{ key, defaultValue, isLocked?, desc?, preserveDefault? }]`，默认值用字符串。`steps` 整体替换 V2 步骤。外观用 `presentation` 的 `title`、`description`、`icon`，右键菜单用 `contextMenuData`。未指定的字段保留。
+- Clip 每项可传 `"clipHost":{"version":"0.32.12.0","minimumLauncherVersion":"0.31.14.1","command":"clip toggle","updateGlobals":true}`。校验 Rust 入口和启动器后只更新可达的 CeaCore_Run、ClipHost 的 `rust_version`。允许更新公共子程序会影响同账号下使用它们的其他动作。发布副本将静态 `%%GUID` 调用转成内嵌子程序，账号内仍保留引用。
+- 传入分享 ID 就会先校验现有分享。保留分享页文案、图标和可见范围，仅提交原生 2.x 制品。不能通过此接口新建分享。脚本、旧版兼容载荷、受保护和无法解析依赖的发布会在写回前停止。
+- 成功返回 `account`、`revisions`（写操作）和 `published`。相同账号内容跳过写入。账号同步和各次发布无法一起回滚。失败时先检查 `progress.account`、`progress.published` 和 `progress.pendingShare`，结果不明时先核对远端版本。相同发布正文和日志会复用幂等键。
+- `items[].details` 按子程序列出变量增删改、嵌套步骤数量及外观字段，超过 32 项用 `omitted` 给出剩余项数。已知的数字版本变量另有 `beforeVersion`、`afterVersion`。其余变量不返回默认值。每个分享给出依赖清单和发布正文的 SHA-256 摘要 `artifactHash`。
+
+### 中断后只续发未完成的分享
+
+账号写回已核实、分享提交中断时，API 的错误响应会提供 `progress.recovery`。它只包括未收到成功回执的动作和版本条件，不包含原来的修改指令。可直接将它作为预览请求，补上原来的 `changeLog`。复核后再传 `mode: "publish"` 与本次预览的 `expectedPlan`。若连账号保存结果也未确认，不会提供续发请求。
+
+命令行可在首次执行时通过 `2> partial.json` 把错误响应写到新文件。下例中的 `$file` 是原始请求文件。续发即使读取了 `publish` 模式的文件也默认先预览。
+
+```powershell
+$rest = node cli.mjs update $file --resume partial.json | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0 -and $rest.plan) {
+    $rest.actions
+    node cli.mjs update $file --resume partial.json --mode publish --plan $rest.plan --confirm
+}
+```
+
+续发会核对账号动作修订号、分享修订号、分享信息版本和已写回的发布内容摘要。若回执丢失但远端实际已成功，或其他人修改了依赖，版本不一致会返回 409。此时请核对远端记录，再决定是否需要新的发布。
+
+### 工作台会话接口
+
+命令行可直接执行 `node cli.mjs api /api/catalog` 或 `node cli.mjs api /api/program/prepare --body request.json`。请求体可用 `--body -` 从标准输入读取。除刷新和预览外，POST 命令需显式加 `--confirm`。
+
+自己写客户端时，用 `POST /api/login` 提交 `{"token":"临时令牌"}`，保留返回的会话 Cookie 和 `X-Quicker-Session` 标签，在后续请求中同时发送。POST 需带 `Content-Type: application/json` 和与服务地址一致的 `Origin`。客户端示例见 [共享操作](public/workspace-api.js) 与 [命令行传输](cli.mjs)。
+
+| 操作 | 请求 | 关键字段 |
+|---|---|---|
+| 刷新目录 | `POST /api/catalog/refresh` | 请求 `{}`，从返回的 `items` 中取得 `key`、`etag` |
+| 读正文 | `GET /api/item?view=designer&key=…&etag=…` | `content` 为 JSON 字符串，`truncated` 为真时勿用于编辑 |
+| 保存预览 | `POST /api/program/prepare` | 提交 `key`、`etag`、`content`，返回 `ticket` 和 `preview` |
+| 账号写回 | `POST /api/program/apply` | 提交 `ticket`、`confirmed: true`，核对回读的 `entry` 和 `content` |
+| 分享预览 | `POST /api/publish/prepare` | 提交 `key`、`etag`，返回 `draftId`、分享版本、可见性及正文大小 |
+| 发布分享 | `POST /api/publish/submit` | 提交 `draftId`、`title`、`description`、`changeLog`、`isPublic`，返回 `id`、`revision`、`url` |
+| 退出 | `POST /api/logout` | 请求 `{}`，撤销当前会话 |
+
 ## 使用工作台
 
 1. 默认进入 Agent 首页，直接描述需求或添加现有动作作为上下文。点左侧「编辑器」进入[编辑工作区](https://quicker.alinko.cc/?view=editor)，展开「资源管理」可按动作、子程序、动作页、文本指令筛选。在可编辑的组合动作或子程序上点对话图标或按 Alt+Enter，可以将其添加到 Agent 对话。按 Ctrl+K 可跨分类搜索资源、已打开文档和本机草稿，按 Enter 打开。侧栏「编辑器」旁的加号菜单可创建新文档。未登录时可体验示例。右上角主题菜单可选浅色、深色或跟随系统，默认为跟随系统，选择保存在当前浏览器。
@@ -19,7 +144,8 @@ Quicker Next 是独立开发的 Quicker 版本。当前提供网页工作台，�
 3. 单击云端条目在当前页预览，双击、按 Enter 或编辑后固定标签。通过文档工具栏中的「云端详情」查看原始版本、下载 JSON 或准备发布。
 4. 点流程中的加号，或按 /、Ctrl+Space 调出步骤补全框，搜索模块或子程序，用方向键选择，再按 Enter 或 Tab 插入。点「交给 Agent」可把输入的需求和插入位置带到对话中，发送前可以继续编辑。选中步骤按 Ctrl+Enter 可交给 Agent 修改。单击步骤在右栏调整参数，变量选择器可按名称、类型、分组或说明搜索。「新建并绑定变量」会沿用搜索栏中的名称。双击弹窗编辑，右键查看可用操作。按 A 或 B 在当前步骤前后插入，按 F1 查看快捷键。点击「打开」进入对应子程序。变量可移到右侧，点击变量旁的放大镜可查找引用。
 5. 切换文档会临时保留选中位置和撤销记录。刷新网页前请用「保存草稿」保存到本机，或「导出」下载编辑后的 JSON。侧栏底部可「导入 JSON」或打开「本机草稿」。登录过期后若仍有未保存的编辑，请先保存或导出，再点「重新登录」。
-6. 在动作详情里点击「准备发布」，核对所用的云端版本和目标分享，填写标题、说明和更新日志后再点「确认提交」。新分享默认不公开列入动作库，已有分享默认沿用其可见范围。发布成功后显示分享地址和版本。
+6. 编辑已有云端动作或公共子程序后，点「保存到云端」，核对变更清单。勾选「保存后打开发布预览」只会在保存成功后进入下一步，发布仍需单独确认。「保存草稿」只保存在浏览器。
+7. 在已同步的动作编辑器点「发布动作」，或从「云端详情」点「准备发布」。核对发布来源、分享 ID、正文大小、可见范围和随动作分享的子程序，填写标题、说明与更新日志，查看预览后点「确认提交」。首次分享默认仅链接可见。版本冲突时点「重新预览」，保留自己填写的文案，重新核对最新版本和范围。成功后可复制链接或下一次更新的 API 模板。
 
 ## 界面语言
 
@@ -61,9 +187,9 @@ Quicker Next 是独立开发的 Quicker 版本。当前提供网页工作台，�
 - [动作页](https://quicker.alinko.cc/?view=pages)按关联程序分组。双击动作进入设计器，双击空位或按 F2 选择动作。拖动可交换位置，也可以从左侧资源管理拖入。支持多选、反选、批量移除和整理空位。「保存到云端」只同步现有动作页的动作位置和排列方式，移除位置会保留动作本体。其他设置留在本机草稿。页面名称属于同步元数据，导出的正文只包含原生动作页数据。
 - [文本指令](https://quicker.alinko.cc/?view=commands)按分组浏览，触发设置和操作参数可分开编辑。网页只呈现配置，不执行指令或启动本机程序。未随目录同步正文的条目在首次打开后补全分组。
 
-- Sync V5 返回混合条目。目录提供动作、公共子程序、动作页和文本指令。同步后服务端会补读场景面板和动作页，使用程序元数据中的名称，向网页返回展示所需的分组及动作引用。账号设置和面板原文不会进入目录或下载接口。只允许保存可核实的 v2 场景面板、动作页布局和明确选择的动作删除。预览和提交时分别校验版本，确认凭据绑定会话、三分钟有效且只能提交一次。旧缓存缺少写入或引用检查信息时，首次相关操作会重新拉取目录。执行和调试依赖桌面客户端。
+- Sync V5 目录提供动作、公共子程序、动作页和文本指令。账号设置和面板原文不会进入目录或下载接口。账号写入支持已有动作和公共子程序的正文、可核实的 v2 场景面板、动作页布局和明确选择的动作删除。预览和提交时分别校验版本，保存和删除凭据绑定会话、三分钟有效且只能提交一次。写回保留条目身份、共享来源和保护字段。执行和调试仍依赖桌面客户端。
 - 目录可显示 Font Awesome Free、Quicker 内置图标、Iconify、Quicker 图标 CDN 和 Icons8 图标。不受支持的图标使用类型图标代替。
-- 网页发布支持能够直接生成原生 2.x 制品的动作。带脚本、旧版兼容载荷、外部公共子程序依赖或来源限制的动作，以及公共子程序的发布，请使用 Quicker 桌面端。
+- 网页发布支持原生 2.x 动作及可解析的静态 `%%GUID` 子程序调用。发布副本嵌入依赖，账号动作仍保留原引用。动态调用、脚本、旧版兼容载荷、来源限制和独立发布公共子程序仍需桌面端处理。
 - 发布使用云端原版动作，写入 Quicker 分享服务。对于首次从发布台创建的分享，发布台会从账号和动作 ID 计算稳定的分享 ID，后续发布时沿用同一目标。桌面端已记录的分享优先使用现有 ID。
 - 手动保存的草稿保留在浏览器本地存储中，可在「本机草稿」中删除。安装实例的同步设备标识保存在本地 **.data/device-id**。
 

@@ -13,6 +13,8 @@ import { agentHomeView, createAgentHome } from './agent-home.js';
 import { createAlinkoLink } from './alinko.js';
 import { locale, localizedCatalog, preferredLanguage, setLocale, staticLabels, t } from './i18n.js';
 import { languagePicker } from './language.js';
+import { createWorkspaceApi } from './workspace-api.js';
+import { bindRelease } from './release.js';
 
 const translatePage = staticLabels(document);
 await setLocale(preferredLanguage()).catch(() => false);
@@ -21,7 +23,7 @@ document.dispatchEvent(new Event('languagechange'));
 
 const element = (id) => document.getElementById(id);
 const loginForm = element('login-form');
-const publishForm = element('publish-form');
+const workspaceApi = createWorkspaceApi(api);
 const dialog = element('publish-dialog');
 const state = {
   user: null, offline: false, items: [], selected: null, draft: null, syncedAt: null,
@@ -31,7 +33,7 @@ const state = {
 };
 let syncError = '';
 const loadSubprogram = createSubprogramLoader(state, (item, current) => serialize(() =>
-  current() ? api('/api/item?' + new URLSearchParams({ key: item.key, etag: item.etag ?? '', view: 'designer' })) : null));
+  current() ? workspaceApi.item(item) : null));
 const designer = createDesigner(element('viewer'), {
   loadSubprogram: (key) => loadSubprogram(key, false),
   items: () => state.items, open: (key) => openItem(key, { linked: true }), stage: () => state.viewerStage,
@@ -381,6 +383,9 @@ function changeMode() {
   const result = state.cache.get(state.selected?.key);
   element('view-item').hidden = !state.active?.cloud || !state.selected || state.offline || !result
     || state.active.key !== cloudKey(state.selected);
+  const editable = !element('view-item').hidden && !state.active.latest && !state.active.removed;
+  element('program-cloud').hidden = !editable || ![1, 2].includes(state.selected.type) || !state.active.cloudPending;
+  element('publish-open').hidden = !editable || state.selected.type !== 1 || state.active.cloudPending;
   element('edit-item').hidden = !result || result.truncated || Boolean(state.active);
 }
 
@@ -637,9 +642,7 @@ async function attachResource(entry) {
     const selected = session?.item ?? entry;
     const item = state.items.find((row) => row.key === selected.key && row.etag === selected.etag);
     if (!owner || !item) throw changed();
-    const result = state.cache.get(item.key) ?? await serialize(() => api('/api/item?' + new URLSearchParams({
-      key: item.key, etag: item.etag, view: 'designer',
-    })));
+    const result = state.cache.get(item.key) ?? await serialize(() => workspaceApi.item(item));
     if (owner !== state.session || !state.items.includes(item)) throw changed();
     if (result.truncated) throw new Error(t('当前流程超过设计器的完整编辑上限，请下载原始 JSON。'));
     session ??= { key: cloudKey(item), cloud: true, item, content: result.content };
@@ -909,7 +912,8 @@ async function api(path, body) {
     syncStatus(data.error || t('同步已停止'));
   }
   if (data?.refresh && result.status === 409) sync.wake();
-  if (!result.ok) throw new Error(data?.error || (result.status === 429 ? t('请求过于频繁，请稍后重试。') : t('请求失败。')));
+  if (!result.ok) throw Object.assign(new Error(data?.error || (result.status === 429 ? t('请求过于频繁，请稍后重试。') : t('请求失败。'))),
+    { status: result.status });
   if (!data) throw new Error(t('无法读取服务器返回的数据。'));
   if (path === '/api/login' || path === '/api/session') {
     data.session = result.headers.get('X-Quicker-Session') || '';
@@ -1171,9 +1175,7 @@ function readSelected(edit = false, keepDetails = false) {
   serialize(async () => {
     if (version !== state.readVersion) return;
     try {
-      const result = await api('/api/item?' + new URLSearchParams({
-        key: item.key, etag: item.etag ?? '', view: 'designer',
-      }));
+      const result = await workspaceApi.item(item);
       if (version !== state.readVersion) return;
       if (state.cache.size === 5) state.cache.delete(state.cache.keys().next().value);
       state.cache.set(item.key, result);
@@ -1240,7 +1242,7 @@ loginForm.addEventListener('submit', (event) => {
   loginForm.elements.password.value = '';
   loginForm.elements.token.value = '';
   run(event.submitter, t('正在登录…'), async () => {
-    const result = await api('/api/login', credentials);
+    const result = await workspaceApi.login(credentials);
     setUser(result.user, result.session);
     useAccountModel(result.agent);
     clearCloud();
@@ -1255,14 +1257,14 @@ element('logout').addEventListener('click', (event) => {
   if (state.offline) {
     setUser(null);
     run(event.currentTarget, t('正在连接…'), async () => {
-      const current = await api('/api/session');
+      const current = await workspaceApi.session();
       if (current.user) await restoreSession(current);
       else element('show-login').click();
     });
     return;
   }
   run(event.currentTarget, t('正在退出…'), async () => {
-    await serialize(() => api('/api/logout', {}));
+    await serialize(workspaceApi.logout);
     setUser(null);
   });
 });
@@ -1272,7 +1274,7 @@ async function restoreSession(result) {
   useAccountModel(result.agent);
   if (!result.user) return;
   try {
-    if (result.syncedAt) setCatalog(await api('/api/catalog'), preferredType());
+    if (result.syncedAt) setCatalog(await workspaceApi.catalog(), preferredType());
     else clearCloud();
   } finally {
     if (state.user === result.user && !state.offline) sync.start();
@@ -1288,7 +1290,7 @@ function refreshCatalog(auto) {
       const request = { version: state.version, auto };
       if (state.reconnect) request.reconnect = true;
       state.reconnect = false;
-      const result = await api('/api/catalog/refresh', request);
+      const result = await workspaceApi.refresh(request);
       if (user !== state.user || state.offline) return null;
       setCatalog(result, preferredType(), !auto);
       return true;
@@ -1322,70 +1324,38 @@ element('back').addEventListener('click', () => {
   if (previous) openItem(previous);
 });
 
-function updateVisibility() {
-  const isPublic = publishForm.elements.isPublic.checked;
-  publishForm.elements.description.required = isPublic;
-  element('publish-visibility').textContent = isPublic
-    ? t('公开分享会进入 Quicker 动作库的审核流程。')
-    : t('此分享不会列入公开动作库，请妥善保管分享链接。');
-}
-
-element('prepare').addEventListener('click', (event) => {
-  const selected = state.selected;
-  if (!selected) return;
-  run(event.currentTarget, t('正在准备…'), async () => {
-    const draft = await serialize(() => selected === state.selected
-      ? api('/api/publish/prepare', { key: selected.key, etag: selected.etag }) : null);
-    if (!draft || selected !== state.selected) return;
-    state.draft = draft;
-    publishForm.reset();
-    publishForm.elements.title.value = draft.title;
-    publishForm.elements.description.value = draft.description;
-    publishForm.elements.isPublic.checked = draft.isPublic;
-    publishForm.elements.changeLog.required = draft.revision > 0;
-    element('publish-title').textContent = draft.revision ? t('更新分享') : t('新建分享');
-    const context = draft.revision ? t('已有分享 r{0}', draft.revision) : t('新分享');
-    element('publish-context').textContent = t('{0} · 云端动作 r{1} · {2}', context, draft.catalogRevision, draft.id);
-    updateVisibility();
-    showNotice('publish-notice', '');
-    dialog.showModal();
-  });
-});
-
-publishForm.elements.isPublic.addEventListener('change', updateVisibility);
-element('cancel-publish').addEventListener('click', () => dialog.close());
-dialog.addEventListener('close', () => { state.draft = null; });
-dialog.addEventListener('cancel', (event) => {
-  if (publishForm.querySelector('[type="submit"]').disabled) event.preventDefault();
-});
-
-publishForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const draft = state.draft;
-  if (!draft) return;
-  const fields = Object.fromEntries(new FormData(publishForm));
-  const close = element('cancel-publish');
-  run(event.submitter, t('正在提交…'), async () => {
-    close.disabled = true;
-    try {
-      const result = await serialize(() => api('/api/publish/submit', {
-        draftId: draft.draftId, title: fields.title, description: fields.description,
-        changeLog: fields.changeLog, isPublic: fields.isPublic === 'on',
-      }));
-      state.draft = null;
-      dialog.close();
-      element('release-message').textContent = t('已提交分享 r{0}', result.revision);
-      element('release-link').href = result.url;
-      element('release-result').hidden = false;
-    } finally {
-      close.disabled = false;
-    }
-  }, 'publish-notice');
+bindRelease({
+  refresh: () => refreshCatalog(false),
+  api: workspaceApi, state, studio, icon, run, serialize, showNotice, cloudKey,
+  saved(session, { catalog, entry, content }) {
+    setCatalog(catalog);
+    if (session !== state.active || session.item?.key !== entry.key) return;
+    state.documents.delete(session.key);
+    session.item = state.selected = entry;
+    Object.assign(session, { key: cloudKey(entry), latest: null, removed: false, preview: false, content });
+    state.documents.set(session.key, session);
+    const result = { content, truncated: false };
+    state.cache.set(entry.key, result);
+    session.cloudBaseline = studio.acceptCloud(entry, content);
+    applyBody(entry, result, false, true);
+    element('detail-title').textContent = entry.title;
+    element('detail-meta').textContent = 'r' + entry.revision;
+    element('detail-meta').title = t('同步版本 r{0} · {1}', entry.revision, entry.id);
+    element('detail-description').textContent = entry.description;
+    element('detail-icon').replaceChildren(icon(entry.icon, kinds[entry.type].icon, 'large'));
+    element('release-result').hidden = true;
+    element('release-link').removeAttribute('href');
+    element('download').href = '/api/item?' + new URLSearchParams({
+      key: entry.key, etag: entry.etag, session: state.session, download: '1',
+    });
+    renderList();
+    showNotice('notice', t('已保存到云端 r{0}', entry.revision));
+  },
 });
 
 run(null, '', async () => {
   const [result, catalog] = await Promise.all([
-    api('/api/session'),
+    workspaceApi.session(),
     fetch('/assets/step-catalog.json').then((response) => response.ok ? response.json() : {}).catch(() => ({})),
     loadIconAssets(),
   ]);

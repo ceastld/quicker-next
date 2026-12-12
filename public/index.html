@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/agent-picker.css">
   <link rel="stylesheet" href="/agent-preview.css">
   <script src="/app.js" type="module"></script>
+  <link rel="stylesheet" href="/release.css">
 </head>
 <body>
   <header class="topbar">
@@ -184,6 +185,8 @@
               <button class="st-tool" id="st-redo" title="重做 (Ctrl+Y)" aria-label="重做"><span data-ui-icon="fa:Solid_Redo"></span></button>
               <span class="st-divider"></span>
               <button class="st-tool" id="view-item" aria-controls="detail" aria-label="云端详情" title="查看云端原版和发布选项" hidden><span data-ui-icon="fa:Solid_Cloud"></span><span>云端详情</span></button>
+              <button class="st-tool" id="program-cloud" aria-label="保存到云端" title="保存到云端" hidden><span data-ui-icon="fa:Solid_CloudUploadAlt"></span><span>保存到云端</span></button>
+              <button class="st-tool" id="publish-open" aria-label="发布动作" title="发布动作" hidden><span data-ui-icon="fa:Solid_ShareAlt"></span><span>发布动作</span></button>
               <button class="st-tool" id="st-export" aria-label="导出 JSON" title="导出 JSON"><span data-ui-icon="fa:Solid_Download"></span><span>导出</span></button>
               <button class="st-tool st-save" id="st-save" title="保存在此浏览器 (Ctrl+S)" aria-label="保存草稿"><span data-ui-icon="fa:Solid_Save"></span><span>保存草稿</span></button>
             </div>
@@ -305,21 +308,54 @@
   </main>
   <dialog id="studio-dialog" aria-labelledby="st-dialog-title"></dialog>
   <dialog id="publish-dialog" aria-labelledby="publish-title">
+    <header class="release-head">
+      <div><h2 id="publish-title">发布动作</h2><p id="publish-context"></p></div>
+      <button class="button text-button" id="cancel-publish" type="button" aria-label="关闭"><span data-ui-icon="fa:Solid_Times"></span></button>
+    </header>
     <form id="publish-form" method="post" action="/api/publish/submit">
-      <div class="dialog-header">
-        <div><h2 id="publish-title">发布动作</h2><p class="muted" id="publish-context"></p></div>
-        <button class="button text-button" id="cancel-publish" type="button">关闭</button>
+      <div class="release-grid">
+        <div class="release-fields">
+          <label><span class="release-caption"><span>分享标题</span><small id="title-count" aria-hidden="true"></small></span>
+            <input name="title" required maxlength="400" autocomplete="off"></label>
+          <label><span class="release-caption"><span>说明</span><small id="description-count" aria-hidden="true"></small></span>
+            <textarea name="description" rows="4" maxlength="20000"></textarea></label>
+          <label><span class="release-caption"><span>更新日志</span><small id="log-count" aria-hidden="true"></small></span>
+            <textarea name="changeLog" rows="3" maxlength="2000"></textarea></label>
+          <label class="checkbox"><input type="checkbox" name="isPublic" aria-describedby="publish-visibility">公开分享到 Quicker 动作库</label>
+          <p id="publish-visibility"></p>
+          <section id="release-deps" hidden>
+            <strong>随动作分享的公共子程序</strong>
+            <ul id="dependency-list"></ul>
+            <label class="checkbox"><input type="checkbox" name="includeDependencies">允许将以上子程序正文嵌入分享</label>
+          </section>
+        </div>
+        <aside class="release-preview">
+          <div class="release-preview-title"><h3>分享预览</h3><span id="release-badge"></span></div>
+          <div class="release-card">
+            <div><span id="release-icon"></span><strong id="preview-name"></strong></div>
+            <p id="preview-description"></p>
+            <section id="preview-changes"><strong>更新日志</strong><p id="preview-log"></p></section>
+          </div>
+          <dl><dt>发布来源</dt><dd id="release-source"></dd><dt>发布格式</dt><dd>Quicker V2</dd><dt>正文大小</dt><dd id="release-bytes"></dd></dl>
+          <progress id="release-size" aria-label="正文大小"></progress>
+          <div class="release-id"><span>分享 ID</span><code id="release-id"></code></div>
+          <button class="button text-button copy-request" type="button" id="copy-request" hidden><span data-ui-icon="fa:Solid_Copy"></span><span>复制 API 更新模板</span></button>
+          <span class="request-status" id="request-status" role="status"></span>
+        </aside>
       </div>
-      <div class="form-fields">
-        <label>分享标题 <input name="title" required maxlength="400"></label>
-        <label>说明 <textarea name="description" rows="3" maxlength="20000"></textarea></label>
-        <label>更新日志 <textarea name="changeLog" rows="3" maxlength="2000"></textarea></label>
-        <label class="checkbox"><input type="checkbox" name="isPublic"> 公开分享到 Quicker 动作库</label>
-      </div>
-      <p class="muted" id="publish-visibility"></p>
-      <p class="notice" id="publish-notice" role="status" hidden></p>
-      <div class="dialog-footer"><button class="button primary" type="submit">确认提交</button></div>
+      <footer class="release-actions"><span id="release-hint"></span><button class="button secondary" type="button" id="reload-release" hidden>重新预览</button><button class="button primary" type="submit">确认提交</button></footer>
     </form>
+    <section id="save-preview" hidden><p id="save-summary"></p><p id="save-fields"></p>
+      <ul id="save-changes"></ul>
+      <label class="checkbox" id="publish-next"><input type="checkbox" id="publish-after-save">保存后打开发布预览</label>
+      <footer class="release-actions"><span>只写回当前账号，不会发布分享。</span><button id="confirm-cloud" class="button primary" type="button">保存到云端</button></footer>
+    </section>
+    <section id="publish-success" hidden>
+      <p id="success-revision"></p><a id="success-url" target="_blank" rel="noopener noreferrer"></a>
+      <button class="button text-button copy-request" type="button" id="success-request"><span data-ui-icon="fa:Solid_Copy"></span><span>复制 API 更新模板</span></button>
+      <footer class="release-actions"><span id="copy-status" role="status"></span><button class="button secondary" id="copy-share" type="button">复制链接</button></footer>
+    </section>
+    <p class="notice" id="publish-notice" role="status" hidden></p>
   </dialog>
 </body>
 </html>

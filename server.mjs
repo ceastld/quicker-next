@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { realpathSync } from 'node:fs';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { cacheClient, catalogResponse, outdated, refresh, requireItem } from './cache.mjs';
@@ -13,11 +14,16 @@ import { loadScenes, managementView } from './scenes.mjs';
 import { panelCommand } from './panel-service.mjs';
 import { pageCommand } from './page-service.mjs';
 import { actionCommand } from './action-service.mjs';
+import { programCommand } from './program-service.mjs';
+import { updateActions } from './action-update.mjs';
 import { openAgentAccounts } from './agent-accounts.mjs';
 import { relayPingStream } from './pingstream.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
+  ['/workspace-api.js', ['workspace-api.js', 'text/javascript; charset=utf-8']],
+  ['/release.js', ['release.js', 'text/javascript; charset=utf-8']],
+  ['/release.css', ['release.css', 'text/css; charset=utf-8']],
   ['/i18n.js', ['i18n.js', 'text/javascript; charset=utf-8']],
   ['/language.js', ['language.js', 'text/javascript; charset=utf-8']],
   ['/alinko.js', ['alinko.js', 'text/javascript; charset=utf-8']],
@@ -170,7 +176,7 @@ async function readJson(request, maxBytes = 128 * 1024) {
   }
 }
 
-export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch } = {}) {
+export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch, apiOnly = false } = {}) {
   const client = cacheClient(source);
   const store = sessionStore(vault);
   const loginAttempts = [];
@@ -251,12 +257,12 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         if (!result.skipped) session.catalog.scenes = result;
         return url.searchParams.get('manage') === '1' ? managementView(result) : result;
       }
-      const edit = /^\/api\/(panel|page|actions)\/(prepare|apply)$/.exec(path);
+      const edit = /^\/api\/(panel|page|actions|program)\/(prepare|apply)$/.exec(path);
       if (post && edit) {
         if (!session.tag || request.headers['x-quicker-session'] !== session.tag) {
           throw new Problem(403, '当前浏览器已切换账号，请重新打开工作台。');
         }
-        const command = { panel: panelCommand, page: pageCommand, actions: actionCommand }[edit[1]];
+        const command = { panel: panelCommand, page: pageCommand, actions: actionCommand, program: programCommand }[edit[1]];
         return await command(client, session, edit[2], input);
       }
       if (get && path === '/api/item') {
@@ -285,6 +291,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         if (draft && draft.preview.draftId === input.draftId && !draft.body) {
           await refresh(client, session);
           requireItem(session, '1:' + draft.originalId, draft.sourceTag);
+            for (const ref of draft.references) requireItem(session, '2:' + ref.id, ref.etag);
         }
         // 上次回执丢失时仍由发布层校验并重放完全相同的幂等请求。
         return await publish(client, session, input);
@@ -311,6 +318,14 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
 
     try {
       if (request.headers.host !== host) throw new Problem(403, '请使用配置的站点地址打开网页。');
+      if (request.method === 'POST' && request.url === '/api/v1/actions/update') {
+        if (['origin', 'cookie', 'x-quicker-session', 'sec-fetch-site'].some((h) => h in request.headers)) {
+          throw new Problem(403, '动作自动化接口只接受独立的令牌请求。');
+        }
+        const input = await readJson(request, 5 * 1024 * 1024);
+        return json(response, 200, await updateActions(client, request.headers.authorization, input));
+      }
+      if (apiOnly) throw new Problem(404, '此服务只提供 V2 动作更新接口。');
       if (request.method === 'POST' && request.headers.origin !== origin) {
         throw new Problem(403, '请求必须来自当前网页。');
       }
@@ -345,7 +360,8 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         });
         return await relayPingStream(request, response, path, origin, config, modelFetch);
       }
-      const input = request.method === 'POST' ? await readJson(request, path === '/api/page/prepare' ? 512 * 1024 : undefined) : null;
+      const limit = path === '/api/program/prepare' ? 5 * 1024 * 1024 : path === '/api/page/prepare' ? 512 * 1024 : undefined;
+      const input = request.method === 'POST' ? await readJson(request, limit) : null;
       const result = await store.run(sessionId, (session) => dispatch(request, response, url, sessionId, session, input));
       if (typeof result === 'string') return response.end(result);
       return json(response, 200, result);
@@ -354,6 +370,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
       if (error instanceof Problem) {
         return json(response, error.status, {
           error: error.message,
+          ...(error.progress ? { progress: error.progress } : {}),
           ...(error.refresh ? { refresh: true } : {}),
           ...(error instanceof SyncStopped ? { clearCatalog: true } : {}),
         });
@@ -396,18 +413,26 @@ function invalidDevice() {
   throw new Error('设备 ID 文件无效。请检查 .data/device-id。');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.PORT ?? '5088');
+export async function startWorkspaceServer({ apiOnly = false } = {}) {
+  const port = Number(process.env.PORT ?? (apiOnly ? '5089' : '5088'));
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT 必须是有效端口号。');
   const localOrigin = 'http://127.0.0.1:' + port;
-  const origin = new URL(process.env.QUICKER_WEB_ORIGIN ?? localOrigin);
+  const origin = new URL(apiOnly ? localOrigin : process.env.QUICKER_WEB_ORIGIN ?? localOrigin);
   if (origin.href !== origin.origin + '/' || (origin.protocol !== 'https:' && origin.origin !== localOrigin)) {
     throw new Error('QUICKER_WEB_ORIGIN 必须是完整的 HTTPS 源或默认回环地址。');
   }
   const client = createQuickerClient({ deviceId: await loadDevice(), version: process.env.QUICKER_CLIENT_VERSION });
+  if (apiOnly) {
+    return createWebServer(client, localOrigin, { apiOnly })
+      .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + localOrigin + '/api/v1/actions/update'));
+  }
   const viewerStage = process.env.QUICKER_VIEWER_STAGE === '1' ? 1 : 2;
   const vault = await openVault(new URL('./.data/sessions/', import.meta.url), origin.origin);
   const agents = await openAgentAccounts(origin.origin);
-  createWebServer(client, origin.origin, { vault, agents, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
+  return createWebServer(client, origin.origin, { vault, agents, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
     .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + origin.origin));
+}
+
+if (import.meta.main ?? (process.argv[1] && process.argv[1] !== '-' && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href)) {
+  await startWorkspaceServer();
 }

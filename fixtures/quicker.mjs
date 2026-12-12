@@ -91,12 +91,17 @@ export function createMockQuicker() {
       return shares.has(id) ? ok(shares.get(id)) : failed(1003, '找不到分享', 404);
     }
     if (path === '/api/v2/shared-action-releases' && request.method === 'POST') {
-      if (options.conflict) return failed(1004, '版本冲突', 409);
+      if (options.conflict || options.conflictId === input.actionId) return failed(1004, '版本冲突', 409);
       if (receipts.has(input.idempotencyKey)) return ok(receipts.get(input.idempotencyKey));
+      const current = shares.get(input.actionId);
+      if ((current?.latestRevision ?? 0) !== input.expectedLatestRevision
+          || (current?.metadataVersion ?? 0) !== input.metadata.expectedMetadataVersion) {
+        return failed(1004, '版本冲突', 409);
+      }
       const revision = input.expectedLatestRevision + 1;
       const receipt = { actionId: input.actionId, revision };
       receipts.set(input.idempotencyKey, receipt);
-      shares.set(input.actionId, { ...input.metadata, actionId: input.actionId,
+      shares.set(input.actionId, { ...input.metadata, actionId: input.actionId, originalActionId: input.originalActionId,
         asSubProgram: false, latestRevision: revision, metadataVersion: revision });
       if (options.loseReceipt) {
         options.loseReceipt = false;
@@ -106,5 +111,5 @@ export function createMockQuicker() {
     }
     return failed(1003, '意外的请求', 404);
   }
-  return { fetcher, seen, options };
+  return { fetcher, seen, options, shares };
 }

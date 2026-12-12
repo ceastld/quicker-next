@@ -3,10 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "quicker-next": "./cli.mjs"
+  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "cli": "node cli.mjs",
+    "demo": "node tools/demo.mjs",
     "build:agent": "node tools/build-agent.mjs",
     "build:i18n": "node tools/build-i18n.mjs",
     "build:syntax": "node tools/build-syntax.mjs",

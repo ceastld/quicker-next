@@ -1,8 +1,14 @@
 # Quicker Next 开发指南
 
-`quicker-next` 是独立版本 Quicker 的主开发仓库。现阶段交付网页工作台，CLI 属于后续计划。功能、修复和回归测试都在这里完成。桌面仓库 `../quickerorg/Quicker/` 仅供按需查阅。
+`quicker-next` 是独立版本 Quicker 的主开发仓库。网页、CLI 和 HTTP API 一起维护。功能、修复和回归测试都在这里完成。桌面仓库 `../quickerorg/Quicker/` 仅供按需查阅。
 
-网页使用浏览器原生 ES 模块和 CSS，服务端用 Node.js。开发不依赖本机 Quicker、Headless Host 或 Vite。下文命令和目录对应当前的网页工作台。
+网页使用浏览器原生 ES 模块和 CSS，CLI 和服务端用 Node.js。开发不依赖本机 Quicker、Headless Host 或 Vite。
+
+## 统一开发
+
+- 业务逻辑、版本校验和写入确认放服务端。浏览器和 CLI 使用 `public/workspace-api.js` 的共享操作，只各自处理交互、会话传输和输出。新增能力先实现 HTTP 接口，再按需增加命令与网页入口。
+- `npm run demo` 启动本机模拟服务。CLI 用 `node cli.mjs --help`，登录、保存、发布示例和 HTTP 约定见 [README](README.md#命令行)。
+- 跨端回归用 `node --test test/workspace-api.test.mjs test/workflow.test.mjs`。修改写回逻辑时覆盖过期版本、会话隔离、受保护字段和回读不一致。保存与发布分别确认。
 
 ## 开始开发
 
@@ -16,6 +22,8 @@
 
 | 功能 | 实现入口 | 相关测试 |
 |---|---|---|
+| 命令行、云端保存、动作分享 | `cli.mjs`、`workspace-api.js`、`program-service.mjs`、`release.js`、`publishing.mjs` | `workspace-api.test.mjs`、`workflow.test.mjs` |
+| 令牌更新 V2 动作、发布脚本 | `action-update.mjs`、`action-patch.mjs`、`program-changes.mjs`，请求样例见 `examples/updates/` | `action-update.test.mjs`、`workspace-api.test.mjs` |
 | Agent 首页、对话与方案 | `agent-home.js`、`agent.js`、`agent-plan.js`、`agent/engine.mjs` | `agent-home.test.mjs`、`agent-engine.test.mjs` |
 | 资源目录与云端同步 | `explorer.js`、`sync.js`、`cache.mjs`、`quicker.mjs` | `workspace.test.mjs`、`incremental.test.mjs` |
 | 动作、子程序、步骤参数 | `designer.js`、`studio.js`、`studio-model.js`、`parameter-fields.js` | `studio.test.mjs`、`parameter-fields.test.mjs` |

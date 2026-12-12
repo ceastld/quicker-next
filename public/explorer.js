@@ -60,24 +60,39 @@ export function createExplorer(container, actions) {
   const preferences = button('explorer-view');
 
   preferences.setAttribute('aria-expanded', 'false');
-  toolbar.append(searchBox, preferences);
-  const options = el('div', 'explorer-options');
+  preferences.setAttribute('aria-haspopup', 'dialog');
+  const options = el('div', 'explorer-options explorer-popup');
+  options.setAttribute('role', 'dialog');
+  options.hidden = true;
+  toolbar.append(searchBox, preferences, options);
+  function field(label, ...controls) {
+    const row = el('label', 'explorer-field');
+    const name = el('span');
+    choiceLabels.push(() => { name.textContent = t(label); });
+    row.append(name, ...controls);
+    return row;
+  }
   const group = choices('目录分组', [['none', '不分组'], ['tag', '按标签分组']]);
   const sort = choices('目录排序', [['updated', '最近编辑'], ['name', '名称排序']]);
-  options.hidden = true;
-  options.append(group, sort);
   const actionGroup = choices('动作分组方式', [
     ['sceneGroup', '场景与分组'], ['scene', '按场景'], ['none', '不分组'], ['tag', '按标签'], ['edited', '编辑时间'],
   ]);
   const actionSort = choices('动作排序', [['panel', '面板顺序'], ['updated', '最近编辑'], ['name', '名称排序']]);
+  const groupField = field('分组', group, actionGroup);
   const uncategorized = el('label', 'scene-uncategorized');
   const includeFree = el('input');
   includeFree.type = 'checkbox';
   includeFree.checked = true;
   const uncategorizedLabel = el('span');
   uncategorized.append(includeFree, uncategorizedLabel);
-  options.append(actionGroup, actionSort, uncategorized);
   const sceneFilters = createSceneFilters(filterList, actions.retryScenes);
+  // 加载失败与重试提示留在侧栏，不随弹层收起。
+  const sceneNote = el('div', 'explorer-alert');
+  sceneNote.append(sceneFilters.bar.querySelector('.scene-note'));
+  const filterTitle = el('div', 'explorer-popup-title');
+  choiceLabels.push(() => { filterTitle.textContent = t('筛选'); });
+  const restore = button('explorer-restore');
+  options.append(groupField, field('排序', sort, actionSort), uncategorized, filterTitle, sceneFilters.bar, restore);
   const summary = el('div', 'scene-summary');
   const summaryLabel = el('span');
   summaryLabel.setAttribute('role', 'status');
@@ -111,7 +126,7 @@ export function createExplorer(container, actions) {
   empty.setAttribute('role', 'status');
   const more = button('explorer-more');
   list.append(tree, empty, more);
-  container.replaceChildren(segments, toolbar, options, sceneFilters.bar, summary, list);
+  container.replaceChildren(segments, toolbar, sceneNote, summary, list);
 
   let type = 1;
   let query = '';
@@ -151,10 +166,7 @@ export function createExplorer(container, actions) {
     sceneFilters.update(data, items);
     const choice = sceneFilters.get();
     const filtered = Boolean(choice.scene || choice.group || choice.pinned || query || !includeFree.checked);
-    // 场景筛选默认收在漏斗按钮里；已生效的筛选或需要重试的加载错误保持可见。
     const sceneFilterActive = Boolean(choice.scene || choice.group || choice.pinned);
-    const sceneAlert = !sceneFilters.bar.querySelector('.scene-note button')?.hidden;
-    sceneFilters.bar.hidden = options.hidden && !sceneFilterActive && !sceneAlert;
     summary.hidden = !filtered;
     const grouping = sceneFilters.ready() ? actionGroup.value : 'none';
     const spec = { ...choice, grouping, order: actionSort.value, query, includeUnplaced: includeFree.checked };
@@ -220,17 +232,40 @@ export function createExplorer(container, actions) {
     search.setAttribute('aria-label', t('搜索目录'));
     preferences.title = t('分组与排序');
     preferences.setAttribute('aria-label', preferences.title);
+    options.setAttribute('aria-label', preferences.title);
     uncategorizedLabel.textContent = t('显示未分类');
+    restore.textContent = t('恢复默认');
     clear.textContent = t('清除筛选');
     segments.setAttribute('aria-label', t('资源类型'));
     for (const tab of segments.children) tab.textContent = kinds[tab.dataset.kind].name;
   }
   localizeControls();
 
-  preferences.onclick = () => {
-    options.hidden = !options.hidden;
-    preferences.setAttribute('aria-expanded', String(!options.hidden));
-    render();
+  function showOptions(open) {
+    options.hidden = !open;
+    preferences.setAttribute('aria-expanded', String(open));
+  }
+  preferences.onclick = () => showOptions(options.hidden);
+  function pickerOpen(node) {
+    try { return node.matches(':open'); } catch { return false; }
+  }
+  options.onkeydown = (event) => {
+    if (event.key !== 'Escape' || pickerOpen(event.target)) return;
+    event.stopPropagation();
+    showOptions(false);
+    preferences.focus();
+  };
+  document.addEventListener('pointerdown', (event) => {
+    if (!options.hidden && !options.contains(event.target) && !preferences.contains(event.target)) showOptions(false);
+  });
+  restore.onclick = () => {
+    sceneFilters.clear();
+    actionGroup.value = 'sceneGroup';
+    actionSort.value = 'panel';
+    group.value = 'none';
+    sort.value = 'updated';
+    includeFree.checked = true;
+    includeFree.onchange();
   };
   sort.onchange = group.onchange = filterList;
   search.oncompositionstart = () => {
@@ -417,10 +452,11 @@ export function createExplorer(container, actions) {
     }
     search.placeholder = type === 1 ? t('搜索动作、场景或分组') : t('筛选{0}…', kinds[type].name);
     search.title = type === 1 ? t('搜索名称、说明、场景、分组、标签或 ID') : t('搜索名称、说明、标签或 ID');
-    actionGroup.hidden = actionSort.hidden = uncategorized.hidden = sceneFilters.bar.hidden = summary.hidden
-      = expandAll.hidden = type !== 1;
+    actionGroup.hidden = actionSort.hidden = uncategorized.hidden = filterTitle.hidden = sceneFilters.bar.hidden
+      = sceneNote.hidden = summary.hidden = expandAll.hidden = type !== 1;
     sort.hidden = type === 1;
     group.hidden = type !== 2;
+    groupField.hidden = type === 11 || type === 3;
     tree.setAttribute('aria-label', kinds[type].name);
     if (type === 1) return renderActions(items, selectedKey, revealKey, changed);
     preferences.classList.toggle('custom', group.value !== 'none' || sort.value !== 'updated');
@@ -509,8 +545,7 @@ export function createExplorer(container, actions) {
     expanded.clear();
     group.value = 'none';
     sort.value = 'updated';
-    options.hidden = true;
-    preferences.setAttribute('aria-expanded', 'false');
+    showOptions(false);
     selectType(1);
   }
 

@@ -96,7 +96,7 @@ export function catalogResponse(catalog, version) {
   return { ...result, items: Array.from(catalog.items.values(), summary) };
 }
 
-export async function refresh(client, session, { auto = false, reconnect = false } = {}) {
+export async function refresh(client, session, { auto = false, reconnect = false, full = false } = {}) {
   const previous = session.catalog;
   const now = Date.now();
   const force = !auto || session.restored || !previous || now - previous.verifiedAt >= deviceInterval;
@@ -105,9 +105,9 @@ export async function refresh(client, session, { auto = false, reconnect = false
     const interval = previous.baseline && previous.generation ? checkInterval : deviceInterval;
     if (now - previous.checkedAt < interval) return;
   }
-  const next = await client.refreshCatalog(session, { force });
+  const next = full ? await client.pullCatalog(session) : await client.refreshCatalog(session, { force });
   // 轻量检查只更新本机检查时间，不推进服务器的增量基线。
-  if (previous && next.items === previous.items && next.panels === previous.panels
+  if (previous && next.referenceIndex === previous.referenceIndex && next.items === previous.items && next.panels === previous.panels
       && next.baseline === previous.baseline && next.sceneNames === previous.sceneNames && !next.rebuilt) {
     previous.checkedAt = Date.now();
     if (force) previous.verifiedAt = previous.checkedAt;
@@ -167,6 +167,8 @@ export function cacheClient(source) {
   }
   return {
     ...source, loadContents,
+    // 账号设置只在清理引用时临时解析，不进入可下载的正文缓存。
+    loadReferences: (session, rows) => source.loadContents(session, rows),
     async readItem(session, item) {
       if (item.data || !item.path) return source.readItem(session, item);
       const [data] = await loadContents(session, [item]);
@@ -184,7 +186,7 @@ export function snapshot(session) {
   return {
     format: cacheFormat, accountId: session.accountId,
     catalog: { generation, baseline, syncedAt, checkedAt, verifiedAt, version, scenesVersion, items,
-      panels, sceneNames, sceneNameKeys, bodies, bodyBytes },
+      panels, sceneNames, sceneNameKeys, bodies, bodyBytes, referenceIndex: session.catalog.referenceIndex },
   };
 }
 
@@ -195,5 +197,11 @@ export function restoredCatalog(session, value) {
       || !Number.isFinite(catalog.verifiedAt) || !Number.isSafeInteger(catalog.bodyBytes)
       || catalog.bodyBytes < 0 || catalog.bodyBytes > maxBodyBytes
       || !['items', 'panels', 'sceneNames', 'sceneNameKeys', 'bodies'].every((key) => catalog[key] instanceof Map)) return null;
+  // 旧设置索引只含 GUID。保留可浏览目录，首次删除前再完整拉取，补齐按名称调用的依赖。
+  if (catalog.referenceIndex instanceof Map) {
+    for (const row of catalog.referenceIndex.values()) {
+      if (row?.references !== null && !Array.isArray(row?.nameHashes)) return { ...catalog, referenceIndex: undefined };
+    }
+  }
   return catalog;
 }

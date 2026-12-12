@@ -21,22 +21,6 @@
   align-items: start;
 
 }
-.workspace:not(.catalog-open) .catalog, #catalog-shade { display: none; }
-@media (min-width: 880px) {
-  .catalog-open .columns { grid-template-columns: min(var(--catalog-width, 243px), 28vw) minmax(0, 1fr); }
-}
-@media (max-width: 879px) {
-  .catalog-open .catalog { position: fixed; left: 0; width: min(305px, 85vw); z-index: 10; box-shadow: 4px 8px 20px var(--shadow-floating); }
-  .catalog-open #catalog-shade {
-    display: block;
-    position: fixed;
-    inset: var(--topbar-height) 0 0;
-    z-index: 9;
-    background: var(--drawer-backdrop);
-    border: 0;
-    border-radius: 0;
-  }
-}
 .local-files {
   display: flex; gap: 5px; padding: 8px; flex: none; border-top: 1px solid var(--line);
 }
@@ -107,23 +91,6 @@
 #documents .dirty .close-document:not(:hover)::after {
   content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
 }
-.pane-tabs { display: flex; flex: none; height: 42px; padding: 0 10px; gap: 10px; border-bottom: 1px solid var(--line); }
-.pane-tabs button {
-  flex: 1;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-.pane-tabs button[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
-.pane-tabs button:disabled { cursor: default; }
 #resource-pane, #cloud-catalog { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 
 .pane-resizer { position: absolute; right: -3px; width: 6px; top: 0; bottom: 0; z-index: 4; cursor: col-resize; touch-action: none; }
@@ -140,19 +107,6 @@
   #documents li { min-width: 86px; max-width: 144px; padding-left: 7px; }
   #documents .document-tab { gap: 5px; font-size: 12px; }
   #documents .close-document { margin-left: 2px; }
-}
-.catalog {
-  position: sticky;
-  top: var(--topbar-height);
-  max-height: calc(100dvh - var(--topbar-height));
-  height: calc(100dvh - var(--topbar-height));
-  display: flex;
-  flex-flow: column;
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
-  overflow: visible;
-  scrollbar-color: var(--scrollbar) transparent;
-  scrollbar-width: thin;
 }
 .catalog-heading {
   display: flex;

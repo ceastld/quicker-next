@@ -327,7 +327,7 @@ export function createExplorer(container, actions) {
   }
 
   function createRow() {
-    const node = button('explorer-row');
+    const node = el('div', 'explorer-row');
     node.setAttribute('role', 'treeitem');
     const arrow = el('span', 'explorer-arrow');
     arrow.append(icon('fa:Solid_ChevronRight', '', 'ui-icon'));
@@ -335,6 +335,12 @@ export function createExplorer(container, actions) {
     const meta = el('span', 'explorer-meta');
     const control = { node, label, meta, arrow };
     node.append(arrow, label, meta);
+    node.ondragstart = (event) => {
+      if (!actions.drag?.(control.row.item?.key)) return event.preventDefault();
+      event.dataTransfer.effectAllowed = 'copy';
+      event.dataTransfer.setData('text/plain', control.row.label);
+    };
+    node.ondragend = () => actions.drag?.(null);
     node.onfocus = () => {
       const previous = controls.get(focusedId);
       if (previous) previous.node.tabIndex = -1;
@@ -349,10 +355,17 @@ export function createExplorer(container, actions) {
     };
     node.ondblclick = (event) => {
       const { row } = control;
+      if (control.attach?.contains(event.target)) return;
       if (row.item && !row.child && !arrow.contains(event.target)) activate(row, true);
     };
     node.onkeydown = (event) => {
       const { row } = control;
+      if (event.target !== node) return;
+      if (event.altKey && event.key === 'Enter' && control.attach) {
+        event.preventDefault();
+        if (!event.repeat) control.attach.click();
+        return;
+      }
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         if (!event.repeat) activate(row, event.key === 'Enter');
@@ -383,6 +396,27 @@ export function createExplorer(container, actions) {
   function updateRow(row, selected) {
     const control = controls.get(row.id) ?? createRow();
     const { node, label, arrow, meta } = control;
+    node.draggable = !row.child && row.item?.type === 1 && Boolean(actions.canDrag?.());
+    if (actions.attach && row.item && !row.child && [1, 2].includes(row.item.type)) {
+      if (!control.attach) {
+        const attach = button('explorer-attach');
+        attach.tabIndex = -1;
+        attach.append(icon('fa:Regular_CommentDots', '', 'ui-icon'));
+        attach.onclick = (event) => {
+          event.stopPropagation();
+          if (event.detail <= 1) actions.attach(control.row.item.key);
+        };
+        node.append(attach);
+        control.attach = attach;
+        node.setAttribute('aria-keyshortcuts', 'Alt+Enter');
+      }
+      control.attach.title = t('添加到 Agent 对话') + ' (Alt+Enter)';
+      control.attach.setAttribute('aria-label', t('将「{0}」添加到对话', row.label));
+    } else if (control.attach) {
+      control.attach.remove();
+      control.attach = null;
+      node.removeAttribute('aria-keyshortcuts');
+    }
     const glyph = row.glyph || (row.item ? kinds[row.child ? 2 : row.item.type].icon : 'fa:Solid_Folder');
     if (control.glyph !== glyph) {
       control.picture?.remove();

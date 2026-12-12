@@ -1,0 +1,21 @@
+选择颜色	Choose a color	色を選択	색상 선택
+常用颜色	Common colors	よく使う色	자주 쓰는 색상
+选择字体	Choose a font	フォントを選択	글꼴 선택
+常用字体	Common fonts	よく使うフォント	자주 쓰는 글꼴
+编辑坐标	Edit coordinates	座標を編集	좌표 편집
+编辑区域	Edit region	範囲を編集	영역 편집
+颜色值	Color value	色の値	색상 값
+隐藏边框	Hide border	枠線を非表示	테두리 숨기기
+不透明度（0–255）	Opacity (0–255)	不透明度（0～255）	불투명도(0–255)
+字体预览	Font preview	フォントのプレビュー	글꼴 미리보기
+预览使用浏览器可用的字体。	Preview uses fonts available in this browser.	プレビューにはブラウザーで利用できるフォントを使用します。	이 브라우저에서 사용할 수 있는 글꼴로 미리 봅니다.
+多个字体按优先顺序用英文逗号分隔。	Separate fonts with commas in order of preference.	優先順にフォント名を半角コンマで区切ります。	우선순위에 따라 글꼴 이름을 쉼표로 구분하세요.
+左边界	Left	左端	왼쪽
+上边界	Top	上端	위쪽
+右边界	Right	右端	오른쪽
+下边界	Bottom	下端	아래쪽
+{0} 的单位	Unit for {0}	{0} の単位	{0} 단위
+像素坐标请填写整数。	Enter whole numbers for pixel coordinates.	ピクセル座標は整数で入力してください。	픽셀 좌표는 정수로 입력하세요.
+像素坐标请填写整数，百分比可用小数。	Use whole numbers for pixels. Percentages can include decimals.	ピクセル座標は整数、パーセントは小数でも入力できます。	픽셀 좌표는 정수로 입력하세요. 백분율에는 소수도 사용할 수 있습니다.
+原始值	Original value	元の値	원래 값
+请检查区域的左右边界和上下边界。	Check the left, right, top and bottom edges of the region.	範囲の左右端と上下端を確認してください。	영역의 좌우 및 상하 경계를 확인하세요.

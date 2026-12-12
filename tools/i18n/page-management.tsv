@@ -1,0 +1,20 @@
+仅修改当前动作页副本，不会删除动作本身。	Only this page copy changes. The actions themselves are kept.	このアクションページのコピーのみを変更します。アクション自体は削除されません。	이 액션 페이지의 사본만 변경합니다. 액션 자체는 삭제되지 않습니다.
+清空当前动作页？	Clear this action page?	このアクションページを空にしますか？	이 액션 페이지를 비울까요?
+移除选中位置？	Remove the selected entries?	選択した項目を取り除きますか？	선택한 항목을 제거할까요?
+移除 {0} 项	Remove ({0})	{0} 件を外す	{0}개 제거
+将从此页移除 {0} 项。	Entries to remove from this page: {0}.	このページから {0} 件を取り除きます。	이 페이지에서 {0}개 항목을 제거합니다.
+其中有 {0} 个未同步的动作。	Unsynced actions in this selection: {0}.	未同期のアクションが {0} 件含まれます。	동기화되지 않은 액션이 {0}개 포함되어 있습니다.
+移除	Remove	外す	제거
+完成	Done	完了	완료
+多选	Select	複数選択	다중 선택
+全选	Select all	すべて選択	전체 선택
+反选	Invert	選択反転	선택 반전
+替换	Replace	置換	교체
+添加	Add	追加	추가
+整理空位	Compact	詰める	빈칸 정리
+按原顺序向前挪动动作，将空位集中到末尾。	Keep the action order and move all empty slots to the end.	アクションの順序を保ったまま空き枠を末尾にまとめます。	액션 순서를 유지하면서 빈칸을 모두 끝으로 옮깁니다.
+Shift 连选 · Delete 移除 · Esc 退出多选	Shift for a range · Delete to remove · Esc to exit	Shift で範囲選択 · Delete で外す · Esc で終了	Shift 범위 선택 · Delete 제거 · Esc 종료
+管理动作位置	Manage action slots	アクションの配置を管理	액션 위치 관리
+已选 {0} 项	{0} selected	{0} 件を選択中	{0}개 선택됨
+退出多选	Exit selection mode	複数選択を終了	다중 선택 종료
+请先退出多选，再添加或替换动作。	Exit selection mode before adding or replacing an action.	アクションの追加や置換をするには、複数選択を終了してください。	액션을 추가하거나 교체하려면 먼저 다중 선택을 종료하세요.

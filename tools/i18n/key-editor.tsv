@@ -1,0 +1,35 @@
+选择按键	Choose keys	キーを選択	키 선택
+请选择按键	Select a key	キーを選んでください	키를 선택하세요
+清空按键	Clear keys	キーをクリア	키 지우기
+录入按键	Record keys	キー入力	키 입력
+等待按键…	Listening…	入力待ち…	키 입력 대기 중…
+按下组合键以替换当前选择。Esc 取消录入，系统占用的键可在下方点选。	Press a shortcut to replace your selection. Esc cancels recording. Use the keyboard below for reserved keys.	キーを押して現在の選択を置き換えます。Esc で中止できます。予約済みキーは下で選択してください。	단축키를 눌러 현재 선택을 바꾸세요. Esc로 입력을 취소하고 시스템 예약 키는 아래에서 선택하세요.
+当前格式无法表示这个按键，请从下方选择。	This format does not support that key. Choose one below.	この形式では使えないキーです。下から選んでください。	이 형식에서는 해당 키를 사용할 수 없습니다. 아래에서 선택하세요.
+请再选择一个主键	Select a main key	メインキーを選択してください	기본 키를 선택하세요
+可选择多个按键，再点一次移除。留空时等待任意键。	Select one or more keys. Click again to remove. Leave empty to wait for any key.	複数選択できます。再度押すと解除します。空欄の場合は任意のキーを待ちます。	여러 키를 선택할 수 있습니다. 다시 누르면 해제됩니다. 비워 두면 모든 키를 기다립니다.
+选择需要同时按住的修饰键。	Choose the modifiers to hold together.	同時に押す修飾キーを選択します。	함께 누를 보조 키를 선택하세요.
+选择一个按键。鼠标按键在扩展区。	Choose one key. Mouse buttons are under More keys.	キーを1つ選択します。マウスボタンは「その他のキー」にあります。	키 한 개를 선택하세요. 마우스 버튼은 추가 키에 있습니다.
+选择修饰键和一个主键。	Choose modifiers and a single main key.	修飾キーとメインキーを1つ選択します。	보조 키와 기본 키 한 개를 선택하세요.
+先选修饰键，再依次点选主键。点击上方按键可移除。	Choose modifiers, then click keys in order. Click a key above to remove it.	修飾キーを選び、続けてキーを順に押します。上のキーを押すと削除できます。	보조 키를 선택한 후 기본 키를 순서대로 누르세요. 위의 키를 누르면 삭제됩니다.
+当前内容为自定义格式，应用后将替换原值。	The current value uses a custom format. Applying will replace it.	現在の値は独自の形式です。適用すると元の値を置き換えます。	현재 값은 사용자 지정 형식입니다. 적용하면 원래 값이 대체됩니다.
+搜索按键或键码	Search keys or key codes	キー名・キーコードを検索	키 또는 키 코드 검색
+扩展按键	More keys	その他のキー	추가 키
+没有匹配的按键	No matching keys	該当するキーはありません	일치하는 키가 없습니다
+手动填写	Edit raw value	値を直接入力	직접 입력
+插入按键	Insert keys	キーを挿入	키 삽입
+在光标处插入或替换选中的文本	Insert at the cursor or replace the selected text	カーソル位置に挿入、または選択範囲を置換	커서 위치에 삽입하거나 선택한 텍스트 바꾸기
+间隔时间（毫秒）	Interval (ms)	間隔（ミリ秒）	간격(밀리초)
+按住时长（毫秒，-1 使用默认值）	Hold time (ms, -1 for default)	押下時間（ミリ秒、-1 で既定値）	누르고 있는 시간(밀리초, 기본값 -1)
+正在读取子程序参数…	Loading subprogram parameters…	サブプログラムの引数を読み込み中…	하위 프로그램 매개변수 불러오는 중…
+未取得子程序定义，已显示原参数名。	Subprogram definition unavailable. Showing parameter keys.	サブプログラムの定義を取得できないため、元の引数名を表示します。	하위 프로그램 정의를 가져올 수 없어 원래 매개변수 이름을 표시합니다.
+发送快捷键	Send shortcut	ショートカットを送信	단축키 보내기
+键盘输入	Keyboard input	キーボード入力	키보드 입력
+移除 {0}	Remove {0}	{0} を削除	{0} 삭제
+重复次数	Repeat count	繰り返し回数	반복 횟수
+下拉选项	Dropdown options	ドロップダウンの選択肢	드롭다운 옵션
+仅允许选择	Only allow listed options	選択肢のみ許可	목록에서만 선택
+多行输入	Multiline input	複数行入力	여러 줄 입력
+必填	Required	必須	필수
+输入参数选项	Input parameter options	入力引数の設定	입력 매개변수 옵션
+每行一项，按“显示名|值”填写。	One per line, in the format “Label|Value”.	「表示名|値」の形式で1行に1項目を入力します。	한 줄에 하나씩 ‘표시 이름|값’ 형식으로 입력하세요.
+调用子程序时显示，留空使用变量名。	Shown when calling this subprogram. Leave blank to use the variable name.	サブプログラムの呼び出し時に表示します。空欄の場合は変数名を使用します。	하위 프로그램을 호출할 때 표시됩니다. 비워 두면 변수 이름을 사용합니다.

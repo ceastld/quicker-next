@@ -1,12 +1,15 @@
 import { createExplorer, createQuickOpen } from './explorer.js';
 import { createSceneBrowser, sceneIndex } from './scenes.js';
+import { createPanelManager } from './panel-manager.js';
 import { createDesigner } from './designer.js';
 import { createStudio } from './studio.js';
-import { newAction, newProgram, newCommand, newPage } from './studio-model.js';
+import { createSubprogramLoader } from './subprogram-target.js';
+import { newAction, newProgram, newCommand, newPage, openDocument } from './studio-model.js';
 import { icon, loadIconAssets } from './icons.js';
 import { field, kinds, string, resourceInfo } from './model.js';
 import { cloudKey, createSyncLoop, markVersions, mergeCatalog } from './sync.js';
 import { createActionAgent } from './agent.js';
+import { agentHomeView, createAgentHome } from './agent-home.js';
 import { createAlinkoLink } from './alinko.js';
 import { locale, localizedCatalog, preferredLanguage, setLocale, staticLabels, t } from './i18n.js';
 import { languagePicker } from './language.js';
@@ -27,14 +30,20 @@ const state = {
   history: [], cache: new Map(), readVersion: 0, moduleCatalog: {}, viewerStage: 2, pending: null,
 };
 let syncError = '';
+const loadSubprogram = createSubprogramLoader(state, (item, current) => serialize(() =>
+  current() ? api('/api/item?' + new URLSearchParams({ key: item.key, etag: item.etag ?? '', view: 'designer' })) : null));
 const designer = createDesigner(element('viewer'), {
+  loadSubprogram: (key) => loadSubprogram(key, false),
   items: () => state.items, open: (key) => openItem(key, { linked: true }), stage: () => state.viewerStage,
 });
 const workspace = element('workspace');
-const view = new URLSearchParams(location.search).get('view');
+const currentView = () => new URLSearchParams(location.search).get('view');
+let view = currentView();
+let home, atHome = agentHomeView(view);
+document.body.classList.toggle('agent-home', atHome);
 const viewTypes = { designer: 1, subprogram: 2, pages: 11, commands: 3 };
 const entryType = Object.hasOwn(viewTypes, view) ? viewTypes[view] : null;
-const preferredType = view === 'scenes' ? 'scenes' : entryType;
+const preferredType = () => view === 'scenes' || view === 'panels' ? 'scenes' : viewTypes[view] ?? null;
 const visible = () => !document.hidden && navigator.onLine !== false;
 const blocked = () => Boolean(document.querySelector('dialog[open], #prepare[aria-busy=true], #logout[aria-busy=true]'));
 const sync = createSyncLoop({ check: refreshCatalog, visible, blocked });
@@ -58,8 +67,28 @@ function useAccountModel(config) {
 const alinko = createAlinkoLink({ api, onUpdate: useAccountModel });
 const drawer = matchMedia('(max-width: 879px)');
 const studio = createStudio(element('studio'), {
+  loadSubprogram,
+  cloudPage: (item) => Boolean(state.active?.cloud && !state.offline && item?.type === 11
+    && cloudKey(item) === state.active.key && !state.active.latest && !state.active.removed),
+  saveApi: (path, input) => serialize(() => api(path, { ...input, version: state.version })),
+  savedPage(catalog, entry) {
+    const session = state.active;
+    setCatalog(catalog);
+    if (!session?.cloud || session.item?.key !== entry.key || state.active !== session) return false;
+    state.documents.delete(session.key);
+    session.item = state.selected = entry;
+    session.key = cloudKey(entry);
+    session.removed = false;
+    session.latest = null;
+    session.preview = false;
+    state.documents.set(session.key, session);
+    renderDocuments();
+    explorer.render();
+    return true;
+  },
   selectionChanged: () => actionAgent?.refresh(),
   items: resources,
+  scenes: () => sceneData().scenes ?? [],
   catalog: () => state.moduleCatalog,
   prefix: () => 'quicker.studio.v1:' + JSON.stringify(state.user?.username ?? null) + ':',
   activate(session) {
@@ -103,7 +132,12 @@ const studio = createStudio(element('studio'), {
   draftsChanged: updateDraftCount,
   openFile,
   closeDrawer,
-  openToolbox: () => selectSidebar(true),
+  askAgent(target, query) {
+    if (!actionAgent) return;
+    if (actionAgent.busy()) return showNotice('notice', t('请等待当前请求完成或先停止生成。'), true);
+    closeDrawer();
+    actionAgent.ask(target, query);
+  },
   openRelated(key) {
     pinDocument(state.active);
     openItem(key, { linked: true, edit: true, pin: true });
@@ -112,24 +146,62 @@ const studio = createStudio(element('studio'), {
 
 const galleryHost = element('scene-browser');
 const gallery = createSceneBrowser(galleryHost, {
+  manage: showPanels,
   open(row) {
     explorer.choosePlacement(row);
     openItem(row.item.key, { pin: true, edit: true });
   },
   filters() {
-    selectSidebar(false);
+    home.showResources();
     explorer.showActions();
     explorer.focusSearch();
   },
   reset() { explorer.resetFilters(); },
 });
 
+const panels = createPanelManager(galleryHost, {
+  data: sceneData,
+  items: directory,
+  sample: () => !state.user,
+  notify: (text, error = false) => showNotice('notice', text, error),
+  open: (key) => openItem(key, { pin: true, edit: true }),
+  actionApi: (path, input) => serialize(async () => {
+    const result = await api(path, input ? { ...input, version: state.version } : undefined);
+    if (result.catalog) setCatalog(result.catalog);
+    return result;
+  }),
+  changedLocally: (id) => [...state.documents.values()].some((doc) => doc.dirty && doc.item?.id === id),
+  changed: () => renderDocuments(),
+  refresh: async () => {
+    if (await refreshCatalog(false)) loadScenes();
+  },
+  prepare: (tag, changes) => serialize(() => api('/api/panel/prepare', { tag, changes })),
+  save: (ticket, planned) => serialize(async () => {
+    const result = await api('/api/panel/apply', { ticket, confirmed: true, version: state.version });
+    // 服务器已核对原文，先替换这一份投影，避免重新加载全部场景期间闪回旧面板。
+    state.sceneData = { ...state.sceneData, scenes: (state.sceneData.scenes ?? []).map((scene) =>
+      scene.exe === planned.exe ? { ...planned, panelTag: result.tag } : scene) };
+    setCatalog(result.catalog);
+  }),
+  saveSample: (next) => {
+    sampleScenes = { ...sampleScenes, scenes: sampleScenes.scenes.map((s) => s.exe === next.exe ? next : s) };
+    explorer.render();
+  },
+});
+
 function hideScenes() {
   gallery.hide();
-  element('browse-scenes').setAttribute('aria-pressed', 'false');
 }
 
 function showScenes() {
+  showBrowser(panels.active());
+}
+
+function showPanels(exe) {
+  showBrowser(true, exe);
+}
+
+function showBrowser(manage, exe) {
   if (state.active) {
     pinDocument(state.active);
     pauseStudio();
@@ -142,7 +214,7 @@ function showScenes() {
   element('detail').hidden = true;
   galleryHost.hidden = false;
   state.sceneTab = true;
-  element('browse-scenes').setAttribute('aria-pressed', 'true');
+  panels.activate(manage, exe);
   closeDrawer();
   changeMode();
   renderDocuments();
@@ -156,14 +228,17 @@ function sceneTab() {
   tab.type = 'button';
   tab.className = 'document-tab';
   tab.setAttribute('aria-pressed', String(!galleryHost.hidden));
-  tab.append(icon('fa:Solid_ThLarge', '', 'ui-icon'), t('场景浏览'));
+  tab.append(icon('fa:Solid_ThLarge', '', 'ui-icon'), panels.active() ? t('面板管理') : t('场景浏览'));
+  row.classList.toggle('dirty', panels.dirty());
   tab.onclick = showScenes;
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'close-document';
-  close.setAttribute('aria-label', t('关闭场景浏览'));
+  close.setAttribute('aria-label', panels.active() ? t('关闭面板管理') : t('关闭场景浏览'));
   close.append(icon('fa:Solid_Times', '', 'ui-icon'));
   close.onclick = () => {
+    if (!panels.discard()) return;
+    panels.clear();
     state.sceneTab = false;
     if (!galleryHost.hidden) {
       const last = [...state.documents.values()].at(-1);
@@ -175,7 +250,6 @@ function sceneTab() {
   row.append(tab, close);
   return row;
 }
-element('browse-scenes').onclick = showScenes;
 
 function loadScenes() {
   if (!state.user || !state.syncedAt || state.offline) return;
@@ -192,7 +266,7 @@ function loadScenes() {
     if (state.sceneRequest !== request) return;
     let result;
     try {
-      result = await api('/api/scenes?version=' + encodeURIComponent(version));
+      result = await api('/api/scenes?manage=1&version=' + encodeURIComponent(version));
     } catch {
       result = { ...state.sceneData, status: 'error' };
     }
@@ -206,20 +280,26 @@ function loadScenes() {
 const explorer = createExplorer(element('resource-tree'), {
   scenes: sceneData,
   retryScenes: loadScenes,
-  showScenes: gallery.render,
+  showScenes(view, opts) {
+    if (panels.active()) panels.update();
+    else gallery.render(view, opts);
+  },
   items: directory,
   selected: () => state.selected ?? state.active?.item,
-  open: (key) => openItem(key),
-  pin: (key) => openItem(key, { pin: true, edit: true }),
+  open: (key) => openResource(key),
+  pin: (key) => openResource(key, { pin: true, edit: true }),
+  attach: (key) => attachFromTree(key),
+  canDrag: () => state.active?.type === 11 && !atHome,
+  drag: (key) => !atHome && studio.pageDrag(key),
   children: (item) => state.documents.get(item.sample ? item.key : cloudKey(item))?.outline ?? state.cache.get(item.key)?.outline ?? [],
-  openChild: (key, path) => openItem(key, { pin: true, edit: true, path }),
+  openChild: (key, path) => openResource(key, { pin: true, edit: true, path }),
 });
 
 function makeResizable(id, panel, variable, min, max, direction = 1) {
   const handle = element(id);
   const setWidth = (value) => {
     const width = Math.max(min, Math.min(max, Math.round(value)));
-    workspace.style.setProperty(variable, width + 'px');
+    document.body.style.setProperty(variable, width + 'px');
     handle.setAttribute('aria-valuenow', String(width));
   };
   const save = () => {
@@ -251,47 +331,42 @@ function makeResizable(id, panel, variable, min, max, direction = 1) {
     save();
   };
   handle.ondblclick = () => {
-    workspace.style.removeProperty(variable);
+    document.body.style.removeProperty(variable);
     handle.removeAttribute('aria-valuenow');
     try { localStorage.removeItem('quicker.layout.' + id); } catch { /* 已恢复本页默认宽度 */ }
   };
 }
-makeResizable('catalog-resizer', element('catalog'), '--catalog-width', 220, 345);
+makeResizable('catalog-resizer', element('home-nav'), '--catalog-width', 236, 360);
 makeResizable('var-resizer', document.querySelector('.st-inspector'), '--var-width', 180, 480, -1);
 
-function toggleCatalog(open) {
-  workspace.classList.toggle('catalog-open', open);
-  const toggle = element('catalog-toggle');
-  toggle.setAttribute('aria-expanded', String(open));
-  toggle.title = open ? t('收起侧栏') : t('展开侧栏');
-  toggle.setAttribute('aria-label', toggle.title);
-  element('editor-stack').inert = open && drawer.matches;
-}
-
 function closeDrawer() {
-  if (drawer.matches) toggleCatalog(false);
+  home?.close();
 }
 
-function selectSidebar(tools, reveal = true) {
-  const showTools = tools && Boolean(state.active);
-  element('tools-tab').setAttribute('aria-pressed', String(showTools));
-  element('resources-tab').setAttribute('aria-pressed', String(!showTools));
-  element('tool-pane').hidden = !showTools;
-  element('resource-pane').hidden = showTools;
-  if (reveal) toggleCatalog(true);
+function openResource(key, options) {
+  if (atHome) navigate('editor', { opening: true });
+  openItem(key, options);
 }
 
-element('resources-tab').onclick = () => selectSidebar(false);
-element('tools-tab').onclick = () => selectSidebar(true);
-element('catalog-toggle').onclick = () => toggleCatalog(!workspace.classList.contains('catalog-open'));
-element('catalog-shade').onclick = closeDrawer;
-drawer.addEventListener('change', () => toggleCatalog(!drawer.matches));
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !document.querySelector('dialog[open]')) closeDrawer();
-});
+async function attachFromTree(key) {
+  if (!actionAgent || actionAgent.busy()) return showNotice('notice', t('请等待当前请求完成或先停止生成。'), true);
+  const item = resources().find((item) => item.key === key);
+  if (!item) return;
+  const session = state.documents.get(item.sample ? item.key : cloudKey(item));
+  try {
+    await attachResource({ ...item, session });
+    if (!atHome) navigate('agent');
+    closeDrawer();
+    actionAgent.attachCurrent();
+  } catch (error) {
+    showNotice('notice', error.message, true);
+  }
+}
+
+element('catalog-toggle').onclick = () => home?.toggleNav();
 
 function hasChanges() {
-  return [...state.documents.values()].some((session) => session.dirty);
+  return panels.dirty() || [...state.documents.values()].some((session) => session.dirty);
 }
 
 function pauseStudio() {
@@ -303,8 +378,6 @@ function pauseStudio() {
 
 function changeMode() {
   actionAgent?.refresh();
-  element('tools-tab').disabled = !state.active;
-  if (!state.active) selectSidebar(false, false);
   const result = state.cache.get(state.selected?.key);
   element('view-item').hidden = !state.active?.cloud || !state.selected || state.offline || !result
     || state.active.key !== cloudKey(state.selected);
@@ -340,9 +413,9 @@ function showDocument(session) {
 }
 
 function openFile(content, item, storageKey, storageValue) {
+  if (atHome && storageKey) navigate('editor', { opening: true });
   const existing = storageKey && [...state.documents.values()].find((entry) => entry.storageKey === storageKey);
   showDocument(existing || { key: crypto.randomUUID(), content, item, storageKey, storageValue });
-  selectSidebar(state.active?.type !== 3, false);
 }
 
 function openEditor() {
@@ -407,6 +480,7 @@ function documentName(session) {
 }
 
 function renderDocuments() {
+  home?.refreshRecent();
   const tabs = element('documents');
   const fragment = document.createDocumentFragment();
   if (state.sceneTab) fragment.append(sceneTab());
@@ -506,26 +580,120 @@ function searchEntries() {
   return rows;
 }
 
-const quickOpen = createQuickOpen({
-  entries: searchEntries,
-  open(entry) {
-    closeDrawer();
-    try {
-      if (entry.draftKey) return studio.openDraft(entry.draftKey);
-      if (entry.session) {
-        pinDocument(entry.session);
-        showDocument(entry.session);
-      } else openItem(entry.key, { pin: true, edit: true });
-      const item = entry.session?.item ?? entry;
-      if (item.key && resources().some((resource) => resource.key === item.key)) {
-        selectSidebar(false, false);
-        explorer.reveal(item);
-      }
-    } catch (error) {
-      showNotice('notice', error.message, true);
+function openEntry(entry) {
+  closeDrawer();
+  try {
+    if (entry.draftKey) return studio.openDraft(entry.draftKey);
+    if (atHome) navigate('editor', { opening: true });
+    if (entry.session) {
+      pinDocument(entry.session);
+      showDocument(entry.session);
+    } else openItem(entry.key, { pin: true, edit: true });
+    const item = entry.session?.item ?? entry;
+    if (item.key && resources().some((resource) => resource.key === item.key)) {
+      explorer.reveal(item);
     }
-  },
-});
+  } catch (error) {
+    showNotice('notice', error.message, true);
+  }
+}
+const quickOpen = createQuickOpen({ entries: searchEntries, open: openEntry });
+
+function recent() {
+  if (state.documents.size) {
+    const rows = [...state.documents.values()].reverse().slice(0, 5).map((session) => ({
+      session, title: documentName(session), icon: session.icon, type: session.type,
+    }));
+    return { title: t('已打开'), rows };
+  }
+  const rows = state.user ? state.items.filter((item) => item.type === 1)
+    .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || ''))) : samples;
+  return { title: state.user ? t('最近更新的动作') : t('示例资源'), rows: rows.slice(0, 4) };
+}
+
+// 只为用户点选的资源读取正文。校验通过才激活，不把简单动作误作可编辑的步骤流。
+async function attachResource(entry) {
+  const invalid = () => new Error(t('请选用组合动作或子程序，单步动作不含可编辑的流程。'));
+  const changed = () => new Error(t('资源已变化，请重新选择。'));
+  let session = entry.session;
+  if (session && state.documents.get(session.key) !== session) throw changed();
+  if (session && state.active === session) {
+    if (!studio.agentAvailable('append')) throw invalid();
+    pinDocument(session);
+    return;
+  }
+  if (!session && entry.draftKey) {
+    const draft = studio.listDrafts().drafts.find((row) => row.key === entry.draftKey);
+    if (!draft) throw changed();
+    session = { key: crypto.randomUUID(), item: draft.data.item, content: draft.data.content,
+      storageKey: draft.key, storageValue: draft.value };
+  }
+  if (!session && entry.sample) {
+    if (state.user) throw changed();
+    session = sampleSession(entry);
+  }
+  if (!session || (session.cloud && !session.latest && !session.removed && !state.offline)) {
+    const owner = state.session;
+    const selected = session?.item ?? entry;
+    const item = state.items.find((row) => row.key === selected.key && row.etag === selected.etag);
+    if (!owner || !item) throw changed();
+    const result = state.cache.get(item.key) ?? await serialize(() => api('/api/item?' + new URLSearchParams({
+      key: item.key, etag: item.etag, view: 'designer',
+    })));
+    if (owner !== state.session || !state.items.includes(item)) throw changed();
+    if (result.truncated) throw new Error(t('当前流程超过设计器的完整编辑上限，请下载原始 JSON。'));
+    session ??= { key: cloudKey(item), cloud: true, item, content: result.content };
+    if (state.cache.size >= 5 && !state.cache.has(item.key)) state.cache.delete(state.cache.keys().next().value);
+    state.cache.set(item.key, result);
+  }
+  const doc = openDocument(session.content, session.item, state.moduleCatalog);
+  if (!doc.composite || ![1, 2].includes(doc.type)) throw invalid();
+  pinDocument(state.active);
+  pinDocument(session);
+  const item = session.cloud && state.items.find((item) => cloudKey(item) === session.key && state.cache.has(item.key));
+  state.selected = item || null;
+  state.history = [];
+  state.pending = null;
+  if (item) {
+    renderDetails();
+    applyBody(item, state.cache.get(item.key), false, true);
+  } else designer.clear();
+  studio.open(session);
+  renderList();
+  if (!studio.agentAvailable('append')) throw invalid();
+}
+
+function navigate(next, { back = false, opening = false, initial = false } = {}) {
+  if (!back && next !== view) {
+    const url = new URL(location.href);
+    url.searchParams.set('view', next);
+    history.pushState(null, '', url);
+  }
+  view = next;
+  atHome = agentHomeView(view);
+  quickOpen.close();
+  showCreateMenu(false);
+  home.close();
+  document.body.classList.toggle('agent-home', atHome);
+  workspace.hidden = atHome;
+  home.layout();
+  window.scrollTo(0, 0);
+  if (atHome) {
+    // 保持同一份文档和选区，避免仅因切换视图使待应用方案失效。
+    home.refreshRecent();
+    actionAgent.show(!initial && !drawer.matches);
+    return;
+  }
+  actionAgent.hide(false);
+  if (opening) return;
+  if (next === 'panels' || next === 'scenes') return showBrowser(next === 'panels');
+  if (state.active) return studio.focusFlow();
+  const last = [...state.documents.values()].at(-1);
+  if (last) return showDocument(last);
+  const first = resources().find((item) => item.type === (viewTypes[view] ?? 1));
+  if (first) openItem(first.key, { pin: true, edit: true });
+  else studio.newResource(1);
+}
 
 window.addEventListener('storage', (event) => {
   if (!event.key || event.key.startsWith('quicker.studio.v1:')) {
@@ -541,7 +709,6 @@ function showCreateMenu(open, index = 0) {
   newMenu.hidden = !open;
   newButton.setAttribute('aria-expanded', String(open));
   if (open) {
-    closeDrawer();
     newOptions.at(index)?.focus();
   }
 }
@@ -550,6 +717,8 @@ for (const button of newOptions) {
   button.onclick = () => {
     showCreateMenu(false);
     newButton.focus();
+    if (atHome) navigate('editor', { opening: true });
+    closeDrawer();
     studio.newResource(Number(button.dataset.create));
   };
 }
@@ -581,7 +750,10 @@ upload.onchange = async () => {
   try {
     if (file.size > 8_000_000) throw new Error(t('文件超过 8 MB。'));
     const text = await file.text();
-    if (state.user === user) openFile(text);
+    if (state.user === user) {
+      if (atHome) navigate('editor', { opening: true });
+      openFile(text);
+    }
   } catch (reason) {
     closeDrawer();
     showNotice('notice', reason.message, true);
@@ -658,9 +830,9 @@ function sampleSession({ content, ...item }) {
 }
 
 function examples(type = 1) {
+  if (view === 'panels') return showPanels();
   if (view === 'scenes') return showScenes();
   openItem(samples.find((item) => item.type === type).key);
-  selectSidebar(false, false);
 }
 
 element('show-login').onclick = () => {
@@ -785,20 +957,20 @@ function setUser(user, session = '') {
   studio.clearClipboard();
   hideScenes();
   gallery.clear();
+  panels.clear();
   state.sceneTab = false;
   state.sceneData = {};
   state.user = user;
   state.offline = false;
   element('logout').querySelector('[data-button-label]').textContent = t('退出');
   explorer.reset();
-  selectSidebar(false, false);
   element('account').hidden = !user;
   element('workspace-title').textContent = user ? t('云端目录') : t('示例目录');
   element('cloud-catalog').setAttribute('aria-label', user ? t('云端条目') : t('示例条目'));
   element('sync-status').hidden = element('refresh').hidden = !user;
   element('show-login').hidden = Boolean(user);
   updateDraftCount();
-  workspace.hidden = false;
+  workspace.hidden = atHome;
   for (const id of ['catalog-toggle', 'new-document', 'quick-query']) element(id).disabled = false;
   element('account-initial').textContent = Array.from(user?.name?.trim() ?? '')[0]?.toUpperCase() ?? 'Q';
   element('account-name').textContent = user?.name ?? '';
@@ -824,8 +996,9 @@ function setUser(user, session = '') {
     element('studio-dialog').replaceChildren();
     state.draft = null;
     clearCloud();
-    if (wasSignedIn) examples();
+    if (wasSignedIn && !atHome) examples();
   }
+  home?.refreshRecent();
 }
 
 function syncStatus(error = '', busy = false) {
@@ -910,8 +1083,9 @@ function setCatalog(result, initialType = null, retryScenes = false) {
     state.sceneData = { ...state.sceneData };
     explorer.render();
   }
-  if (first && !state.active && !state.selected && galleryHost.hidden && !document.querySelector('dialog[open]')) {
-    if (initialType === 'scenes') showScenes();
+  if (itemsChanged) home?.refreshRecent();
+  if (first && !atHome && !state.active && !state.selected && galleryHost.hidden && !document.querySelector('dialog[open]')) {
+    if (initialType === 'scenes') showBrowser(view === 'panels');
     else {
       const item = state.items.find((item) => item.type === (initialType || 1)) ?? (!initialType && state.items[0]);
       if (item) openItem(item.key, { edit: Boolean(initialType), pin: Boolean(initialType) });
@@ -1098,7 +1272,7 @@ async function restoreSession(result) {
   useAccountModel(result.agent);
   if (!result.user) return;
   try {
-    if (result.syncedAt) setCatalog(await api('/api/catalog'), preferredType);
+    if (result.syncedAt) setCatalog(await api('/api/catalog'), preferredType());
     else clearCloud();
   } finally {
     if (state.user === result.user && !state.offline) sync.start();
@@ -1116,7 +1290,7 @@ function refreshCatalog(auto) {
       state.reconnect = false;
       const result = await api('/api/catalog/refresh', request);
       if (user !== state.user || state.offline) return null;
-      setCatalog(result, preferredType, !auto);
+      setCatalog(result, preferredType(), !auto);
       return true;
     } catch (error) {
       if (user !== state.user || state.offline) return null;
@@ -1222,23 +1396,30 @@ run(null, '', async () => {
   const refreshCatalogLabels = () => Object.assign(state.moduleCatalog, localizedCatalog(catalog));
   refreshCatalogLabels();
   state.viewerStage = view === 'catalog' ? 1 : result.viewerStage ?? 2;
-  toggleCatalog(!drawer.matches);
   await restoreSession(result);
-  if (!result.user) examples(entryType ?? 1);
+  if (!result.user && !atHome) examples(entryType ?? 1);
   actionAgent = createActionAgent({
-    studio, catalog, closeDrawer,
+    studio, catalog, closeDrawer, resources: searchEntries, attach: attachResource,
+    applied: () => {
+      if (atHome) navigate('editor', { opening: true });
+      if (matchMedia('(min-width: 1240px)').matches) actionAgent.show(false);
+      else actionAgent.hide(false);
+    },
+    updateChats: (chats, busy) => home?.refreshChats(chats, busy),
     saveAccountModel: async ({ model, sessionTag }) => {
       if (sessionTag !== state.session) throw new Error(t('登录会话已切换。'));
       await api('/api/agent/alinko/model', { model });
     },
   });
+  home = createAgentHome({ navigate, agent: actionAgent, recent, openEntry, narrow: drawer,
+    currentView: () => atHome ? 'agent' : galleryHost.hidden ? 'editor' : panels.active() ? 'panels' : 'scenes' });
   useAccountModel(result.agent);
   languagePicker(() => {
     translatePage();
     document.dispatchEvent(new Event('languagechange'));
     refreshCatalogLabels();
     ({ items: samples, scenes: sampleScenes } = createSamples());
-    toggleCatalog(workspace.classList.contains('catalog-open'));
+
     element('workspace-title').textContent = state.user ? t('云端目录') : t('示例目录');
     element('cloud-catalog').setAttribute('aria-label', state.user ? t('云端条目') : t('示例条目'));
     element('logout').querySelector('[data-button-label]').textContent = state.offline ? t('重新登录') : t('退出');
@@ -1252,14 +1433,17 @@ run(null, '', async () => {
     }
     if (state.active) studio.refreshLanguage();
     gallery.refreshLanguage();
+    panels.update(true);
     designer.refreshLanguage(state.moduleCatalog);
     explorer.refreshLanguage();
     quickOpen.refreshLanguage();
     renderDocuments();
     actionAgent.refreshLanguage();
+    home.layout();
     alinko.refreshLanguage();
   }, (message) => showNotice('notice', message, true));
-  if (view === 'agent' || view === 'alinko') actionAgent.show();
+  window.addEventListener('popstate', () => navigate(currentView(), { back: true }));
+  if (atHome) navigate(view, { initial: true });
   if (view === 'alinko' && state.user && !state.offline) alinko.show();
   if (!result.user && (view === 'catalog' || view === 'alinko')) element('show-login').click();
 });

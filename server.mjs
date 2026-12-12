@@ -9,7 +9,10 @@ import { openVault } from './vault.mjs';
 import { pathToFileURL } from 'node:url';
 import { createQuickerClient, guid, Problem, SyncStopped, text } from './quicker.mjs';
 import { preparePublish, publish } from './publishing.mjs';
-import { loadScenes } from './scenes.mjs';
+import { loadScenes, managementView } from './scenes.mjs';
+import { panelCommand } from './panel-service.mjs';
+import { pageCommand } from './page-service.mjs';
+import { actionCommand } from './action-service.mjs';
 import { openAgentAccounts } from './agent-accounts.mjs';
 import { relayPingStream } from './pingstream.mjs';
 
@@ -21,8 +24,17 @@ const assets = new Map([
   ['/alinko.css', ['alinko.css', 'text/css; charset=utf-8']],
   ['/alinko-callback.js', ['alinko-callback.js', 'text/javascript; charset=utf-8']],
   ['/agent.js', ['agent.js', 'text/javascript; charset=utf-8']],
+  ['/agent-home.js', ['agent-home.js', 'text/javascript; charset=utf-8']],
+  ['/step-target.js', ['step-target.js', 'text/javascript; charset=utf-8']],
+  ['/module-search.js', ['module-search.js', 'text/javascript; charset=utf-8']],
+  ['/agent-home.css', ['agent-home.css', 'text/css; charset=utf-8']],
+  ['/agent-picker.js', ['agent-picker.js', 'text/javascript; charset=utf-8']],
+  ['/agent-picker.css', ['agent-picker.css', 'text/css; charset=utf-8']],
   ['/agent-worker.js', ['agent-worker.js', 'text/javascript; charset=utf-8']],
   ['/agent-plan.js', ['agent-plan.js', 'text/javascript; charset=utf-8']],
+  ['/agent-contract.js', ['agent-contract.js', 'text/javascript; charset=utf-8']],
+  ['/agent-preview.js', ['agent-preview.js', 'text/javascript; charset=utf-8']],
+  ['/agent-preview.css', ['agent-preview.css', 'text/css; charset=utf-8']],
   ['/agent-settings.js', ['agent-settings.js', 'text/javascript; charset=utf-8']],
   ['/agent.css', ['agent.css', 'text/css; charset=utf-8']],
   ['/agent-settings.css', ['agent-settings.css', 'text/css; charset=utf-8']],
@@ -35,6 +47,12 @@ const assets = new Map([
   ['/syntax.css', ['syntax.css', 'text/css; charset=utf-8']],
   ['/panels.js', ['panels.js', 'text/javascript; charset=utf-8']],
   ['/panels.css', ['panels.css', 'text/css; charset=utf-8']],
+  ['/page-management.js', ['page-management.js', 'text/javascript; charset=utf-8']],
+  ['/panel-manager.js', ['panel-manager.js', 'text/javascript; charset=utf-8']],
+  ['/panel-model.js', ['panel-model.js', 'text/javascript; charset=utf-8']],
+  ['/action-manager.js', ['action-manager.js', 'text/javascript; charset=utf-8']],
+  ['/page-save.js', ['page-save.js', 'text/javascript; charset=utf-8']],
+  ['/panel-manager.css', ['panel-manager.css', 'text/css; charset=utf-8']],
   ['/scenes.js', ['scenes.js', 'text/javascript; charset=utf-8']],
   ['/scenes.css', ['scenes.css', 'text/css; charset=utf-8']],
   ['/operation-form.js', ['operation-form.js', 'text/javascript; charset=utf-8']],
@@ -47,6 +65,17 @@ const assets = new Map([
   ['/studio.js', ['studio.js', 'text/javascript; charset=utf-8']],
   ['/studio-model.js', ['studio-model.js', 'text/javascript; charset=utf-8']],
   ['/studio-fields.js', ['studio-fields.js', 'text/javascript; charset=utf-8']],
+  ['/field-editors.js', ['field-editors.js', 'text/javascript; charset=utf-8']],
+  ['/parameter-fields.js', ['parameter-fields.js', 'text/javascript; charset=utf-8']],
+  ['/parameter-menu.js', ['parameter-menu.js', 'text/javascript; charset=utf-8']],
+  ['/subprogram-target.js', ['subprogram-target.js', 'text/javascript; charset=utf-8']],
+  ['/key-codec.js', ['key-codec.js', 'text/javascript; charset=utf-8']],
+  ['/key-editor.js', ['key-editor.js', 'text/javascript; charset=utf-8']],
+  ['/key-editor.css', ['key-editor.css', 'text/css; charset=utf-8']],
+  ['/process-picker.js', ['process-picker.js', 'text/javascript; charset=utf-8']],
+  ['/process-picker.css', ['process-picker.css', 'text/css; charset=utf-8']],
+  ['/appearance-fields.js', ['appearance-fields.js', 'text/javascript; charset=utf-8']],
+  ['/appearance-fields.css', ['appearance-fields.css', 'text/css; charset=utf-8']],
   ['/explorer.js', ['explorer.js', 'text/javascript; charset=utf-8']],
   ['/step-commands.js', ['step-commands.js', 'text/javascript; charset=utf-8']],
   ['/explorer.css', ['explorer.css', 'text/css; charset=utf-8']],
@@ -118,7 +147,7 @@ async function sendAsset(request, response, asset) {
   response.end(bytes);
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 128 * 1024) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw new Problem(415, '请使用 JSON 请求。');
   }
@@ -126,7 +155,7 @@ async function readJson(request) {
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 128 * 1024) {
+    if (size > maxBytes) {
       request.resume();
       throw new Problem(413, '提交内容太大。');
     }
@@ -220,7 +249,15 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         if (!session.catalog) return { scenes: [], skipped: 0 };
         const result = session.catalog.scenes ?? await loadScenes(client, session);
         if (!result.skipped) session.catalog.scenes = result;
-        return result;
+        return url.searchParams.get('manage') === '1' ? managementView(result) : result;
+      }
+      const edit = /^\/api\/(panel|page|actions)\/(prepare|apply)$/.exec(path);
+      if (post && edit) {
+        if (!session.tag || request.headers['x-quicker-session'] !== session.tag) {
+          throw new Problem(403, '当前浏览器已切换账号，请重新打开工作台。');
+        }
+        const command = { panel: panelCommand, page: pageCommand, actions: actionCommand }[edit[1]];
+        return await command(client, session, edit[2], input);
       }
       if (get && path === '/api/item') {
         const item = requireItem(session, url.searchParams.get('key'), url.searchParams.get('etag'));
@@ -308,7 +345,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         });
         return await relayPingStream(request, response, path, origin, config, modelFetch);
       }
-      const input = request.method === 'POST' ? await readJson(request) : null;
+      const input = request.method === 'POST' ? await readJson(request, path === '/api/page/prepare' ? 512 * 1024 : undefined) : null;
       const result = await store.run(sessionId, (session) => dispatch(request, response, url, sessionId, session, input));
       if (typeof result === 'string') return response.end(result);
       return json(response, 200, result);

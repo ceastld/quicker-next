@@ -1,4 +1,6 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { arch, platform, release } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { resourceInfo } from './public/model.js';
 
 const api = 'https://api.getquicker.net';
@@ -7,6 +9,16 @@ const emptyGuid = '00000000-0000-0000-0000-000000000000';
 const supportedTypes = new Set([1, 2, 3, 11]);
 const maxResponseBytes = 32 * 1024 * 1024;
 const maxCatalogBytes = 32 * 1024 * 1024;
+const panelErrors = {
+  conflict: '云端面板版本已变化，请刷新目录后重新编辑。',
+  unconfirmed: '无法确认面板是否已保存，请刷新目录核对后再操作。',
+  missing: '面板同步信息不完整，请重新拉取云端目录。',
+};
+const syncErrors = {
+  conflict: '云端条目版本已变化，请刷新目录后重新操作。',
+  unconfirmed: '无法确认云端更改是否已保存，请刷新目录核对后再操作。',
+  missing: '条目同步信息不完整，请重新拉取云端目录。',
+};
 
 export class Problem extends Error {
   constructor(status, message) {
@@ -263,6 +275,49 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
   const pullCatalog = (session) => updateCatalog(session, { full: true });
   const refreshCatalog = (session, { force = false } = {}) => updateCatalog(session, { force });
 
+  // 三个入口限定可写类型，动作墓碑不能混在清理位置的批次里。
+  async function savePanel(session, item, raw) {
+    const [receipt] = await upload(session, [{ item, raw }], 'panel');
+    return receipt;
+  }
+  const savePlacements = (session, changes) => upload(session, changes, 'placements');
+  const deleteActions = (session, items) => upload(session, items, 'delete');
+
+  async function upload(session, changes, mode) {
+    if (!text(session.token)) throw new Problem(401, 'Quicker 会话已失效，请重新登录。');
+    const errors = mode === 'panel' ? panelErrors : syncErrors;
+    const { generation, baseline } = session.catalog ?? {};
+    if (!guid(generation) || !Number.isSafeInteger(baseline) || baseline <= 0) {
+      throw new Problem(409, errors.missing);
+    }
+    if (!Array.isArray(changes) || !changes.length) throw new Problem(409, errors.conflict);
+    // 同桌面端 UploadBatchSize，不拆成无法一次确认的多个批次。
+    if (changes.length > 200) throw new Problem(413, '一次最多同步 200 个条目，请减少本次选择。');
+    const updates = [];
+    const ids = new Set();
+    for (const change of changes) {
+      const item = mode === 'delete' ? change : change?.item;
+      if (!item || ids.has(item.id)) throw new Problem(409, errors.conflict);
+      ids.add(item.id);
+      updates.push(prepareUpdate(session.catalog, item, change.raw, mode, errors));
+    }
+
+    try {
+      const result = await sync('Sync', session, generation, {
+        IsFirstSync: false, BaselineTimestamp: baseline, UpdatedItems: updates, LocalItemsSinceBaseline: [],
+      });
+      checkCatalogResponse(result, generation, baseline);
+      // 此处不合并下行，也不推进基线。上层会从原基线重新核验，避免遗漏并发变更。
+      return uploadReceipts(result, updates, baseline, errors);
+    } catch (error) {
+      if (error instanceof SyncStopped) throw error;
+      if (error.status === 403) throw new SyncStopped(403, 'Quicker 拒绝同步，请检查账号和设备状态。');
+      if (error.status === 409) throw new Problem(409, errors.conflict);
+      if (error.status === 502) throw new Problem(502, errors.unconfirmed);
+      throw error;
+    }
+  }
+
   async function loadContents(session, requested) {
     const generation = session.catalog.generation;
     const result = await sync('LoadItemContents', session, generation, {
@@ -297,6 +352,9 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     authenticate,
     pullCatalog,
     refreshCatalog,
+    savePanel,
+    savePlacements,
+    deleteActions,
     loadContents,
     readItem,
     capabilities: (session) => request(api, releasePath + '/capabilities', { method: 'GET', token: session.token }),
@@ -337,12 +395,213 @@ function checkCatalogResponse(result, generation, baseline, { polling = false } 
   return actual;
 }
 
+function validRevision(value) {
+  return Number.isInteger(value) && value > 0 && value <= 0x7fffffff;
+}
+
+// SyncItem 元数据和引用是原始字符串，不能从界面投影重建。信息不全的旧数据仍可浏览。
+function syncFields(row, type, logicalId, parsed = parseObject(field(row, 'itemMetadata'))) {
+  const metadata = field(row, 'itemMetadata');
+  const references = field(row, 'referencedItems') ?? null;
+  const template = field(row, 'templateId') ?? null;
+  const device = field(row, 'lastUpdateDevice') ?? null;
+  const time = field(row, 'serverTimestamp');
+  if (!parsed || (type === 14 && (!/^panel:\S/i.test(logicalId) || field(parsed, 'logicalId') !== logicalId))
+      || (references !== null && typeof references !== 'string')
+      || (template !== null && template !== emptyGuid && !guid(template))
+      || (device !== null && typeof device !== 'string')
+      || !Number.isSafeInteger(time) || time <= 0) return null;
+  return { ItemMetadata: metadata, ReferencedItems: references, TemplateId: template,
+    LastUpdateDevice: device, ServerTimestamp: time };
+}
+
+function currentBody(catalog, item) {
+  if (item.data) return item.data;
+  const body = catalog.bodies?.get(itemKey(item.type, item.id));
+  return item.path && item.etag && body?.etag === item.etag ? body.content : null;
+}
+
+// 旧动作页仅允许改变槽位与排列方式，别名、设备限制和未知数字字段原样保留。
+function checkPage(before, after) {
+  const original = parseObject(before, true);
+  const next = parseObject(after, true);
+  const slots = field(next, 'actionRecords');
+  const invalid = () => new Problem(422, '动作页正文格式无效。');
+  if (!original || !Array.isArray(slots)
+      || slots.some((id) => id !== null && id !== '' && id !== emptyGuid && !guid(id))) throw invalid();
+  for (const root of [original, next]) {
+    const records = Object.keys(root).filter((key) => /^actionRecords$/i.test(key));
+    const arrange = Object.keys(root).filter((key) => /^(action)?arrangeType$/i.test(key));
+    if (records.length > 1 || arrange.length > 1) throw invalid();
+    if (records.length) delete root[records[0]];
+    if (arrange.length) {
+      const mode = root[arrange[0]];
+      const value = typeof mode === 'string' ? mode.toLowerCase() : mode?.rawJSON;
+      if (mode != null && !['0', '1', 'positioned', 'followed'].includes(value)) throw invalid();
+      delete root[arrange[0]];
+    }
+  }
+  if (!isDeepStrictEqual(original, next)) throw invalid();
+}
+
+function prepareUpdate(catalog, item, raw, mode, errors) {
+  const { type, id, revision } = item;
+  const deleting = mode === 'delete';
+  const allowed = deleting ? type === 1 : type === 14 || (mode === 'placements' && type === 11);
+  const current = type === 14 ? catalog.panels.get(id) : catalog.items.get(itemKey(type, id));
+  if (!allowed || !guid(id) || current !== item) throw new Problem(409, errors.conflict);
+  const original = syncFields(item.sync, type, item.logicalId);
+  if (!validRevision(revision) || !original) throw new Problem(409, errors.missing);
+  if (type === 14) {
+    const sceneExe = text(field(parseObject(raw), 'sceneExe'));
+    if (sceneExe.toLowerCase() !== item.logicalId.slice(6).toLowerCase()) {
+      throw new Problem(422, '面板正文格式无效。');
+    }
+  } else if (type === 11) {
+    checkPage(currentBody(catalog, item), raw);
+  } else {
+    // 仅删除存在的用户动作，未同步的内置动作可能只有入口而没有正文。
+    const action = parseObject(currentBody(catalog, item));
+    const operation = text(field(action, 'operationType'));
+    if (guid(field(action, 'id')) !== id || !operation || /^(?:quicker\.)?builtin(?:[.:]|$)/i.test(operation)
+        || field(action, 'isBuiltIn') || field(action, 'isSystemAction')
+        || field(parseObject(original.ItemMetadata), 'isBuiltIn')) {
+      throw new Problem(422, '无法确认动作正文或动作是内置项，不能删除。');
+    }
+  }
+  return {
+    ItemId: id, ItemType: type, BaseRevision: revision, ...original,
+    ItemData: deleting ? null : raw, ItemDataPath: null, IsDeleted: deleting,
+    ChangeToken: randomUUID(), LastUpdateTimeUtc: new Date().toISOString(),
+  };
+}
+
+function uploadReceipts(result, updates, baseline, errors) {
+  const hasConflicts = field(result, 'hasConflicts');
+  const conflicts = field(result, 'conflictItems') ?? [];
+  const receipts = field(result, 'pc2ServerResults');
+  if (hasConflicts === true || (Array.isArray(conflicts) && conflicts.length)
+      || (Array.isArray(receipts) && receipts.some((row) => [2, 'Conflict'].includes(field(row, 'syncResult'))))) {
+    throw new Problem(409, errors.conflict);
+  }
+  const earliest = field(result, 'earliestSafeBaselineTimestamp');
+  const serverTime = timestamp(result);
+  if ((hasConflicts !== undefined && hasConflicts !== false) || !Array.isArray(conflicts)
+      || (earliest != null && (!Number.isSafeInteger(earliest) || earliest < 0))
+      || !serverTime || serverTime < baseline || field(result, 'continueToken')
+      || !Array.isArray(receipts) || receipts.length !== updates.length) {
+    throw new Problem(502, errors.unconfirmed);
+  }
+  const byId = new Map(receipts.map((row) => [guid(field(row, 'itemId')), row]));
+  return updates.map((update) => {
+    const receipt = byId.get(update.ItemId);
+    const revision = field(receipt, 'revision');
+    const itemTime = timestamp(receipt);
+    if (![1, 'Success'].includes(field(receipt, 'syncResult'))
+        || !validRevision(revision) || revision <= update.BaseRevision
+        || !itemTime || itemTime < Math.max(update.ServerTimestamp, baseline)) {
+      throw new Problem(502, errors.unconfirmed);
+    }
+    return { id: update.ItemId, revision };
+  });
+}
+
 function newCatalog(generation, source) {
   return {
     generation, baseline: null, syncedAt: null, rebuilt: false,
     items: new Map(source?.items), panels: new Map(source?.panels),
     sceneNames: new Map(source?.sceneNames), sceneNameKeys: new Map(source?.sceneNameKeys),
+    // 旧快照的增量无法补齐未变化的设置，须保留缺失标志，直到一次完整拉取。
+    referenceIndex: source && !(source.referenceIndex instanceof Map) ? undefined : new Map(source?.referenceIndex),
   };
+}
+
+// 扫描设置中的触发器、快捷键等引用。
+export function referenceIds(raw) {
+  const ids = new Set();
+  if (typeof raw === 'string') {
+    const pattern = /[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}|(?<![a-f\d])[a-f\d]{32}(?![a-f\d])/gi;
+    for (const [match] of raw.matchAll(pattern)) {
+      const value = match.length === 32
+        ? match.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') : match;
+      if (value !== emptyGuid) ids.add(value.toLowerCase());
+    }
+  }
+  return [...ids];
+}
+
+// 索引只保留匹配用的摘要，避免把设置正文和动作名称写入缓存。
+export function actionNameKey(value) {
+  const name = text(value);
+  return name && createHash('sha256').update(name.normalize('NFC')).digest('base64url');
+}
+
+// 链接、Quicker.RunAction 和 sys:runAction 的嵌套输入可以使用动作名称。
+// 仅检查动作引用字段，普通说明、标题和备注不按名称匹配。
+export function actionNameReferences(root, raw) {
+  const names = new Set();
+  let dynamic = false;
+  function inspect(value) {
+    if (value && typeof value === 'object') {
+      if (text(field(value, 'varKey'))) dynamic = true;
+      value = field(value, 'value');
+    }
+    if (value == null || value === '') return;
+    if (typeof value !== 'string') { dynamic = true; return; }
+    const key = value.split(/[\r\n]/, 1)[0].trim();
+    if (/^\$[={]|^\{[^}]+\}/.test(key) && !guid(key.slice(1, 37))) dynamic = true;
+    for (const candidate of [key, key.split('?', 1)[0], key.split(' ', 1)[0]]) {
+      const name = candidate.trim();
+      if (name && !guid(name)) names.add(name);
+    }
+  }
+  const pending = /actionId|linkAction|legacyActionType|\\u/i.test(raw) ? [root] : [];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (!Array.isArray(node)) {
+      const kind = text(field(node, 'payloadType') || field(node, 'operationType')).toLowerCase();
+      const legacy = field(node, 'legacyActionType');
+      if (kind === 'quicker.linkaction' || legacy === 8 || legacy === 'LinkAction') {
+        const payload = field(node, 'operationPayload') ?? node;
+        const link = field(payload, 'data') ?? field(payload, 'actionId') ?? payload;
+        if (typeof link !== 'string' || !link.trim()) dynamic = true;
+        else inspect(link);
+      }
+      inspect(field(node, 'actionId'));
+    }
+    for (const child of Object.values(node)) if (child && typeof child === 'object') pending.push(child);
+  }
+  return { nameHashes: [...names].map(actionNameKey), dynamic };
+}
+
+// 公共设置既有对象也有列表。内联和外置正文必须应用相同的检查。
+export function settingReferenceData(raw, extra = []) {
+  if (typeof raw !== 'string') return null;
+  try {
+    const root = JSON.parse(raw);
+    if (root == null) return null;
+    const normalized = JSON.stringify(root);
+    const references = [...new Set([...referenceIds(normalized), ...extra])];
+    return { references, ...actionNameReferences(root, normalized) };
+  } catch {
+    return null;
+  }
+}
+
+function settingReferences(row, id, type) {
+  const value = field(row, 'baseRevision');
+  const revision = validRevision(value) ? value : 0;
+  const path = revision ? text(field(row, 'itemDataPath')) : '';
+  const data = field(row, 'itemData');
+  const extra = field(row, 'referencedItems');
+  const entry = { id, type, revision, path, references: null };
+  if (extra != null && typeof extra !== 'string') return { ...entry, path: '' };
+  const extraReferences = referenceIds(extra);
+  const index = settingReferenceData(data, extraReferences);
+  if (index) return { ...entry, ...index };
+  if (extraReferences.length) entry.extraReferences = extraReferences;
+  return entry;
 }
 
 function itemBytes(item) {
@@ -350,25 +609,44 @@ function itemBytes(item) {
     + Buffer.byteLength(item.icon ?? '') : 0;
 }
 
+function syncBytes(item) {
+  return item ? Buffer.byteLength(item.sync?.ItemMetadata ?? '') + Buffer.byteLength(item.sync?.ReferencedItems ?? '')
+    + Buffer.byteLength(item.sync?.LastUpdateDevice ?? '') + 36 * (item.references?.length ?? 0)
+    + 36 * (item.extraReferences?.length ?? 0) + 43 * (item.nameHashes?.length ?? 0)
+    + (item.type === 12 || item.type === 13 ? Buffer.byteLength(item.path ?? '') : 0) : 0;
+}
+
 // 只写新快照的 Map。旧快照中的同版本对象可共享，正文、元数据都不能原地改写。
 function catalogWriter(catalog, previous) {
-  const { items, panels, sceneNames, sceneNameKeys } = catalog;
+  const { items, panels, sceneNames, sceneNameKeys, referenceIndex } = catalog;
   let bytes = 0;
   let panelBytes = 0;
-  for (const item of items.values()) bytes += itemBytes(item);
-  for (const panel of panels.values()) panelBytes += itemBytes(panel);
+  let metadataBytes = 0;
+  for (const item of items.values()) {
+    bytes += itemBytes(item);
+    metadataBytes += syncBytes(item);
+  }
+  for (const panel of panels.values()) {
+    panelBytes += itemBytes(panel);
+    metadataBytes += syncBytes(panel);
+  }
+  for (const row of referenceIndex?.values() ?? []) metadataBytes += syncBytes(row);
 
   function remove(type, id) {
-    if (type === 12) {
+    if (type === 12 || type === 13) {
+      metadataBytes -= syncBytes(referenceIndex?.get(id));
+      referenceIndex?.delete(id);
       const exe = sceneNameKeys.get(id);
       if (exe) sceneNames.delete(exe);
       sceneNameKeys.delete(id);
     } else if (type === 14) {
       panelBytes -= itemBytes(panels.get(id));
+      metadataBytes -= syncBytes(panels.get(id));
       panels.delete(id);
     } else {
       const key = itemKey(type, id);
       bytes -= itemBytes(items.get(key));
+      metadataBytes -= syncBytes(items.get(key));
       items.delete(key);
     }
   }
@@ -387,14 +665,24 @@ function catalogWriter(catalog, previous) {
       return;
     }
     if (!Number.isSafeInteger(type)) throw new Problem(502, 'Quicker 返回了无效的条目类型。');
-    if (!supportedTypes.has(type) && type !== 12 && type !== 14) return;
+    if (!supportedTypes.has(type) && type !== 12 && type !== 13 && type !== 14) return;
     if (!id) throw new Problem(502, 'Quicker 返回了无效的条目标识。');
-    if (type === 12) {
-      // 只保留应用名称与删除查找键，不缓存应用设置。
+    if (type === 12 || type === 13) {
+      if (referenceIndex?.get(id)?.revision > field(row, 'baseRevision')) return;
+      remove(type, id);
+      if (referenceIndex) {
+        const entry = settingReferences(row, id, type);
+        if (metadataBytes + syncBytes(entry) > maxCatalogBytes) {
+          referenceIndex.set(id, { id, type, references: null });
+        } else {
+          referenceIndex.set(id, entry);
+          metadataBytes += syncBytes(entry);
+        }
+      }
+      if (type === 13) return;
       const metadata = parseObject(field(row, 'itemMetadata'));
       const logicalId = text(field(metadata, 'logicalId'), 1024);
       const name = text(field(metadata, 'title'), 400);
-      remove(type, id);
       if (/^exe:.+/i.test(logicalId) && name) {
         const exe = logicalId.slice(4);
         sceneNames.set(exe, name);
@@ -406,6 +694,7 @@ function catalogWriter(catalog, previous) {
     if (!Number.isSafeInteger(revision) || revision < 0) throw new Problem(502, 'Quicker 返回了无效的条目版本。');
     const path = text(field(row, 'itemDataPath'));
     const panel = type === 14;
+    const writable = panel || type === 1 || type === 11;
     const collection = panel ? panels : items;
     const key = panel ? id : itemKey(type, id);
     const old = collection.get(key);
@@ -413,7 +702,8 @@ function catalogWriter(catalog, previous) {
       ? (panel ? previous.panels?.get(id) : previous.items.get(key)) : null);
     if (old && old.revision > revision) return;
     let item = candidate;
-    if (!candidate || candidate.type !== type || candidate.revision !== revision || candidate.path !== path) {
+    if (!candidate || candidate.type !== type || candidate.revision !== revision || candidate.path !== path
+        || !Object.hasOwn(candidate, writable ? 'sync' : 'references')) {
       const metadata = parseObject(field(row, 'itemMetadata'));
       const data = field(row, 'itemData');
       const logicalId = text(field(metadata, 'logicalId'), 1024);
@@ -432,8 +722,19 @@ function catalogWriter(catalog, previous) {
           templateId: guid(field(row, 'templateId')),
         };
       }
+      if (writable) item.sync = syncFields(row, type, logicalId, metadata);
+      const references = field(row, 'referencedItems');
+      if (!writable || (!item.sync && references != null)) {
+        item.references = references == null || typeof references === 'string' ? referenceIds(references) : null;
+      }
     }
     if (old === item) return;
+    metadataBytes -= syncBytes(old);
+    if (metadataBytes + syncBytes(item) > maxCatalogBytes) {
+      item = { ...item, references: null };
+      if (writable) item.sync = null;
+    }
+    metadataBytes += syncBytes(item);
     if (panel) {
       panelBytes -= itemBytes(old);
       if (panelBytes + itemBytes(item) > maxCatalogBytes) item = { ...item, data: null };

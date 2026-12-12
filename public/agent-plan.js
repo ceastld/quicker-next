@@ -1,6 +1,7 @@
 import { record, variableTypes, rawVariableTypes } from './model.js';
 import { t } from './i18n.js';
 import { newStep, setParam } from './studio-model.js';
+import { csharpMode, csharpModes, PlanIssue } from './agent-contract.js';
 
 const forbidden = /^(?:__proto__|constructor|prototype)$/i;
 const identifier = /^[\p{L}_][\p{L}\p{Nd}_]*$/u;
@@ -43,11 +44,11 @@ function literalType(value, type, path) {
 }
 
 // 目录只有各模式输入的并集。按已选模式处理常见分支，不能一律要求填写所有 required。
-function checkInputs(key, runner, step, path) {
+function checkInputs(key, runner, step, path, location) {
   const params = step.inputParams;
   const has = (name) => Boolean(params[name]?.varKey || params[name]?.value?.trim());
   const require = (...names) => {
-    for (const name of names) if (!has(name)) throw new Error(t('{0} 需要非空输入 {1}。', path, name));
+    for (const name of names) if (!has(name)) throw new PlanIssue(location, 'required', name);
   };
   const mode = (name) => {
     const value = params[name]?.value;
@@ -65,11 +66,12 @@ function checkInputs(key, runner, step, path) {
       if (mode('type') === 'CUSTOM') require('ext', 'runner');
       return;
     case 'csscript': {
-      const fields = new Map([['normal_roslyn', 'script'], ['low_permission_roslyn', 'scriptForLp'],
-        ['generate_assembly', 'scriptForAssembly']]);
-      const selected = fields.get(mode('mode'));
-      if (selected) require(selected);
-      if ([...fields.values()].filter(has).length !== 1) throw new Error(t('{0} 请只填写当前模式对应的一段脚本。', path));
+      const selected = csharpModes[location.mode];
+      if (selected) require(selected.script);
+      if (Object.values(csharpModes).filter((rule) => has(rule.script)).length !== 1) throw new Error(t('{0} 请只填写当前模式对应的一段脚本。', path));
+      if (/^(false|0)$/i.test(mode('waitResp')?.trim()) && step.outputParams.resp) {
+        throw new PlanIssue(location, 'noResponse', 'resp', [], 'outputs');
+      }
       return;
     }
     case 'jsscript': case 'pythonscript': case 'automationscript': return require('script');
@@ -136,15 +138,20 @@ export function compileProposal(raw, catalog, context = {}) {
     }
   }
 
-  function fill(step, source, runner, direction, path) {
+  function fill(step, source, runner, direction, path, location) {
     if (source === undefined) return;
     const definitions = runner[direction + 'Definitions'];
     const seen = new Set();
     const output = direction === 'output';
+    const group = direction + 's';
+    const allowed = csharpModes[location.mode]?.[group];
+    const choicesFor = () => definitions.map((d) => d.key.trim()).filter((k) => !allowed || allowed.includes(k)).slice(0, 32);
     for (const [key, rawValue] of Object.entries(object(source, path))) {
       const def = definitions.find((d) => d.key.trim().toLowerCase() === key.toLowerCase());
       const label = path + '.' + key;
-      if (!def || seen.has(def.key)) throw new Error(t('{0} 不是有效参数或已重复。', label));
+      if (!def) throw new PlanIssue(location, 'unknown', key, choicesFor(), group);
+      if (seen.has(def.key)) throw new PlanIssue(location, 'duplicate', key, [], group);
+      if (allowed && !allowed.includes(def.key)) throw new PlanIssue(location, 'mode', def.key, choicesFor(), group);
       seen.add(def.key);
       if (output || record(rawValue)) {
         const name = output ? rawValue : object(rawValue, label, ['var']).var;
@@ -160,14 +167,14 @@ export function compileProposal(raw, catalog, context = {}) {
       const choices = runner.inputEnums?.[def.key];
       if (choices && Object.keys(choices).length && value && !/^\$(?:=|\$)/.test(value)) {
         const actual = Object.keys(choices).find((k) => k.toLowerCase() === value.toLowerCase());
-        if (actual === undefined) throw new Error(t('{0} 不是目录中的有效选项。', label));
+        if (actual === undefined) throw new PlanIssue(location, 'enum', def.key, Object.keys(choices).slice(0, 48));
         value = actual;
       }
       setParam(step, direction, def.key, 'value', value);
     }
   }
 
-  function compileSteps(steps, depth, parent) {
+  function compileSteps(steps, depth, parent, prefix = '') {
     if (!Array.isArray(steps)) throw new Error(t('{0} 必须是步骤数组。', parent));
     if (steps.length && depth > 8) throw new Error(t('步骤嵌套不能超过 8 层。'));
     if (count + steps.length > 80) throw new Error(t('提议最多包含 80 个步骤。'));
@@ -176,17 +183,35 @@ export function compileProposal(raw, catalog, context = {}) {
       const index = parent + '[' + i + ']';
       object(item, index, ['runner', 'note', 'inputs', 'outputs', 'ifSteps', 'elseSteps']);
       const id = text(item.runner, index + '.runner', 100).trim().toLowerCase();
-      if (!id.startsWith('sys:') || !Object.hasOwn(catalog, id)) throw new Error(t('{0} 未知模块 {1}。', index, id));
+      if (!id.startsWith('sys:') || !Object.hasOwn(catalog, id)) {
+        const error = new Error(t('{0} 未知模块 {1}。', index, id));
+        error.issue = { kind: 'runner', runner: id, path: prefix + (i + 1), address: index };
+        throw error;
+      }
       const runner = catalog[id];
       const key = id.slice(4);
       const path = index + ' ' + id;
+      const location = { address: path, path: prefix + (i + 1), runner: id,
+        mode: key === 'csscript' ? csharpMode(item.inputs, runner) : null };
+      const allowed = csharpModes[location.mode]?.inputs;
       for (const [pattern, warning] of effects) if (pattern.test(key)) warnings.add(t(warning));
       // 仅继承标量默认项。目录中的长脚本、示例文本及非当前分支模板不能进入提议。
       const step = newStep(id, { ...runner, inputDefinitions: runner.inputDefinitions.filter((d) =>
-        ['Boolean', 'Number', 'Integer', 'Enum'].includes(d.type)) });
+        ['Boolean', 'Number', 'Integer', 'Enum'].includes(d.type) && (!allowed || allowed.includes(d.key))) });
       if (item.note !== undefined) step.note = text(item.note, path + '.note', 2000);
-      fill(step, item.inputs, runner, 'input', path + '.inputs');
-      fill(step, item.outputs, runner, 'output', path + '.outputs');
+      for (const direction of ['input', 'output']) {
+        const group = direction + 's';
+        try {
+          fill(step, item[group], runner, direction, path + '.' + group, location);
+        } catch (error) {
+          // 类型、表达式、变量引用错误也要指向确切步骤。不要将实际输入值附到诊断上。
+          if (!error.issue) {
+            const detail = error.message.replace(path + '.', '').slice(0, 320);
+            error.issue = { ...location, kind: 'validation', direction: group, detail };
+          }
+          throw error;
+        }
+      }
       if (key === 'writeclipboard' && !Object.keys(item.inputs ?? {}).some((k) => k.toLowerCase() === 'type')) {
         const modes = { html: 'html', text: 'text', imageVar: 'image' };
         const keys = Object.keys(modes).filter((k) => Object.hasOwn(step.inputParams, k));
@@ -194,21 +219,27 @@ export function compileProposal(raw, catalog, context = {}) {
           setParam(step, 'input', 'type', 'value', modes[keys[0]]);
         }
       }
-      checkInputs(key, runner, step, path);
+      checkInputs(key, runner, step, path, location);
       for (const branch of ['ifSteps', 'elseSteps']) {
         if (item[branch] === undefined) continue;
         if (!Object.hasOwn(step, branch)) throw new Error(t('{0} 不支持分支 {1}。', path, branch));
-        step[branch] = compileSteps(item[branch], depth + 1, path + '.' + branch);
+        step[branch] = compileSteps(item[branch], depth + 1, path + '.' + branch,
+          location.path + (branch === 'elseSteps' ? '·否则.' : '.'));
       }
       return step;
     });
   }
 
-  object(raw, t('提议'), ['title', 'description', 'variables', 'steps']);
+  object(raw, t('提议'), ['title', 'description', 'variables', 'steps', 'checks']);
   if (!record(catalog)) throw new Error(t('步骤目录尚未加载。'));
   const title = text(raw.title, t('标题'), 120).trim();
   if (!title) throw new Error(t('标题不能为空。'));
   const description = raw.description === undefined ? '' : text(raw.description, t('说明'), 4000);
+  // 检查方法只供网页审阅，不能作为可执行步骤写入动作。
+  if (raw.checks !== undefined && (!Array.isArray(raw.checks) || raw.checks.length > 4)) {
+    throw new Error(t('检查方法最多填写 4 条。'));
+  }
+  const checks = Array.from(raw.checks ?? [], (value, i) => text(value, 'checks[' + i + ']', 400).trim()).filter(Boolean);
   for (const { name, type } of context.variables ?? []) {
     known.set(name, typeIds.get(String(type).toLowerCase()));
     used.add(name.toLowerCase());
@@ -238,5 +269,5 @@ export function compileProposal(raw, catalog, context = {}) {
   if (!Array.isArray(raw.steps) || !raw.steps.length) throw new Error(t('请至少提供一个步骤。'));
   const steps = compileSteps(raw.steps, 1, 'steps');
   if (new TextEncoder().encode(JSON.stringify(raw)).length > 128 * 1024) throw new Error(t('提议超过 128 KiB，请分批生成。'));
-  return { title, description, variables, steps, warnings: [...warnings] };
+  return { title, description, variables, steps, warnings: [...warnings], checks };
 }

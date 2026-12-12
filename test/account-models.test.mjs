@@ -67,7 +67,8 @@ test('待转入与原有配置冲突时保留两边的配置，关联事务回�
   } finally { db.close(); }
 });
 
-test('浏览器两次登录通过显式授权确认共享配置，真实 Anthropic SDK 调工具，模型请求与 Quicker 鉴权隔离', async (t) => {
+// SDK、账号绑定、同源转发和本地工具均走真实实现，只有 Quicker 和模型上游使用模拟响应。
+async function localAccount(t, turns) {
   const reservation = createServer().listen(0, '127.0.0.1');
   await once(reservation, 'listening');
   const { port } = reservation.address();
@@ -93,10 +94,7 @@ test('浏览器两次登录通过显式授权确认共享配置，真实 Anthrop
     assert.equal(url, 'https://api.pingstream.online/v1/messages');
     const body = JSON.parse(init.body);
     sent.push(body);
-    const name = sent.length === 1 ? 'searchModules' : 'proposeAction';
-    const input = sent.length === 1 ? { query: '消息' } : {
-      operation: 'new', title: '示例', steps: [{ runner: 'sys:notify', inputs: { msg: 'OK' } }],
-    };
+    const [name, input] = turns[sent.length - 1];
     return Response.json({
       id: 'msg_test' + sent.length, model: defaultModel, type: 'message', role: 'assistant',
       content: [{ type: 'tool_use', name, id: 'toolu_' + sent.length, input }],
@@ -119,6 +117,28 @@ test('浏览器两次登录通过显式授权确认共享配置，真实 Anthrop
     const res = await submit('login', { token: 'one-shot' });
     return { cookie: res.headers.get('set-cookie').split(';')[0], tag: res.headers.get('x-quicker-session'), data: await res.json() };
   }
+  function browser(user) {
+    const browserConfig = { provider: 'pingstream', model: defaultModel, sessionTag: user.tag, baseURL: 'https://api.pingstream.online' };
+    const fetcher = (path, init) => {
+      assert.equal(init.credentials, 'same-origin');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.headers['X-Quicker-Session'], user.tag);
+      assert.equal(new Headers(init.headers).has('authorization'), false);
+      assert.equal(new Headers(init.headers).has('x-api-key'), false);
+      assert.ok(!init.body.includes(user.tag));
+      return submit(path.slice(5), JSON.parse(init.body), user, init.headers);
+    };
+    return { browserConfig, fetcher };
+  }
+  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
+  return { submit, login, browser, catalog, sent };
+}
+
+test('浏览器两次登录通过显式授权确认共享配置，真实 Anthropic SDK 调工具，模型请求与 Quicker 鉴权隔离', async (t) => {
+  const { submit, login, browser, catalog, sent } = await localAccount(t, [
+    ['searchModules', { query: '消息' }],
+    ['proposeAction', { operation: 'new', title: '示例', steps: [{ runner: 'sys:notify', inputs: { msg: 'OK' } }] }],
+  ]);
   const a = await login();
   assert.equal(a.data.agent, undefined);
   const route = 'agent/alinko/';
@@ -137,18 +157,8 @@ test('浏览器两次登录通过显式授权确认共享配置，真实 Anthrop
   assert.equal(confirmed.model, defaultModel);
   assert.equal((await submit(route + 'confirm', { id: state.pending.id }, a)).status, 409);
   assert.equal((await (await submit('session', null, b)).json()).agent.model, defaultModel);
-  const browserConfig = { provider: 'pingstream', model: defaultModel, sessionTag: b.tag, baseURL: 'https://api.pingstream.online' };
-  const fetcher = (path, init) => {
-    assert.equal(init.credentials, 'same-origin');
-    assert.equal(init.redirect, 'error');
-    assert.equal(init.headers['X-Quicker-Session'], b.tag);
-    assert.equal(new Headers(init.headers).has('authorization'), false);
-    assert.equal(new Headers(init.headers).has('x-api-key'), false);
-    assert.ok(!init.body.includes(b.tag));
-    return submit(path.slice(5), JSON.parse(init.body), b, init.headers);
-  };
+  const { browserConfig, fetcher } = browser(b);
   assert.deepEqual(await fetchModels(browserConfig, undefined, fetcher), [defaultModel]);
-  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
   const plan = await writeAction({ config: browserConfig, mode: 'auto', allowedModes: ['new'],
     catalog, context: { variables: [] }, prompt: '显示消息' }, { fetcher });
   assert.equal(plan.operation, 'new');
@@ -159,4 +169,37 @@ test('浏览器两次登录通过显式授权确认共享配置，真实 Anthrop
   await submit(route + 'unlink', {}, a);
   assert.equal((await submit('agent/pingstream/models', {}, b)).status, 403);
   assert.equal((await (await submit('session', null, b)).json()).agent, undefined);
+});
+
+test('账号模型连续查阅四轮后仅开放提交工具，校验反馈经过转发器并允许修正', async (t) => {
+  const proposal = (msg) => ({ operation: 'new', title: '提醒', steps: [{ runner: 'sys:notify', inputs: { msg } }] });
+  const { submit, login, browser, catalog, sent } = await localAccount(t, [
+    ...Array.from({ length: 4 }, () => ['describeModules', { keys: ['sys:notify'] }]),
+    ['proposeAction', proposal({ var: '缺失的变量' })],
+    ['proposeAction', proposal('修正成功')],
+  ]);
+  const user = await login();
+  await submit('agent/alinko/start', {}, user);
+  await submit('agent/alinko/exchange', { code: 'synthetic-code', state: 'test' }, user);
+  const { pending } = await (await submit('agent/alinko/status', null, user)).json();
+  assert.equal((await submit('agent/alinko/confirm', { id: pending.id }, user)).status, 200);
+  const { browserConfig, fetcher } = browser(user);
+  const events = [];
+  const result = await writeAction({ config: browserConfig, mode: 'auto', allowedModes: ['new'],
+    catalog, context: { variables: [] }, prompt: '显示一条通知' }, { fetcher, progress: (text) => events.push(text) });
+  assert.equal(sent.length, 6);
+  for (const [index, request] of sent.entries()) {
+    assert.deepEqual(request.tools.map((tool) => tool.name).sort(), index < 4
+      ? ['describeModules', 'proposeAction', 'searchModules'] : ['proposeAction']);
+    assert.equal(request.max_tokens, 8192);
+    if (index === 0) continue;
+    const feedback = request.messages.at(-1).content[0];
+    assert.equal(feedback.type, 'tool_result');
+    assert.equal(feedback.tool_use_id, 'toolu_' + index);
+    assert.match(JSON.stringify(feedback.content), index <= 4 ? /sys:notify/ : /未声明/);
+  }
+  assert.equal(events.filter((text) => text.includes('修正')).length, 1);
+  assert.match(events.at(-1), /校验通过/);
+  assert.equal(result.operation, 'new');
+  assert.deepEqual(result.plan.steps, proposal('修正成功').steps);
 });

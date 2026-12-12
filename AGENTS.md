@@ -1,0 +1,30 @@
+# Quicker 纯 Web 开发
+
+这里是 Quicker 的主开发仓库。界面用浏览器原生 ES 模块和 CSS，服务端用 Node.js。功能、修复和回归测试都在这里完成。桌面仓库 `../quickerorg/Quicker/` 仅供按需查阅，不依赖本机 Quicker、Headless Host 或 Vite。
+
+## 开始开发
+
+- 在本目录运行 `git status --short`，保留已有改动。与用户沟通、编写文档和提交说明用中文。仅在用户明确要求时提交或推送。
+- 用 Node.js 22+ 执行 `npm start`，打开 [Agent 首页](http://127.0.0.1:5088/) 或 [编辑器](http://127.0.0.1:5088/?view=editor)。未登录可用示例。启动无需安装开发依赖。
+- 首次跑测试或生成资源时，若缺少依赖，执行 `npm ci --ignore-scripts`。按改动选测，例如 `node --test test/studio.test.mjs`。跨模块回归用 `npm test`。
+
+## 按任务找代码
+
+页面从 `public/index.html` 和 `public/app.js` 进入，HTTP 路由在 `server.mjs`。下表的 `.js` 文件都在 `public/`，测试都在 `test/`。
+
+| 功能 | 实现入口 | 相关测试 |
+|---|---|---|
+| Agent 首页、对话与方案 | `agent-home.js`、`agent.js`、`agent-plan.js`、`agent/engine.mjs` | `agent-home.test.mjs`、`agent-engine.test.mjs` |
+| 资源目录与云端同步 | `explorer.js`、`sync.js`、`cache.mjs`、`quicker.mjs` | `workspace.test.mjs`、`incremental.test.mjs` |
+| 动作、子程序、步骤参数 | `designer.js`、`studio.js`、`studio-model.js`、`parameter-fields.js` | `studio.test.mjs`、`parameter-fields.test.mjs` |
+| 场景与面板 | `scenes.js`、`panel-manager.js`、`scenes.mjs`、`panel-service.mjs` | `scene-view.test.mjs`、`panel-service.test.mjs` |
+| 动作页、删除与发布 | `page-management.js`、`page-service.mjs`、`action-service.mjs`、`publishing.mjs` | `page-service.test.mjs`、`action-service.test.mjs`、`workflow.test.mjs` |
+
+## 改完如何验证
+
+- 改已有页面、样式或浏览器模块后刷新即可。改服务端后重启。界面改动在浏览器走一遍对应操作，检查浅色和深色。
+- 新增浏览器 JS / CSS 要在 `server.mjs` 的 `assets` 表登记，并从入口引用。用 `node --test --test-name-pattern="首页引用" test/workflow.test.mjs` 检查首页依赖能否加载。
+- 改界面文案时同步 `tools/i18n/*.tsv`，依次执行 `npm run build:i18n` 和 `node --test test/i18n.test.mjs`。
+- 改 `agent/worker.mjs` 或其依赖时执行 `npm run build:agent`，更新 Prism 语法包时执行 `npm run build:syntax`。勿手改生成的 `public/agent-worker.js`、`public/prism.js` 和语言包。
+- 改数据读写时，用样例验证导入、编辑和导出，保留原字段名、未知字段和变量绑定。核对桌面实现时可查 `../quickerorg/Quicker/docs/README.md` 的「网页开发参考」。
+- 默认用模拟账号和模型测试。未经用户明确授权，不在真实账号上写入、删除或发布。不提交 `.data/`、令牌或密钥。云端操作的预览、版本校验和用户确认流程见 [README](README.md)。

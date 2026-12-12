@@ -86,6 +86,67 @@ test('消息仅向固定接口转发本账号的文本和工具交互，清理�
   });
 });
 
+test('检索后可以只提供 proposeAction，首轮和其他工具组合仍受原白名单限制', async () => {
+  const [search, describe, propose] = tools;
+  const final = { ...input, tools: [propose] };
+  const proposal = { ...use, name: 'proposeAction', input: { title: '通知', steps: [{ runner: 'sys:notify' }] } };
+  const result = await relay({
+    path: messages, body: final, fetcher: async () => Response.json({ ...answer, content: [proposal] }),
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.calls.length, 1);
+  assert.deepEqual(JSON.parse(result.calls[0].options.body), final);
+  assert.deepEqual(result.body.content, [proposal]);
+
+  for (const change of [
+    { messages: input.messages.slice(0, 1) }, { messages: input.messages.slice(0, 2) },
+    { tools: [search] }, { tools: [describe] },
+    { tools: [search, describe] }, { tools: [search, propose] }, { tools: [describe, propose] },
+    { tools: [propose, propose, propose] }, { tools: [search, describe, describe] },
+    { tools: [{ ...propose, name: 'unknown' }] }, { tools: [{ ...propose, type: 'web_search' }] },
+    { tool_choice: { type: 'tool', name: 'proposeAction' } },
+  ]) {
+    const denied = await relay({ path: messages, body: { ...final, ...change } });
+    assert.equal(denied.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+});
+
+test('仅提交方案时，最近一轮工具调用和结果必须按 ID 一一对应，允许并行查阅与校验重试', async () => {
+  const [prompt, assistant, response] = input.messages;
+  const result = response.content[0];
+  const parallel = { ...use, id: 'toolu_02', name: 'describeModules', input: { keys: ['sys:notify'] } };
+  const calls = { role: 'assistant', content: [{ type: 'text', text: '查阅模块' }, use, parallel] };
+  const output = { ...result, tool_use_id: parallel.id, content: [{ type: 'text', text: '通知' }] };
+  const results = { role: 'user', content: [output, result] };
+  const proposal = { ...use, name: 'proposeAction', id: 'toolu_03', input: { steps: [] } };
+  const retry = { role: 'user', content: [{ ...result, tool_use_id: proposal.id, content: '{"valid":false}' }] };
+  const send = (history) => relay({
+    path: messages, body: { ...input, tools: [tools[2]], messages: history },
+    fetcher: async () => Response.json({ ...answer, content: [{ ...proposal, id: 'toolu_04' }] }),
+  });
+  assert.equal((await send([prompt, calls, results])).status, 200);
+  assert.equal((await send([prompt, calls, results, { role: 'assistant', content: [proposal] }, retry])).status, 200);
+  const text = { role: 'assistant', content: '普通对话' };
+  for (const history of [
+    [prompt, text, prompt],
+    [prompt, text, response],
+    [prompt, assistant, prompt],
+    [prompt, assistant, retry],
+    [prompt, calls, response],
+    [prompt, assistant, { role: 'user', content: [result, result] }],
+    [prompt, { role: 'assistant', content: [use, use] }, response],
+    [prompt, assistant, text, response],
+    [prompt, assistant, response, assistant, response],
+    [prompt, assistant, response, text, prompt],
+    [prompt, assistant, retry, calls, results],
+  ]) {
+    const denied = await send(history);
+    assert.equal(denied.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+});
+
 test('拒绝非同源、替代路径、客户端提供的凭据和配置、错误或超限的 JSON', async () => {
   for (const [args, expected] of [
     [{ method: 'GET' }, 405], [{ path: models + '/extra' }, 404], [{ url: models + '?url=elsewhere' }, 404],

@@ -1,0 +1,19 @@
+资源管理	Resources	リソース管理	리소스 관리
+新建资源	New resource	リソースを作成	새 리소스
+返回对话	Back to chat	会話に戻る	대화로 돌아가기
+请等待当前请求完成或先停止生成。	Wait for the current request to finish or stop generation first.	処理が完了するまで待つか、先に生成を停止してください。	현재 요청이 끝날 때까지 기다리거나 먼저 생성을 중지하세요.
+无法定位插入点，请重新选择步骤。	The insertion point changed. Select the step again.	挿入位置が変わりました。ステップを選び直してください。	삽입 위치가 변경되었습니다. 단계를 다시 선택하세요.
+让 Agent 修改此步骤	Ask Agent to edit this step	このステップの編集を Agent に依頼	Agent에게 이 단계 수정 요청
+让 Agent 编写步骤	Ask Agent to write steps	ステップの作成を Agent に依頼	Agent에게 단계 작성 요청
+步骤 {0} 的否则分支	Else branch of step {0}	ステップ {0} の「それ以外」分岐	단계 {0}의 거짓 분기
+步骤 {0} 的子步骤	Children of step {0}	ステップ {0} の子ステップ	단계 {0}의 하위 단계
+在「{0}」第 {1} 位插入	Insert at position {1} in “{0}”	「{0}」の {1} 番目に挿入	‘{0}’의 {1}번째에 삽입
+添加到 Agent 对话	Add to Agent chat	Agent の会話に追加	Agent 대화에 추가
+将「{0}」添加到对话	Add “{0}” to chat	「{0}」を会話に追加	대화에 ‘{0}’ 추가
+确认插入	Insert steps	挿入を確定	삽입 확인
+描述要在这里添加的步骤…	Describe the steps to add here…	ここに追加するステップを説明してください…	여기에 추가할 단계를 설명하세요…
+请根据已有模块信息提交方案。	Submit a proposal using the available module details.	取得済みのモジュール情報を使って提案を送信してください。	확인한 모듈 정보를 사용하여 제안을 제출하세요.
+正在根据已查阅的模块编写方案…	Drafting a proposal with the available modules…	調べたモジュールを使って提案を作成中…	확인한 모듈로 제안 작성 중…
+模型输出被截断，请将需求拆成更小的步骤。	The model’s response was cut off. Split your request into smaller steps.	モデルの出力が途中で切れました。依頼を小さな手順に分けてください。	모델 응답이 잘렸습니다. 요청을 더 작은 단계로 나누세요.
+模型查阅了模块，但没有提交方案。已保留需求，可以直接重试。	The model looked up modules but submitted no proposal. Your request is still in the input box. Try again.	モデルはモジュールを調べましたが、提案を送信しませんでした。依頼は入力欄に残っているので、そのまま再試行できます。	모델이 모듈을 조회했지만 제안을 제출하지 않았습니다. 요청이 입력란에 남아 있으니 다시 시도하세요.
+模型未返回可用内容。已保留需求，请重试。	The model returned no usable content. Your request is still in the input box. Try again.	モデルから有効な応答がありませんでした。依頼は入力欄に残っています。再試行してください。	모델이 유효한 내용을 반환하지 않았습니다. 요청이 입력란에 남아 있으니 다시 시도하세요.

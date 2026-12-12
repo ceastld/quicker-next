@@ -1,0 +1,138 @@
+{
+  "id": "99a84147-ba11-45f2-83dd-dfdbc7efc23f",
+  "operationType": "xAction",
+  "presentation": {
+    "title": "清理选中文本",
+    "icon": "fa:Solid_Eraser:#6aaded",
+    "description": "在可编辑窗口中选中文本后运行。删除空行和每行首尾的空白，保留行内空格和原顺序，以 Windows 换行（CRLF）拼接后粘贴回选区。选区全为空白时保留原文。"
+  },
+  "operationPayload": {
+    "payloadType": "xAction",
+    "limitSingleInstance": true,
+    "variables": [
+      {
+        "key": "选中文本",
+        "type": 0
+      },
+      {
+        "key": "非空行",
+        "type": 4
+      },
+      {
+        "key": "有内容",
+        "type": 2
+      },
+      {
+        "key": "清理结果",
+        "type": 0
+      }
+    ],
+    "steps": [
+      {
+        "stepRunnerKey": "sys:getselectedtext",
+        "inputParams": {
+          "format": {
+            "value": "UnicodeText"
+          },
+          "tryNoClipboard": {
+            "value": "false"
+          },
+          "useActionParam": {
+            "value": "false"
+          },
+          "trim": {
+            "value": "false"
+          },
+          "stopIfFail": {
+            "value": "true"
+          }
+        },
+        "outputParams": {
+          "output": "选中文本"
+        },
+        "note": "复制当前选区的纯文本，保留原始换行。读取失败时停止。"
+      },
+      {
+        "stepRunnerKey": "sys:regexextract",
+        "inputParams": {
+          "getGroup": {
+            "value": "0"
+          },
+          "data": {
+            "varKey": "选中文本"
+          },
+          "pattern": {
+            "value": "\\S(?:[^\\r\\n]*\\S)?"
+          },
+          "singleLine": {
+            "value": "false"
+          },
+          "multiLine": {
+            "value": "false"
+          },
+          "rightToLeft": {
+            "value": "false"
+          },
+          "stopIfFail": {
+            "value": "false"
+          }
+        },
+        "outputParams": {
+          "matches": "非空行",
+          "isSuccess": "有内容"
+        },
+        "note": "逐行提取从第一个到最后一个非空白字符的内容，跳过空行和仅含空白的行。"
+      },
+      {
+        "stepRunnerKey": "sys:simpleif",
+        "inputParams": {
+          "condition": {
+            "varKey": "有内容"
+          }
+        },
+        "outputParams": {},
+        "ifSteps": [
+          {
+            "stepRunnerKey": "sys:joinlist",
+            "inputParams": {
+              "list": {
+                "varKey": "非空行"
+              },
+              "separator": {
+                "value": "\\r\\n"
+              },
+              "escapeSeparator": {
+                "value": "true"
+              }
+            },
+            "outputParams": {
+              "output": "清理结果"
+            },
+            "note": "按原顺序用 CRLF 连接各行，末尾不加换行。"
+          },
+          {
+            "stepRunnerKey": "sys:outputtext",
+            "inputParams": {
+              "method": {
+                "value": "paste"
+              },
+              "content": {
+                "varKey": "清理结果"
+              },
+              "appendReturn": {
+                "value": "false"
+              },
+              "stopIfFail": {
+                "value": "true"
+              }
+            },
+            "outputParams": {},
+            "note": "把清理结果粘贴到当前窗口，替换仍选中的原文，不额外发送回车。"
+          }
+        ],
+        "note": "至少有一行内容时才替换选区，避免用空文本覆盖原文。"
+      }
+    ],
+    "subPrograms": []
+  }
+}

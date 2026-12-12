@@ -159,7 +159,9 @@ export function newAction(example = false) {
   action.presentation.description = t('清理选中文本两端的空格，将结果写入剪贴板。');
   const sub = newProgram(t('清理文本'));
   sub.icon = 'fa:Solid_Eraser:#8161ca';
-  sub.variables.push({ key: '原文', type: 0, isInput: true }, { key: '结果', type: 0, isOutput: true });
+  sub.variables.push(
+    { key: '原文', type: 0, isInput: true, paramName: t('选中的文本') },
+    { key: '结果', type: 0, isOutput: true, paramName: t('结果文本') });
   sub.steps.push({ stepRunnerKey: 'sys:assign', inputParams: { input: { value: '$={原文}.Trim()' } },
     outputParams: { output: '结果' } });
   payload.subPrograms.push(sub);
@@ -168,8 +170,8 @@ export function newAction(example = false) {
     { stepRunnerKey: 'sys:getselectedtext', inputParams: { stopIfFail: { value: 'false' } }, outputParams: { output: '选中文本' } },
     { stepRunnerKey: 'sys:if', inputParams: { condition: { value: '$=!string.IsNullOrWhiteSpace({选中文本})' } },
       ifSteps: [
-        { stepRunnerKey: 'sys:subprogram', inputParams: { subProgram: { value: sub.id }, 原文: { varKey: '选中文本' } },
-          outputParams: { 结果: '结果' } },
+        { stepRunnerKey: 'sys:subprogram', inputParams: { subProgram: { value: sub.id }, 'var:原文': { varKey: '选中文本' } },
+          outputParams: { 'var:结果': '结果' } },
         { stepRunnerKey: 'sys:writeclipboard', inputParams: { input: { varKey: '结果' } } },
       ],
       elseSteps: [{ stepRunnerKey: 'sys:notify', inputParams: { type: { value: 'Info' }, msg: { value: t('请先选中一段文本') } } }],
@@ -236,6 +238,32 @@ export function setParam(data, direction, key, mode, value) {
   }
 }
 
+// 桌面 SubProgramStepV2 的内置参数只占用裸键，var:summary 等仍可绑定同名变量。
+const builtInInputs = new Set(['subprogram', 'summary', 'skipdebugoutput', 'stopiffail']);
+const builtInOutputs = new Set(['issuccess']);
+
+function planBindingRename(params, builtIns, old, name, changes) {
+  let match;
+  let conflict = false;
+  for (const key of Object.keys(params)) {
+    const prefix = /^var:/i.test(key) ? key.slice(0, 4) : '';
+    const suffix = /\.var$/i.test(key) ? key.slice(-4) : '';
+    const bare = key.slice(prefix.length, key.length - suffix.length).toLowerCase();
+    if (!prefix && builtIns.has(bare)) continue;
+    if (bare === old.toLowerCase()) {
+      if (match) conflict = true;
+      // 旧版裸键改成内置名称时，转成 v2 原生键以免覆盖内置参数。
+      const nextPrefix = prefix || (builtIns.has(name.toLowerCase()) ? 'var:' : '');
+      match = { params, key, next: nextPrefix + name + suffix };
+    } else if (bare === name.toLowerCase()) conflict = true;
+  }
+  if (!match) return;
+  if (conflict || Object.keys(params).some((key) => key !== match.key && key.toLowerCase() === match.next.toLowerCase())) {
+    throw new Error(t('调用步骤中已有同名参数。'));
+  }
+  changes.push(match);
+}
+
 export function setVariable(scope, previous, data, model) {
   const name = string(field(data, 'key') ?? field(data, 'name')).trim();
   if (!name || /[{}\r\n]/.test(name)) throw new Error(t('变量名不能为空或包含花括号、换行。'));
@@ -248,25 +276,18 @@ export function setVariable(scope, previous, data, model) {
     return;
   }
   const old = field(previous, 'key') ?? field(previous, 'name');
+  const changes = [];
   if (old && old !== name && scope.parent && model) {
     for (const owner of model.scopes) {
       for (const step of flattenSteps(owner.steps)) {
         if (step.key.toLowerCase() !== 'sys:subprogram'
             || resolveStepTarget(step, owner, model, [])?.scope !== scope.path) continue;
         for (const key of ['inputParams', 'inputs', 'outputParams', 'outputs']) {
-          if (!field(previous, key.startsWith('in') ? 'isInput' : 'isOutput')) continue;
+          const input = key.startsWith('in');
+          if (!field(previous, input ? 'isInput' : 'isOutput')) continue;
           const params = field(step.data, key);
           if (!record(params)) continue;
-          for (const suffix of ['', '.var']) {
-            const original = keyOf(params, old + suffix);
-            if (!original) continue;
-            const next = name + suffix;
-            const existing = keyOf(params, next);
-            if (existing && existing !== original) throw new Error(t('调用步骤中已有同名参数。'));
-            const binding = params[original];
-            put(params, original, undefined);
-            put(params, next, binding);
-          }
+          planBindingRename(params, input ? builtInInputs : builtInOutputs, old, name, changes);
         }
       }
     }
@@ -275,12 +296,27 @@ export function setVariable(scope, previous, data, model) {
   if (!old || name === old) return;
   for (const step of flattenSteps(scope.steps)) {
     for (const direction of ['input', 'output']) {
-      for (const param of step[direction + 's']) {
-        if (param.variable === old) setParam(step.data, direction, param.key, 'variable', name);
-        else if (direction === 'input' && !param.variable && string(param.value).includes('{' + old + '}')) {
-          setParam(step.data, 'input', param.key, 'value', param.value.replaceAll('{' + old + '}', () => '{' + name + '}'));
+      const params = field(step.data, direction + 'Params') ?? field(step.data, direction + 's');
+      if (!record(params)) continue;
+      for (const [key, binding] of Object.entries(params)) {
+        if (record(binding)) {
+          const variable = string(field(binding, 'varKey')).trim();
+          if (variable === old) put(binding, 'varKey', name);
+          else if (direction === 'input' && !variable && string(field(binding, 'value')).includes('{' + old + '}')) {
+            put(binding, 'value', field(binding, 'value').replaceAll('{' + old + '}', () => '{' + name + '}'));
+          }
+        } else if (direction === 'output' || /\.var$/i.test(key)) {
+          if (string(binding).trim() === old) put(params, key, name);
+        } else if (string(binding).includes('{' + old + '}')) {
+          put(params, key, binding.replaceAll('{' + old + '}', () => '{' + name + '}'));
         }
       }
     }
+  }
+  // 所有调用检查通过后统一移动。递归调用中，绑定的变量值也已在本作用域更新。
+  for (const { params, key, next } of changes) {
+    const binding = params[key];
+    put(params, key, undefined);
+    put(params, next, binding);
   }
 }

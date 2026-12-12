@@ -6,9 +6,9 @@
 .catalog-heading:has(#sync-status:not([hidden])) h1 {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-#browse-scenes { flex: none; gap: 5px; font-size: 12px; font-weight: 500; min-height: 28px; padding: 4px 7px; color: var(--muted); }
-#browse-scenes:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
-#browse-scenes[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); }
+.catalog-views .button { gap: 6px; font-size: 12px; font-weight: 550; min-height: 30px; padding: 4px 6px; color: var(--muted); }
+.catalog-views .button:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.catalog-views .button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); }
 .catalog-heading #refresh { flex: none; width: 28px; min-height: 28px; height: 28px; }
 .resource-explorer .scene-expand { flex: none; height: 28px; width: 27px; color: var(--muted); border-radius: 6px; font-size: 12px; }
 .resource-explorer .scene-expand:hover { color: var(--ink); background: var(--hover); }
@@ -171,9 +171,6 @@ html:not(:lang(zh)) .catalog-heading h1 { font-size: 13px; overflow-wrap: anywhe
   overflow-wrap: anywhere;
 }
 .scene-empty { margin-top: 12vh; text-align: center; font-size: 14px; color: var(--muted); }
-@media (min-width: 880px) {
-  .catalog-open:has(.scene-filters:not([hidden])) .scene-toolbar { display: none; }
-}
 @media (max-width: 580px) {
   #scene-browser { --scene-inset: 12px; }
   .scene-toolbar { gap: 4px; }

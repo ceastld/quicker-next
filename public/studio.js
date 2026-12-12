@@ -1,14 +1,19 @@
-import { locale, sourceLabel, t } from './i18n.js';
+import { locale, t } from './i18n.js';
 import { element as el, icon } from './icons.js';
 import { array, displayPath, field, flattenSteps, kinds, operationLabel, rawVariableTypes, record, resolveStepTarget, resourceInfo, string } from './model.js';
 import {
-  branches, duplicateStep, editPageSlots, newCommand, newPage, list, moveStep, newAction, newProgram, newStep, openDocument, put, readJson, setParam,
+  branches, duplicateStep, newCommand, newPage, list, moveStep, newAction, newProgram, newStep, openDocument, put, readJson, setParam,
 } from './studio-model.js';
 import { appearance, check, control, dialog, editStep, editVariable, select, settings, stepFields, textInput, tool } from './studio-fields.js';
 import { createPageEditor } from './panels.js';
+import { applyPageEdit, pageLayoutKey } from './page-management.js';
 import { renderOperationForm } from './operation-form.js';
+import { keyOperationPreview } from './key-editor.js';
+import { stepInputPreview } from './field-editors.js';
+import { processPicker } from './process-picker.js';
 import { renderCommandForm, renderCommandPreview } from './command-form.js';
 import { createStepCommands } from './step-commands.js';
+import { captureInsertion, insertionCurrent, insertionLabel, insertAt } from './step-target.js';
 import { highlight, parameterLanguage, syntaxEditor } from './syntax.js';
 
 const byId = (id) => document.getElementById('st-' + id);
@@ -20,12 +25,11 @@ const groups = [
   ['变量与计算', 'assign compute computetime numberprocess numcompare strcompare managelist listoperations dictoperations tableoperation randomnum newguid statestorage'],
   ['交互与窗口', 'msgbox notify select userinput showtext form showmenu showwaitwin selectfile selectfolder custompanel customwindow webview2 reactui windowoperations uiautomation'],
   ['剪贴板', 'getclipboardimage getclipboardtext getclipboardfiles writeclipboard filetoclipboard waitclipboardchange'],
-  ['文件与系统', 'run openurl readfile writetextfile fileoperation getselectedfiles checkpathexists everythingsearch zip shelloperation getsysinfo getcurrenttime'],
+  ['文件与系统', 'run openurl activateprocessmainwindow checkprocessexists getwindowtitle waitwindow readfile writetextfile fileoperation getselectedfiles checkpathexists everythingsearch zip shelloperation getsysinfo getcurrenttime'],
   ['键盘与鼠标', 'keyinput sendkeys mouse keyoperation inputscript waitkeyboard record playrecords'],
   ['图像与屏幕', 'screencapture screencapturepro screenrecording searchbmp imgprocess imageinfo showimage color createqrcode readqrcode'],
   ['网络与脚本', 'http download htmlextract runscript jsscript pythonscript csscript ai aichat'],
 ];
-const grouped = new Set(groups.flatMap(([, names]) => names.split(' ')));
 
 // 只投影目录中已知的简单参数。脚本、请求正文、凭据和不透明内容不进入模型上下文。
 const privateField = /password|passwd|pwd|secret|token|credential|auth|cookie|headers?|account|user.?(?:name|id)|(?:api|access|private|secret)[-_ ]?key|密码|口令|密钥|令牌|授权|凭据|账号|帐号|用户名|验证码|私钥|パスワード|秘密鍵|認証|トークン|アカウント|ユーザー名|비밀번호|암호|토큰|인증|계정|사용자\s*이름|개인\s*키/i;
@@ -81,9 +85,10 @@ function summary(step, scope, model, items) {
   const value = (param) => param.variable ? '{' + param.variable + '}' : string(param.value) || String(param.value ?? '');
   const primary = step.inputs.find((param) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(param.key))
     ?? step.inputs.find((param) => value(param) && !/^(stopIfFail|skipDebugOutput|summary)$/i.test(param.key));
-  const parts = [target?.title || (primary && value(primary)), output && '→ ' + output].filter(Boolean);
+  const preview = stepInputPreview(step);
+  const parts = [target?.title || preview || (primary && value(primary)), output && '→ ' + output].filter(Boolean);
   const text = step.note || parts.join('  ') || step.runner?.description || step.key;
-  if (step.note || target || !primary) return { text };
+  if (step.note || target || preview || !primary) return { text };
   const definition = step.runner?.inputDefinitions?.find((def) => def.key.toLowerCase() === primary.key.toLowerCase());
   const language = primary.variable ? 'binding' : parameterLanguage(step, definition ?? primary);
   return { text, language };
@@ -97,8 +102,9 @@ function buttonIcon(label, glyph, action, disabled = false) {
 
 export function createStudio(host, options) {
   const agentTargets = new WeakMap();
+  let documentSession;
   let doc, model, scope, selected, selectedList, baseline, saved, storageKey, storageValue;
-  let library, inspector, group, search, find, insertion, drag, slotIndex, lastInput, timeout;
+  let inspector, find, drag, slotIndex, lastInput, timeout;
   const undo = [];
   const redo = [];
   const folded = new Set();
@@ -110,15 +116,26 @@ export function createStudio(host, options) {
   let copiedStep;
   const canvas = byId('canvas');
   const properties = byId('properties');
-  const tools = byId('library-body');
   const nav = byId('scopes');
   const compact = () => matchMedia('(max-width: 759px)').matches;
   const items = () => options.items();
+  let pageOther, cloudLayout;
+  const otherSettings = (root) => JSON.stringify(Object.entries(root)
+    .filter(([key]) => !/^(actionRecords|actionArrangeType|arrangeType)$/i.test(key)));
+  const scenes = () => options.scenes?.() ?? [];
   const step = () => scope && flattenSteps(scope.steps).find((entry) => entry.data === selected);
   const title = () => string(doc.type === 3 ? field(doc.root, 'cmdText')
     : field(model.presentation, 'title') ?? field(model.presentation, 'name')) || doc.item?.title || t('未命名');
   const page = createPageEditor({
-    state: () => ({ doc, model, index: slotIndex, items: items() }),
+    state: () => ({ doc, model, index: slotIndex, items: items(), cloudLayout,
+      saveApi: options.cloudPage?.(doc.item) ? options.saveApi : null }),
+    onSaved(catalog, entry) {
+      if (!options.savedPage(catalog, entry)) return;
+      doc.item = entry;
+      cloudLayout = pageLayoutKey(model);
+      if (otherSettings(doc.root) === pageOther) saved = baseline;
+      render();
+    },
     canvas, notify, openRelated: options.openRelated,
     showPane(name) {
       options.closeDrawer();
@@ -131,7 +148,7 @@ export function createStudio(host, options) {
     },
     write(target, operation) {
       inspector = 'step';
-      commit(() => { slotIndex = editPageSlots(model, target, operation); });
+      commit(() => { slotIndex = applyPageEdit(model, target, operation); });
     },
   });
   const isDirty = () => doc && baseline !== saved;
@@ -141,8 +158,14 @@ export function createStudio(host, options) {
       ...model.scopes.slice(1).map((entry) => ({ id: entry.id || entry.name, name: entry.name, icon: entry.icon })),
       ...items().filter((item) => item.type === 2).map((entry) => ({ id: '%%' + entry.id, name: entry.title, icon: entry.icon })),
     ],
-    insert: (key, before) => insert(newStep(key, options.catalog()[key]), null, before),
-    call: (id, before) => insertCall(id, before),
+    insert(key, before, point, preset) {
+      const runner = options.catalog()[key];
+      const data = newStep(key, runner);
+      if (preset && Object.hasOwn(runner.inputEnums?.type ?? {}, preset)) setParam(data, 'input', 'type', 'value', preset);
+      insert(data, point, before);
+    },
+    call: insertCall,
+    get ask() { return agentAvailable('append') ? askInsert : undefined; },
     commands: stepMenu,
   });
 
@@ -154,10 +177,6 @@ export function createStudio(host, options) {
   }
 
   function pane(name) {
-    if (name === 'library') {
-      options.openToolbox();
-      return;
-    }
     host.dataset.pane = name;
     for (const button of host.querySelectorAll('.st-mobile button')) {
       button.setAttribute('aria-pressed', String(button.dataset.pane === name));
@@ -207,7 +226,7 @@ export function createStudio(host, options) {
     scope = model.scopes?.find((entry) => entry.path === snapshot.scope) ?? model.scopes?.[0];
     selected = scope && flattenSteps(scope.steps).find((entry) => entry.path === snapshot.path)?.data;
     locate();
-    lastInput = insertion = null;
+    lastInput = null;
     folded.clear();
     render();
   }
@@ -231,7 +250,6 @@ export function createStudio(host, options) {
       lastInput = input;
       redo.length = 0;
       baseline = next;
-      insertion = null;
       if (!input) {
         render();
         if (selected === previousStep) properties.scrollTop = scroll;
@@ -260,7 +278,6 @@ export function createStudio(host, options) {
     selected = data;
     locate();
     options.selectionChanged?.();
-    insertion = null;
     inspector = 'step';
     const path = step()?.path;
     for (const row of canvas.querySelectorAll('.st-node')) {
@@ -276,19 +293,40 @@ export function createStudio(host, options) {
     }
   }
 
-  function insertCall(id, before = false) {
-    const data = newStep('sys:subprogram', options.catalog()['sys:subprogram']);
-    setParam(data, 'input', 'subProgram', 'value', id);
-    insert(data, null, before);
+  function completions(before = false, target, anchor, title) {
+    const point = captureInsertion(scope, selected, before, target);
+    if (!point) return notify(t('无法定位插入点，请重新选择步骤。'));
+    stepCommands.quickInsert(before, { anchor, target: point, title: title || (!selected ? t('添加步骤') : undefined),
+      groups: groups.map(([name, keys]) => [t(name), keys]) });
   }
 
-  function insert(data, target = insertion, before = false) {
+  function askInsert(query, before, point) {
+    if (!insertionCurrent(scope, point)) return notify(t('无法定位插入点，请重新选择步骤。'));
+    options.askAgent(agentTarget('append', point), query);
+  }
+
+  function askEdit() {
+    if (agentAvailable('replace')) options.askAgent(agentTarget('replace'));
+    else askInsert('', false, captureInsertion(scope, selected, false));
+  }
+
+  function insertCall(id, before = false, point) {
+    const data = newStep('sys:subprogram', options.catalog()['sys:subprogram']);
+    setParam(data, 'input', 'subProgram', 'value', id);
+    insert(data, point, before);
+  }
+
+  function insert(data, point, before = false) {
     metaOpen = false;
     commit(() => {
-      const destination = target ? list(target.parent, target.key) : selectedList ?? list(scope.data, 'steps');
-      const index = target ? target.index : selectedList ? selectedList.indexOf(selected) + (before ? 0 : 1) : destination.length;
-      if (target) folded.delete(target.parent);
-      destination.splice(index, 0, data);
+      if (point) {
+        insertAt(scope, point, [data]);
+        folded.delete(point.parent);
+      } else {
+        const destination = selectedList ?? list(scope.data, 'steps');
+        const index = selectedList ? selectedList.indexOf(selected) + (before ? 0 : 1) : destination.length;
+        destination.splice(index, 0, data);
+      }
       selected = data;
       inspector = 'step';
       find = '';
@@ -298,114 +336,35 @@ export function createStudio(host, options) {
     focusSelected();
   }
 
-  function moduleRow(key, runner) {
-    const button = tool(t('添加 {0}', runner.name), '', () => insert(newStep(key, runner)), 'st-module', true);
-    button.title = runner.description || runner.name;
-    button.append(icon(runner.icon, 'fa:Solid_Cube'), el('span', '', runner.name),
-      icon('fa:Solid_Plus', '', 'ui-icon'));
-    button.draggable = true;
-    button.ondragstart = (event) => {
-      event.dataTransfer.setData('text/plain', key);
-      event.dataTransfer.effectAllowed = 'copy';
-      drag = { key, runner };
-    };
-    return button;
-  }
-
-  function renderLibrary() {
-    const choices = doc.composite ? [['modules', t('模块'), 'Shapes'], ['subs', t('子程序'), 'Cubes']]
-      : [[doc.type === 11 ? 'actions' : 'outline', doc.type === 11 ? t('可用动作') : t('操作列表'), 'List']];
-    if (!choices.some(([key]) => key === library)) library = choices[0][0];
-    tabs(byId('library-tabs'), choices, library, (key) => {
-      library = key;
-      search = '';
-      renderLibrary();
-    });
-    const scroll = tools.querySelector('.st-tools')?.scrollTop ?? 0;
-    const result = el('div', 'st-tools');
-    const filters = el('div', 'st-filters');
-    const filter = textInput(t('搜索工具箱'), search, (value, input) => {
-      if (!input.composing) { search = value; fill(); }
-    });
-    filter.oncompositionstart = () => { filter.composing = true; };
-    filter.oncompositionend = () => {
-      filter.composing = false;
-      filter.dispatchEvent(new Event('input'));
-    };
-    filter.ondblclick = () => {
-      filter.value = search = '';
-      fill();
-    };
-    filter.onkeydown = (event) => {
-      if (event.key === 'Enter' && !event.isComposing && search.trim()) result.querySelector('.st-module')?.click();
-    };
+  // 子程序的管理保留在程序页签，插入调用统一走步骤补全。
+  function managePrograms() {
+    const body = dialog(t('内嵌子程序'));
+    const filter = textInput(t('按名称搜索…'), '', fill);
     filter.type = 'search';
-    filter.placeholder = library === 'modules' ? t('搜索模块或功能…') : t('按名称搜索…');
-    filters.append(filter);
-    if (library === 'modules') {
-      const categories = [['all', t('全部模块')], ...groups.map(([name]) => [name, t(name)]), ['其他', t('其他模块')]];
-      const picker = select(t('模块分类'), categories, group, (value) => {
-        group = value;
-        search = filter.value = '';
-        fill();
-      });
-      filters.append(picker);
-    }
-    if (library === 'subs') filters.append(tool(t('新建子程序'), 'Plus', createSub, 'st-tool st-tint'));
-    tools.replaceChildren(filters, result);
+    filter.placeholder = t('按名称搜索…');
+    const result = el('div', 'st-program-list');
     function fill() {
-      const query = search.trim().toLowerCase();
+      const query = filter.value.trim().toLowerCase();
       result.replaceChildren();
-      if (library === 'modules') {
-        const catalog = options.catalog();
-        const all = Object.entries(catalog).filter(([key]) => key.startsWith('sys:'));
-        const addGroup = (name, pairs) => {
-          if (!pairs.length) return;
-          const heading = el('div', 'st-group');
-          heading.append(el('strong', '', name), el('small', '', pairs.length));
-          result.append(heading, ...pairs.map(([key, runner]) => moduleRow(key, runner)));
-        };
-        if (query) addGroup(t('匹配模块'), all.filter(([key, runner]) =>
-          [key, runner.name, runner.description, runner.sourceName ?? sourceLabel(runner.name)].join(' ').toLowerCase().includes(query)));
-        else {
-          for (const [name, keys] of groups) {
-            if (group !== 'all' && group !== name) continue;
-            addGroup(t(name), keys.split(' ').map((name) => ['sys:' + name, catalog['sys:' + name]]).filter(([, runner]) => runner));
-          }
-          if (group === 'all' || group === '其他') addGroup(t('其他'), all.filter(([key]) => !grouped.has(key.slice(4))));
-        }
-      } else if (library === 'subs') {
-        const appendSub = (entry, external) => {
-          const label = external ? entry.title : entry.name;
-          if (!label.toLowerCase().includes(query)) return;
-          const row = el('div', 'st-sub-row');
-          const call = () => insertCall((external ? '%%' : '') + (entry.id || label));
-          const open = tool(label, '', external ? () => options.openRelated(entry.key) : () => goScope(entry.path), 'st-module');
-          open.prepend(icon(entry.icon, kinds[2].icon));
-          row.append(open, buttonIcon(t('插入调用 · {0}', label), 'Plus', call));
-          if (!external) row.append(buttonIcon(t('删除 · {0}', label), 'TrashAlt', () => removeSub(entry)));
-          result.append(row);
-        };
-        result.append(el('h4', 'st-group', t('内嵌子程序')));
-        model.scopes.slice(1).forEach((entry) => appendSub(entry, false));
-        if (model.scopes.length === 1) result.append(el('p', 'st-empty', t('当前没有内嵌子程序。')));
-        result.append(el('h4', 'st-group', t('公共子程序')));
-        const all = items().filter((item) => item.type === 2);
-        all.forEach((entry) => appendSub(entry, true));
-        if (!all.length) result.append(el('p', 'st-empty', t('登录并同步目录后可插入公共子程序。')));
-      } else if (library === 'actions') {
-        for (const item of items().filter((entry) => entry.type === 1 && entry.title.toLowerCase().includes(query))) {
-          if (!model.alias) result.append(page.libraryRow(item));
-        }
-      } else {
-        for (const entry of scope.steps.filter((entry) => entry.name.toLowerCase().includes(query))) {
-          result.append(tool(entry.name, 'Bolt', () => chooseStep(entry.data, true), 'st-module'));
-        }
+      for (const entry of model.scopes.slice(1)) {
+        if (!entry.name.toLowerCase().includes(query)) continue;
+        const row = el('div', 'st-sub-row');
+        const open = tool(entry.name, 'Cubes', () => { modal.close(); goScope(entry.path); }, 'st-tool');
+        const call = buttonIcon(t('插入调用 · {0}', entry.name), 'Plus', () => {
+          modal.close();
+          insertCall(entry.id || entry.name);
+        });
+        row.append(open, call, buttonIcon(t('删除 · {0}', entry.name), 'TrashAlt', () => {
+          modal.close();
+          removeSub(entry);
+        }));
+        result.append(row);
       }
-      if (!result.children.length) result.append(el('p', 'st-empty', t('没有匹配条目。')));
+      if (!result.childElementCount) result.append(el('p', 'st-hint', t('没有匹配条目。')));
     }
+    body.append(filter, result, tool(t('新建内嵌子程序'), 'Plus', () => { modal.close(); createSub(); }));
     fill();
-    result.scrollTop = scroll;
+    filter.focus();
   }
 
   function createSub() {
@@ -448,7 +407,6 @@ export function createStudio(host, options) {
     const position = scopePositions.get(scope.path);
     selected = flattenSteps(scope.steps).find((entry) => entry.path === position?.selectedPath)?.data ?? scope.steps[0]?.data;
     locate();
-    insertion = null;
     inspector = 'step';
     metaOpen = false;
     find = position?.find ?? '';
@@ -489,6 +447,7 @@ export function createStudio(host, options) {
       group.append(button, close);
       nav.append(group);
     }
+    if (model.scopes.length > 1) nav.append(buttonIcon(t('内嵌子程序'), 'List', managePrograms));
     nav.append(buttonIcon(t('新建内嵌子程序'), 'Plus', createSub));
     nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -515,7 +474,8 @@ export function createStudio(host, options) {
     const owner = selectedList;
     const index = owner.indexOf(entry.data);
     editStep({
-      step: entry, scope, model, items: items(), catalog: options.catalog(), goScope,
+      step: entry, scope, model, items: items(), scenes: scenes(), catalog: options.catalog(), goScope,
+      loadSubprogram: options.loadSubprogram,
       apply(data, variables) {
         if (owner[index] !== entry.data || selected !== entry.data) throw new Error(t('当前步骤已变化，请重新打开。'));
         commit(() => {
@@ -591,9 +551,10 @@ export function createStudio(host, options) {
     const command = (label, glyph, shortcut, run, disabled = false) =>
       ({ label, icon: 'fa:Solid_' + glyph, shortcut, run, disabled });
     return [
+      ...(agentAvailable('replace') ? [command(t('让 Agent 修改此步骤'), 'CommentDots', 'Ctrl+Enter', askEdit)] : []),
       command(t('编辑步骤'), 'Pen', t('双击'), editCurrent),
-      command(t('在前面插入'), 'ArrowUp', 'A', () => stepCommands.quickInsert(true)),
-      command(t('在后面插入'), 'ArrowDown', 'B', () => stepCommands.quickInsert()),
+      command(t('在前面插入'), 'ArrowUp', 'A', () => completions(true)),
+      command(t('在后面插入'), 'ArrowDown', 'B', () => completions()),
       command(t('复制'), 'Copy', 'Ctrl+C', copyCurrent),
       command(t('粘贴'), 'Paste', 'Ctrl+V', () => insert(duplicateStep(copiedStep), null), !copiedStep),
       command(t('上移'), 'ArrowUp', 'Alt+↑', () => moveCurrent(-1), index <= 0),
@@ -615,10 +576,12 @@ export function createStudio(host, options) {
     if (event.target.closest('button:not(.st-node)')) return;
     const key = event.key.toLowerCase();
     const ctrl = event.ctrlKey || event.metaKey;
-    if (event.target === host && (ctrl || ['delete', 'backspace'].includes(key))) return;
+    if (event.target === host && (ctrl && ![' ', 'enter'].includes(key) || ['delete', 'backspace'].includes(key))) return;
     if (event.altKey && !(ctrl && key === 'r') && !['arrowup', 'arrowdown'].includes(key)) return;
     let action;
     if (ctrl) {
+      if (key === ' ' && !event.shiftKey) action = () => completions();
+      if (key === 'enter' && agentAvailable('append')) action = askEdit;
       if (key === 'c' && selected) action = copyCurrent;
       if (key === 'v' && copiedStep) action = () => insert(duplicateStep(copiedStep), null);
       if (key === 'g' && selected) action = event.shiftKey ? ungroup : () => wrapStep('sys:group');
@@ -652,8 +615,8 @@ export function createStudio(host, options) {
         }
         focusSelected();
       };
-    } else if (key === 'a' || key === 'b' || key === 'enter') {
-      action = () => stepCommands.quickInsert(key === 'a');
+    } else if (key === 'a' || key === 'b' || key === 'enter' || key === '/') {
+      action = () => completions(key === 'a');
     } else if (key === 'f2' && selected && branches(step()).length) action = () => foldStep(selected);
     else if (key === 'delete' || key === 'backspace') action = removeCurrent;
     if (!action) return;
@@ -665,7 +628,8 @@ export function createStudio(host, options) {
     const body = dialog(t('设计器快捷键'));
     for (const [keys, label] of [
       [t('双击步骤'), t('打开参数编辑窗口')], ['A / B', t('在步骤前面或后面插入')], ['Enter', t('在步骤后面插入')],
-      ['Tab', t('在快速插入中切换模块和子程序')], ['↑ / ↓', t('选择上一步或下一步')], ['Alt + ↑ / ↓', t('移动步骤')],
+      ['/ · Ctrl + Space', t('添加步骤')], ['Ctrl + Enter', t('交给 Agent')],
+      ['Enter / Tab', t('插入选中的补全项')], ['↑ / ↓', t('选择上一步或下一步')], ['Alt + ↑ / ↓', t('移动步骤')],
       ['F2', t('展开或折叠分支')], [t('Alt + 单击'), t('禁用或启用步骤')], ['Ctrl + C / V', t('复制或粘贴步骤')],
       ['Ctrl + G / I', t('放入步骤组或条件分支')], ['Ctrl + Alt + R', t('放入重复')],
       ['Enter / Shift + Enter', t('查找框内跳到下一处或上一处')], ['Alt + S', t('应用步骤修改')],
@@ -736,11 +700,14 @@ export function createStudio(host, options) {
     };
     const index = selectedList?.indexOf(selected) ?? -1;
     const disabled = step()?.disabled;
-    const add = tool(t('插入'), 'Plus', () => stepCommands.quickInsert(), 'st-tool st-tint');
+    const add = tool(t('添加步骤'), 'Plus', () => completions(), 'st-tool st-append');
+    const ask = tool(t('交给 Agent'), 'CommentDots', askEdit, 'st-tool st-agent-edit');
+    ask.title = (selected ? t('让 Agent 修改此步骤') : t('让 Agent 编写步骤')) + ' (Ctrl+Enter)';
+    ask.hidden = !agentAvailable('append');
     const branchSteps = flattenSteps(scope.steps).filter((entry) => branches(entry).length);
     const expand = branchSteps.some((entry) => folded.has(entry.data));
     add.title = t('快速插入步骤（A 在前，B 在后）');
-    toolbar.append(searchBox, el('span', 'st-spacer'), add,
+    toolbar.append(ask, add, searchBox, el('span', 'st-spacer'),
       buttonIcon(t('编辑步骤'), 'Pen', editCurrent, !selected),
       buttonIcon(t('上移步骤'), 'ArrowUp', () => moveCurrent(-1), index <= 0),
       buttonIcon(t('下移步骤'), 'ArrowDown', () => moveCurrent(1), index < 0 || index >= selectedList.length - 1),
@@ -761,28 +728,18 @@ export function createStudio(host, options) {
   function dropZone(parent, key, index, full = false) {
     const target = { parent, key, index };
     const label = key === 'elseSteps' ? t('添加到否则分支') : key === 'ifSteps' ? t('添加到子步骤') : t('添加步骤');
-    const zone = tool(label, 'Plus', () => {
-      insertion = target;
-      library = 'modules';
-      search = '';
-      renderLibrary();
-      pane('library');
-      tools.querySelector('input').focus();
-      canvas.querySelector('.st-inserting')?.classList.remove('st-inserting');
-      zone.classList.add('st-inserting');
-    }, 'st-drop' + (full ? ' st-add' : ''), !full);
+    const zone = tool(label, 'Plus', () => completions(false, target, zone, label), 'st-drop' + (full ? ' st-add' : ''), !full);
     zone.ondragover = (event) => {
       if (!drag) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = drag.key ? 'copy' : 'move';
+      event.dataTransfer.dropEffect = 'move';
       zone.classList.add('st-over');
     };
     zone.ondragleave = () => zone.classList.remove('st-over');
     zone.ondrop = (event) => {
       event.preventDefault();
       zone.classList.remove('st-over');
-      if (drag?.key) insert(newStep(drag.key, drag.runner), target);
-      else if (drag) commit(() => {
+      if (drag) commit(() => {
         moveStep(drag.from, drag.data, list(parent, key), index);
         selected = drag.data;
       });
@@ -872,7 +829,9 @@ export function createStudio(host, options) {
         const children = drawSteps(raw, branchKey, lookup, depth + 1);
         heading.append(el('strong', '', label), el('small', '', array(field(raw, branchKey)).length));
         if (array(field(raw, branchKey)).length) {
-          heading.append(buttonIcon(t('在「{0}」末尾添加步骤', label), 'Plus', () => children.lastElementChild.click()));
+          heading.append(buttonIcon(t('在「{0}」末尾添加步骤', label), 'Plus', (event) =>
+            completions(false, { parent: raw, key: branchKey, index: array(field(raw, branchKey)).length },
+              event.currentTarget, t('在「{0}」末尾添加步骤', label))));
         }
         branch.append(heading, children);
         block.append(branch);
@@ -942,7 +901,8 @@ export function createStudio(host, options) {
         const detail = string(field(model.presentation, 'description'));
         if (detail) card.append(el('p', 'muted', detail));
         const label = operationLabel(model.operationType) || t('操作参数');
-        const first = ['content', 'text', 'url', 'fileName', 'path', 'keys', 'command', 'entrySource', 'data']
+        const first = keyOperationPreview(model.operationType, doc.payload)
+          || ['content', 'text', 'url', 'fileName', 'path', 'keys', 'command', 'entrySource', 'data']
           .map((name) => field(doc.payload, name)).find((value) => typeof value === 'string' && value);
         const actionId = string(field(doc.payload, 'actionId') ?? field(doc.payload, 'data')).toLowerCase();
         const target = /^(quicker\.(run|link)action)$/i.test(model.operationType) &&
@@ -1007,13 +967,14 @@ export function createStudio(host, options) {
     function fill() {
       table.replaceChildren();
       for (const entry of scope.variables) {
-        if (![entry.name, entry.description, entry.type, entry.group].some((part) =>
+        const alias = string(field(entry.data, 'paramName'));
+        if (![entry.name, alias, entry.description, entry.type, entry.group].some((part) =>
           part.toLowerCase().includes(variableQuery.toLowerCase()))) continue;
         const row = el('div', 'st-var-row');
         const edit = tool(t('编辑变量 {0}', entry.name), '', () => editVariable(scope, entry, commit, model), 'st-var-edit', true);
-        edit.title = [entry.name, entry.type, entry.description, entry.group, entry.defaultValue].filter(Boolean).join(' · ');
+        edit.title = [entry.name, alias, entry.type, entry.description, entry.group, entry.defaultValue].filter(Boolean).join(' · ');
         edit.append(icon(entry.icon, 'fa:Solid_Cube'), el('strong', '', entry.name), el('span', '', entry.type),
-          el('span', '', entry.description || entry.defaultValue), el('small', '', entry.flags.join(' · ')));
+          el('span', '', alias || entry.description || entry.defaultValue), el('small', '', entry.flags.join(' · ')));
         const locate = buttonIcon(t('查找变量引用 {0}', entry.name), 'Search', () => {
           find = entry.name;
           metaOpen = false;
@@ -1073,7 +1034,10 @@ export function createStudio(host, options) {
     const target = multi && selected ? selected : doc.operation;
     properties.append(el('h3', '', step()?.name ?? operationLabel(model.operationType)));
     if (record(data)) {
-      const specialized = !multi && renderOperationForm(properties, { doc, model, commit, items: items(), openRelated: options.openRelated });
+      const operationType = multi ? string(field(target, 'operationType')) : model.operationType;
+      const specialized = (!multi || selected) && renderOperationForm(properties, {
+        payload: data, operationType, commit, items: items(), scenes: scenes(), openRelated: options.openRelated,
+      });
       for (const [key, value] of specialized ? [] : Object.entries(data)) {
         if (key.toLowerCase() === 'payloadtype') continue;
         if (typeof value === 'boolean') {
@@ -1106,7 +1070,7 @@ export function createStudio(host, options) {
   function renderInspector() {
     const context = {
       step: step(), doc, model, scope, title: scope?.parent ? scope.name : title(), items: items(),
-      commit, addVariable, goScope, toggleDisabled, editStepJson,
+      scenes: scenes(), loadSubprogram: options.loadSubprogram, commit, addVariable, goScope, toggleDisabled, editStepJson,
     };
     const meta = byId('meta');
     meta.hidden = !metaOpen;
@@ -1143,7 +1107,7 @@ export function createStudio(host, options) {
   function render() {
     host.classList.toggle('st-simple', !doc.composite);
     updateHeader();
-    renderLibrary();
+    stepCommands.close(false);
     renderScopes();
     renderToolbar();
     renderCanvas();
@@ -1157,7 +1121,7 @@ export function createStudio(host, options) {
     stepCommands.close(false);
     const path = scope?.path;
     const selectedPath = step()?.path;
-    const regions = [canvas, properties, nav, tools, byId('toolbar'), byId('variables')];
+    const regions = [canvas, properties, nav, byId('toolbar'), byId('variables')];
     const scrolls = regions.map((el) => [el.scrollLeft, el.scrollTop]);
     const details = [...host.querySelectorAll('details')].map((el) => el.open);
     const inputs = 'input, textarea, select';
@@ -1179,6 +1143,7 @@ export function createStudio(host, options) {
   }
 
   function load(opened, session) {
+    documentSession = Symbol();
     doc = opened;
     model = doc.model(options.catalog());
     scopePositions.clear();
@@ -1188,14 +1153,14 @@ export function createStudio(host, options) {
     selected = scope?.steps[0]?.data;
     locate();
     baseline = saved = doc.serialize();
+    pageOther = doc.type === 11 ? session.position?.pageOther ?? otherSettings(doc.root) : null;
+    cloudLayout = doc.type === 11 ? session.position?.cloudLayout ?? pageLayoutKey(model) : null;
     page.reset(session.position?.pageCapacity);
     storageKey = session.storageKey || options.prefix() + crypto.randomUUID();
     storageValue = session.storageValue;
     inspector = doc.type === 3 && !doc.composite ? 'trigger' : 'step';
-    library = 'modules';
-    group = 'all';
-    search = find = '';
-    insertion = lastInput = drag = null;
+    find = '';
+    lastInput = drag = null;
     slotIndex = 0;
     folded.clear();
     undo.length = redo.length = 0;
@@ -1217,14 +1182,10 @@ export function createStudio(host, options) {
       undo.push(...position.undo);
       redo.push(...position.redo);
       inspector = position.inspector;
-      library = position.library;
-      group = position.group;
-      search = position.search;
       find = position.find;
     }
     render();
     canvas.scrollTop = session.position?.scroll ?? 0;
-    tools.querySelector('.st-tools').scrollTop = session.position?.toolScroll ?? 0;
   }
 
   function save() {
@@ -1278,7 +1239,7 @@ export function createStudio(host, options) {
     }));
   }
 
-  function agentTarget(mode) {
+  function agentTarget(mode, point) {
     if (!agentAvailable(mode)) return null;
     if (mode === 'new') return Object.freeze({
       mode, label: t('新建组合动作'), path: '', context: { title: '', scope: '', variables: [], steps: [] },
@@ -1293,6 +1254,7 @@ export function createStudio(host, options) {
         .filter((v) => v.name),
       steps: scope.steps.map((s) => ({ runner: contextText(s.key) || 'unknown' })),
     };
+    if (point) context.insertion = point.address;
     let omitted = 0;
     if (entry) {
       context.selected = selectedContext(entry);
@@ -1301,20 +1263,30 @@ export function createStudio(host, options) {
     }
     const target = Object.freeze({
       mode, context, omitted, omission: omitted ? t('已省略 {0} 项敏感、过长或复杂参数。', omitted) : '',
-      label: entry ? t('替换第 {0} 步「{1}」', displayPath(entry.path), entry.runner?.name || context.selected.runner)
+      label: point ? insertionLabel(scope.parent ? context.scope : name, point.address) : entry ? t('替换第 {0} 步「{1}」', displayPath(entry.path), entry.runner?.name || context.selected.runner)
         : t('追加到「{0}」末尾', scope.parent ? context.scope : name),
       path: entry ? displayPath(entry.path) : '',
       hasChildren: Boolean(entry?.branches.length),
     });
     // 文档、原文、绑定位置仅驻留在当前编辑器，不能随请求或草稿序列化。
-    agentTargets.set(target, { doc, baseline, scope: scope.data, selected, owner: selectedList });
+    agentTargets.set(target, { doc, documentSession, baseline, scope: scope.data, main: scope === model.scopes[0],
+      selected, owner: selectedList, point });
     return target;
+  }
+
+  // 撤销会重建文档对象。只有同一次打开的主程序或仍是原对象的子程序可以跟随编辑。
+  function refreshedScope(target) {
+    const ref = agentTargets.get(target);
+    if (target?.mode !== 'append' || !ref || ref.point || ref.documentSession !== documentSession
+      || !agentAvailable('append') || !(ref.scope === scope.data || ref.main && scope === model.scopes[0])) return null;
+    return agentTarget('append');
   }
 
   function agentCurrent(target) {
     if (target?.mode === 'new') return true;
     const ref = agentTargets.get(target);
     return Boolean(ref && ref.doc === doc && ref.baseline === baseline && ref.scope === scope?.data
+      && (!ref.point || insertionCurrent(scope, ref.point))
       && ref.selected === selected && ref.owner === selectedList
       && (target.mode !== 'replace' || selectedList?.includes(selected)));
   }
@@ -1333,6 +1305,7 @@ export function createStudio(host, options) {
         || !proposal.steps.every((s) => string(field(s, 'stepRunnerKey')).trim())) {
       throw new Error(t('建议中缺少可应用的步骤或变量列表。'));
     }
+    const point = agentTargets.get(target)?.point;
     const creating = target.mode === 'new';
     const replacing = target.mode === 'replace';
     const names = new Set(creating ? [] : scope.variables.map((v) => v.name.trim().toLowerCase()));
@@ -1366,6 +1339,9 @@ export function createStudio(host, options) {
       if (replacing) {
         selectedList.splice(selectedList.indexOf(selected), 1, ...steps);
         folded.delete(selected);
+      } else if (point) {
+        insertAt(scope, point, steps);
+        folded.delete(point.parent);
       } else list(scope.data, 'steps').push(...steps);
       selected = steps[0];
       inspector = 'step';
@@ -1389,15 +1365,16 @@ export function createStudio(host, options) {
     name.maxLength = isPage ? 100 : 350;
     name.required = true;
     name.placeholder = isPage ? t('例如 常用工具') : t('例如 /sign');
-    const exe = textInput(t('关联程序'), 'common', () => {});
+    let exe = 'common';
     const operation = select(t('执行操作'), [['Input.SendText', t('发送文本')], ['Quicker.RunAction', t('运行动作')],
+      ['Input.KeyInput', t('键盘输入')], ['Input.Hotkey', t('发送快捷键')], ['Input.SendKeys', t('模拟按键 B')],
       ['Basic.Open.Url', t('打开网址')]], 'Input.SendText', () => {});
     const body = dialog(isPage ? t('新建动作页') : t('新建文本指令'), () => {
       const title = name.value.trim();
       if (!title) throw new Error(t('请填写{0}。', label));
       if (isPage) {
         const data = newPage();
-        data.ExeFile = exe.value.trim() || 'common';
+        data.ExeFile = exe.trim() || 'common';
         options.openFile(JSON.stringify(data), { type, title });
       } else {
         const data = newCommand();
@@ -1411,7 +1388,9 @@ export function createStudio(host, options) {
       }
     }, t('创建'));
     body.append(control(label, name), isPage
-      ? control(t('关联程序'), exe, t('common 表示通用面板，_global 表示全局面板，也可填写程序名。'))
+      ? control(t('关联程序'), processPicker({
+        label: t('关联程序'), kind: 'exe', value: exe, items: items(), scenes: scenes(), onChange: (value) => { exe = value; },
+      }), t('common 表示通用面板，_global 表示全局面板，也可填写程序名。'))
       : control(t('执行操作'), operation));
     name.select();
     name.focus();
@@ -1488,21 +1467,21 @@ export function createStudio(host, options) {
     document.getElementById('step-dialog')?.close();
     rememberScope();
     const position = {
-      scopes: [...scopePositions], variableQuery, metaOpen, pageCapacity: page.capacity(),
+      scopes: [...scopePositions], variableQuery, metaOpen, pageCapacity: page.capacity(), pageOther, cloudLayout,
       folded: model.scopes?.map((entry) => flattenSteps(entry.steps).filter((step) => folded.has(step.data)).map((step) => step.path)),
-      scope: scope?.path, path: step()?.path, slotIndex, saved, inspector, library, group, search, find,
-      scroll: canvas.scrollTop, toolScroll: tools.querySelector('.st-tools').scrollTop,
+      scope: scope?.path, path: step()?.path, slotIndex, saved, inspector, find,
+      scroll: canvas.scrollTop,
       undo: undo.splice(0), redo: redo.splice(0),
     };
     const data = { content: baseline, position, storageValue };
     host.hidden = true;
-    doc = model = scope = selected = selectedList = lastInput = insertion = drag = null;
+    doc = model = scope = selected = selectedList = lastInput = drag = null;
     saved = storageValue = baseline = null;
     folded.clear();
     clearTimeout(timeout);
     byId('message').hidden = true;
-    for (const node of [canvas, nav, tools, properties, byId('meta'), byId('variables'), byId('toolbar'),
-      byId('library-tabs'), byId('properties-tabs')]) node.replaceChildren();
+    for (const node of [canvas, nav, properties, byId('meta'), byId('variables'), byId('toolbar'),
+      byId('properties-tabs')]) node.replaceChildren();
     return data;
   }
 
@@ -1513,10 +1492,6 @@ export function createStudio(host, options) {
   byId('redo').onclick = () => history(redo, undo);
   matchMedia('(max-width: 759px)').addEventListener('change', () => { if (doc) renderVariables(); });
   host.addEventListener('keydown', stepKeys);
-  byId('library-body').addEventListener('dragend', () => {
-    drag = null;
-    canvas.querySelectorAll('.st-over').forEach((zone) => zone.classList.remove('st-over'));
-  });
   for (const button of host.querySelectorAll('.st-mobile button')) {
     button.onclick = () => pane(button.dataset.pane);
   }
@@ -1531,7 +1506,7 @@ export function createStudio(host, options) {
     }
   });
   window.addEventListener('keydown', (event) => {
-    if (host.hidden || document.querySelector('dialog[open]') || event.isComposing) return;
+    if (host.closest('[hidden]') || document.querySelector('dialog[open]') || event.isComposing) return;
     if (event.key === 'F1') {
       event.preventDefault();
       showHelp();
@@ -1554,10 +1529,15 @@ export function createStudio(host, options) {
     refreshLanguage,
     goScope,
     agentAvailable,
+    pageDrag(key) {
+      if (doc?.type !== 11 || model.alias) return false;
+      return page.dragResource(key);
+    },
     agentSteps,
     agentTarget,
     sameReplacement,
     agentCurrent,
+    refreshedScope,
     applyAgent,
     newResource,
     listDrafts,

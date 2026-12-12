@@ -3,6 +3,9 @@ import { element as el, icon } from './icons.js';
 import { display, displayPath, field, flattenSteps, kinds, makeViewer, operationLabel, record, resolveStepTarget, string } from './model.js';
 import { previewPage } from './panels.js';
 import { highlight, parameterLanguage } from './syntax.js';
+import { parameterFields } from './parameter-fields.js';
+import { subprogramTarget } from './subprogram-target.js';
+import { stepInputPreview } from './field-editors.js';
 
 const tabNames = {
   flow: '流程预览', vars: '变量', scopes: '子程序', meta: '属性', source: '源码',
@@ -120,10 +123,9 @@ function getByKey(data, key) {
   return field(data, key);
 }
 
-function paramList(title, step, scope, direction) {
-  const params = step[direction + 's'];
+function paramList(title, step, scope, direction, target) {
+  const params = parameterFields(step, direction, target).filter((definition) => definition.param);
   const labels = step.runner?.[direction + 'Labels'];
-  const definitions = step.runner?.[direction + 'Definitions'];
   const enums = step.runner?.[direction + 'Enums'];
   const section = el('section', 'property-section');
   section.append(el('h4', '', title));
@@ -132,9 +134,9 @@ function paramList(title, step, scope, direction) {
     return section;
   }
   const list = el('dl', 'param-list');
-  for (const param of params) {
-    const def = definitions?.find((entry) => entry.key.toLowerCase() === param.key.toLowerCase());
-    const label = def?.name || getByKey(labels, param.key) || param.key;
+  for (const def of params) {
+    const param = def.param;
+    const label = def.name || getByKey(labels, param.key) || param.key;
     const row = el('div');
     const name = el('dt', '', label);
     name.title = [param.key, def?.type, def?.description].filter(Boolean).join(' · ');
@@ -143,7 +145,8 @@ function paramList(title, step, scope, direction) {
       value.append(highlight(el('code', 'binding'), '{' + param.variable + '}', 'binding', scope));
     } else {
       const choices = getByKey(enums, param.key);
-      const translated = choices && getByKey(choices, String(param.value));
+      const translated = def.choices?.find(([value]) => String(param.value) === value)?.[1]
+        ?? (choices && getByKey(choices, String(param.value)));
       const text = display(param.value);
       const language = record(param.value) || Array.isArray(param.value) ? 'json' : parameterLanguage(step, def ?? param);
       value.append(text.includes('\n') || text.length > 130
@@ -183,10 +186,16 @@ function inspector(container, step, scope, model, actions) {
   if (target) container.append(button(t('查看 {0}', target.title), () => actions.follow(target), 'button secondary follow-link'));
   const link = docsLink(step.runner?.helpLink);
   if (link) container.append(link);
-  container.append(
-    paramList(t('输入参数'), step, scope, 'input'),
-    paramList(t('输出到变量'), step, scope, 'output'),
-  );
+  const callee = subprogramTarget({ step, scope, model, items: actions.items(), loadSubprogram: actions.loadSubprogram });
+  const params = (target) => [
+    paramList(t('输入参数'), step, scope, 'input', target),
+    paramList(t('输出到变量'), step, scope, 'output', target),
+  ];
+  if (callee?.then) {
+    const pending = el('p', 'muted', t('正在读取子程序参数…'));
+    container.append(pending);
+    callee.then((result) => { if (pending.isConnected) pending.replaceWith(...params(result)); });
+  } else container.append(...params(callee));
   if (step.source) {
     const language = (step.op || step.key).toLowerCase() === 'script.csharp' ? 'csharp' : 'auto';
     container.append(heading(t('代码或脚本行')), code(step.source, language, scope));
@@ -202,10 +211,13 @@ function matches(step, query) {
 
 function stepHint(step) {
   if (step.note) return step.note;
-  const first = step.inputs[0] ?? step.outputs[0];
+  const preview = stepInputPreview(step);
+  if (preview) return preview.slice(0, 110);
+  const sub = step.key.toLowerCase() === 'sys:subprogram';
+  const first = step.inputs.find((entry) => !sub || entry.key.toLowerCase() !== 'summary') ?? step.outputs[0];
   if (!first) return '';
   const value = first.variable ? '{' + first.variable + '}' : display(first.value);
-  const label = getByKey(step.runner?.inputLabels, first.key) || first.key;
+  const label = getByKey(step.runner?.inputLabels, first.key) || (sub ? first.key.replace(/^var:/i, '') : first.key);
   return label + ' · ' + value.replace(/\s+/g, ' ').slice(0, 110);
 }
 

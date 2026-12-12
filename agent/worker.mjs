@@ -12,6 +12,8 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ type: 'done', result });
   } catch (error) {
     // SDK 原始错误可能带请求、模型返回文本或鉴权信息，不传出 Worker。
-    self.postMessage(errorMessage(error, (key, ...args) => ({ type: 'error', message: t(key, ...args), key, args })));
+    const failure = errorMessage(error, (key, ...args) => ({ type: 'error', message: t(key, ...args), key, args }));
+    if (error.issue) Object.assign(failure, { issue: error.issue, repeated: error.repeated });
+    self.postMessage(failure);
   }
 };

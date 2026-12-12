@@ -87,14 +87,14 @@ test('变量改名同步更新当前作用域的输入、输出和表达式，�
   const [call, write] = condition.branches[0].steps;
   assert.equal(write.inputs[0].variable, '修剪结果');
   assert.equal(call.outputs[0].variable, '修剪结果');
-  assert.equal(call.outputs[0].key, '结果');
+  assert.equal(call.outputs[0].key, 'var:结果');
   assert.equal(resolveStepTarget(call, model.scopes[0], model, []).scope, 'main/0');
   assert.equal(model.scopes[1].variables[1].name, '结果');
   const sub = model.scopes[1];
   const output = sub.variables[1].data;
   setVariable(sub, output, { ...output, key: '处理后' }, model);
-  assert.equal(call.data.outputParams['处理后'], '修剪结果');
-  assert.equal(call.data.outputParams['结果'], undefined);
+  assert.equal(call.data.outputParams['var:处理后'], '修剪结果');
+  assert.equal(call.data.outputParams['var:结果'], undefined);
 });
 
 test('编辑并导出时保留旧版嵌套字符串、字段大小写、大整数和未知字段', () => {

@@ -1,3 +1,5 @@
+import { processPicker } from './process-picker.js';
+import { keyOperationPreview } from './key-editor.js';
 import { t } from './i18n.js';
 import { element as el, icon } from './icons.js';
 import { array, field, operationLabel, string } from './model.js';
@@ -15,20 +17,7 @@ function triggerLabel(key) {
   return triggerKeys().find(([code]) => code === String(key))?.[1] ?? t('键码 {0}', key);
 }
 
-function processList(value) {
-  const entries = value.replaceAll('；', ';').replaceAll('，', ';').replaceAll(',', ';')
-    .replaceAll('\n', ';').replaceAll('\r', ';').split(';');
-  const processes = new Map();
-  for (const entry of entries) {
-    const name = entry.trim().replaceAll('\\', '/').split('/').at(-1);
-    if (!name) continue;
-    const fullName = name.toLowerCase().endsWith('.exe') ? name : name + '.exe';
-    if (!processes.has(fullName.toLowerCase())) processes.set(fullName.toLowerCase(), fullName);
-  }
-  return Array.from(processes.values()).join(';');
-}
-
-export function renderCommandForm(panel, { doc, commit }) {
+export function renderCommandForm(panel, { doc, commit, items, scenes }) {
   const root = doc.root;
   const get = (key) => field(root, key);
   const set = (key, value, input) => commit(() => put(root, key, value), input);
@@ -43,7 +32,7 @@ export function renderCommandForm(panel, { doc, commit }) {
     input.placeholder = placeholder;
     input.spellcheck = false;
     input.addEventListener('change', () => {
-      const text = key === 'bindingProcessName' ? processList(input.value) : input.value.trim();
+      const text = input.value.trim();
       if (text !== input.value) {
         input.value = text;
         set(key, text, input);
@@ -60,7 +49,10 @@ export function renderCommandForm(panel, { doc, commit }) {
   command.required = true;
   textField('title', t('说明'), t('指令的用途'));
   textField('group', t('分组'), t('未分组'));
-  textField('bindingProcessName', t('绑定进程'), t('留空表示全局'), t('多个进程名用分号分隔。'), 2);
+  form.append(control(t('绑定进程'), processPicker({
+    label: t('绑定进程'), value: string(get('bindingProcessName')), kind: 'list', items, scenes,
+    onChange: (value, input) => set('bindingProcessName', value, input),
+  }), t('多个进程名用分号分隔。')));
 
   const matching = el('fieldset');
   matching.append(el('legend', '', t('匹配与触发')));
@@ -130,6 +122,11 @@ function describeOperation(panel, doc, model, items, openRelated) {
         panel.append(el('small', 'st-hint', field(payload, 'appendReturn') ? t('{0} · 末尾回车', method) : method));
         break;
       }
+      case 'input.hotkey':
+      case 'input.keyinput':
+      case 'input.sendkeys':
+        text(keyOperationPreview(type, payload));
+        break;
       case 'input.waittime':
         if (typeof field(payload, 'delayMs') === 'number') text(t('{0} 毫秒', field(payload, 'delayMs')));
         break;

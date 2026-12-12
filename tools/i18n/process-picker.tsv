@@ -1,0 +1,16 @@
+选择进程	Select process	プロセスを選択	프로세스 선택
+选择关联程序	Select associated app	関連付けるアプリを選択	연결할 앱 선택
+搜索进程名或 PID	Search by process name or PID	プロセス名または PID を検索	프로세스 이름 또는 PID 검색
+搜索应用或进程名	Search apps or process names	アプリまたはプロセス名を検索	앱 또는 프로세스 이름 검색
+粘贴任务列表	Paste task list	タスク一覧を貼り付け	작업 목록 붙여넣기
+在 Windows 终端运行以下命令，再将结果粘贴到这里。列表仅在此窗口内解析。	Run this command in Windows Terminal and paste the output here. The list is parsed only in this dialog.	Windows ターミナルで次のコマンドを実行し、結果をここに貼り付けてください。一覧はこの画面内でのみ解析されます。	Windows 터미널에서 다음 명령을 실행하고 결과를 여기에 붙여넣으세요. 목록은 이 대화 상자에서만 분석됩니다.
+请选择一项	Select an item	項目を選択してください	항목을 선택하세요
+移除 {0}	Remove {0}	{0} を削除	{0} 삭제
+请先粘贴任务列表，或返回直接填写 PID。	Paste the task list, or go back to enter a PID directly.	タスク一覧を貼り付けるか、戻って PID を直接入力してください。	작업 목록을 붙여넣거나 돌아가서 PID를 직접 입력하세요.
+未找到匹配的应用，可手动填写或粘贴任务列表。	No matching apps. Enter a name manually or paste a task list.	一致するアプリがありません。手入力するか、タスク一覧を貼り付けてください。	일치하는 앱이 없습니다. 직접 입력하거나 작업 목록을 붙여넣으세요.
+识别到 {0} 个进程	Processes found: {0}	{0} 件のプロセスを検出	찾은 프로세스 수 {0}개
+未识别到进程，请检查映像名称和 PID 两列。	No processes found. Check the image name and PID columns.	プロセスが見つかりません。イメージ名と PID の列を確認してください。	프로세스를 찾지 못했습니다. 이미지 이름과 PID 열을 확인하세요.
+请选择有效的 .exe 文件。多选时文件名不能包含逗号或分号。	Choose an .exe file. For multiple selection, names cannot contain commas or semicolons.	.exe ファイルを選択してください。複数選択する場合、ファイル名にコンマやセミコロンは使用できません。	.exe 파일을 선택하세요. 여러 개를 선택할 때는 파일 이름에 쉼표나 세미콜론을 사용할 수 없습니다.
+选择 .exe	Choose .exe	.exe を選択	.exe 선택
+只使用文件名，不读取或上传文件内容。	Only the file name is used. File contents are never read or uploaded.	ファイル名のみを使用します。ファイルの内容は読み取りもアップロードもしません。	파일 이름만 사용합니다. 파일 내용을 읽거나 업로드하지 않습니다.
+浏览器无法读取本机正在运行的进程。	The browser cannot list running processes on this device.	ブラウザーからこの端末で実行中のプロセスを取得することはできません。	브라우저에서 이 기기에 실행 중인 프로세스 목록을 가져올 수 없습니다.

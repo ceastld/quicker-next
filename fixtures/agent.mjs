@@ -1,3 +1,28 @@
+import { clipboardPlan } from './clipboard-urls.mjs';
+
+// 模拟持续检索，直到收到提交方案的明确指示。仅供离线回放，不进入发布包。
+export function lookupFixture(request) {
+  const response = modelFixture(request);
+  const choice = response.choices[0];
+  const step = request.messages.filter((item) => item.role === 'assistant').length;
+  const calls = [
+    [['searchModules', { query: '剪贴板' }], ['searchModules', { query: '正则匹配' }]],
+    [['describeModules', { keys: ['sys:getclipboardtext', 'sys:writeclipboard', 'sys:regexextract'] }]],
+    [['describeModules', { keys: ['sys:each', 'sys:distinct'] }]],
+    [['searchModules', { query: '去重' }], ['searchModules', { query: 'unique' }]],
+    [['searchModules', { query: '列表' }]],
+    [['describeModules', { keys: ['sys:splitstring', 'sys:joinlist'] }]],
+    [['searchModules', { query: '统计数量' }]],
+  ];
+  const current = request.tools.length === 1 && request.tools[0].function.name === 'proposeAction'
+    ? [['proposeAction', { ...clipboardPlan, operation: 'new' }]] : calls[step];
+  choice.finish_reason = 'tool_calls';
+  choice.message = { role: 'assistant', content: null, tool_calls: current.map(([name, args], i) => ({
+    type: 'function', id: 'replay-' + step + '-' + i, function: { name, arguments: JSON.stringify(args) },
+  })) };
+  return response;
+}
+
 // 仅供测试。模拟 OpenAI Chat Completions 的工具调用与校验后纠错。
 export function modelFixture(request) {
   const { messages, model } = request;

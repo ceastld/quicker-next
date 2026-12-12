@@ -1,4 +1,17 @@
 import { field, guid, parseObject, text } from './quicker.mjs';
+import { supportsPanelData } from './panel-operations.mjs';
+
+// 版本指纹只提供给管理视图，私有面板正文、布局与同步元数据始终留在服务器。
+const panelTags = new WeakMap();
+export function matchesPanel(item, root) {
+  const exe = text(field(root, 'sceneExe')).toLowerCase();
+  return Boolean(exe && item.type === 14 && field(root, 'schemaVersion') === 2
+    && item.logicalId?.toLowerCase() === 'panel:' + exe);
+}
+export function managementView(data) {
+  return { ...data, scenes: data.scenes.map((scene) => panelTags.has(scene)
+    ? { ...scene, panelTag: panelTags.get(scene) } : scene) };
+}
 
 const fixedNames = new Map([
   ['_global', '全局'], ['global', '全局'], ['common', '公共'], ['desktop', '桌面'],
@@ -31,7 +44,7 @@ function markerColor(value) {
 
 // 原生 v2 的 groupDefinitions 与兼容字符串 groups 是同一批分组的两种表示。
 // 2.1.20 曾把 entries 序列化为 CSkYkHa6XKc，仅标准字段缺失时读取它。
-function projectPanel(root) {
+export function projectPanel(root) {
   const version = field(root, 'schemaVersion') ?? 1;
   const definitions = field(root, 'groupDefinitions');
   const compat = field(root, 'groups') ?? [];
@@ -149,7 +162,10 @@ export async function loadScenes(client, session) {
     if (exe) managed.add(exe);
     const panel = exe && root && projectPanel(root);
     if (!panel || scenes.has(exe)) { skipped++; return; }
-    scenes.set(exe, { exe, name: displayName(exe, names), managed: true, ...panel });
+    const scene = { exe, name: displayName(exe, names), managed: true, ...panel };
+    if (item.etag && item.sync !== null && item.revision > 0 && session.catalog.generation && session.catalog.baseline
+        && matchesPanel(item, root) && supportsPanelData(data)) panelTags.set(scene, item.etag);
+    scenes.set(exe, scene);
   }
 
   // 动作页的 logicalId 是页名，只有正文含场景键。仅批量补拉这两类缺失正文。

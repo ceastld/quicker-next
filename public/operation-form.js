@@ -3,6 +3,8 @@ import { element as el, icon } from './icons.js';
 import { field, record, string } from './model.js';
 import { put } from './studio-model.js';
 import { check, control, select, textInput, tool } from './studio-fields.js';
+import { keyEditor, operationKeyData } from './key-editor.js';
+import { processPicker } from './process-picker.js';
 
 const browsers = () => [
   ['default', t('默认浏览器')], ['microsoft-edge:', 'Edge'], ['msedgeApp', t('Edge 应用模式')],
@@ -90,10 +92,9 @@ function actionPicker(container, items, initial, setTarget, openRelated) {
   showTarget();
 }
 
-export function renderOperationForm(panel, { doc, model, commit, items = [], openRelated }) {
-  const payload = doc.payload;
+export function renderOperationForm(panel, { payload, operationType, commit, items = [], scenes, openRelated }) {
   if (!record(payload) || Array.isArray(field(payload, 'steps'))) return false;
-  const type = (model.operationType || string(field(payload, 'payloadType'))).toLowerCase();
+  const type = (operationType || string(field(payload, 'payloadType'))).toLowerCase();
   const form = el('div', 'operation-form');
   const get = (name) => field(payload, name);
   const key = (...names) => names.find((name) => get(name) !== undefined) ?? names[0];
@@ -102,6 +103,24 @@ export function renderOperationForm(panel, { doc, model, commit, items = [], ope
   function text(name, label, rows = 0, hint = '') {
     const input = textInput(label, get(name), (value, node) => write(name, value, node), rows);
     form.append(control(label, input, hint));
+  }
+
+  function keyboard(name, label, mode) {
+    form.append(control(label, keyEditor({
+      label, mode, value: string(get(name)), onChange: (value, input) => write(name, value, input),
+    })));
+  }
+
+  function duration(name, label, fallback, min) {
+    const input = textInput(label, get(name) ?? fallback, (value, node) => {
+      if (value && node.validity.valid) write(name, typeof get(name) === 'string' ? value : Number(value), node);
+    });
+    input.type = 'number';
+    input.min = min;
+    input.max = '2147483647';
+    input.required = true;
+    input.onblur = () => { input.value = get(name) ?? fallback; };
+    form.append(control(label, input));
   }
 
   function choice(name, label, values, fallback) {
@@ -150,7 +169,7 @@ export function renderOperationForm(panel, { doc, model, commit, items = [], ope
         flag('runAsAdmin', t('以管理员身份运行'));
         flag('waitForExit', t('等待进程结束'));
         if (flag('activateWindowIfRunning', t('已运行时激活窗口'))) {
-          text('activateWindowHotkey', t('激活窗口快捷键'));
+          keyboard('activateWindowHotkey', t('激活窗口快捷键'), 'sendkeys');
         }
       }
       if (type !== 'basic.open.folder') choice('windowStyle', t('窗口风格'), windowStyles(), '0');
@@ -165,24 +184,35 @@ export function renderOperationForm(panel, { doc, model, commit, items = [], ope
       if (run) text('actionParam', t('动作参数'), 2);
       break;
     }
-    case 'input.waittime': {
-      const name = key('delayMs', 'ms', 'data');
-      const input = textInput(t('等待时间（毫秒）'), get(name) ?? 0, (value, node) => {
-        if (value && node.validity.valid) write(name, typeof get(name) === 'string' ? value : Number(value), node);
-      });
-      input.type = 'number';
-      input.min = '0';
-      input.max = '2147483647';
-      input.required = true;
-      input.onblur = () => { input.value = get(name) ?? 0; };
-      form.append(control(t('等待时间（毫秒）'), input));
+    case 'input.waittime':
+      duration(key('delayMs', 'ms', 'data'), t('等待时间（毫秒）'), 0, 0);
+      break;
+    case 'input.keyinput': {
+      const label = t('按键');
+      const value = operationKeyData(payload);
+      if (!value) return false;
+      form.append(control(label, keyEditor({ label, mode: 'sequence', value, onChange: (next) => {
+        commit(() => {
+          put(payload, 'CtrlKeys', next.ctrlKeys);
+          put(payload, 'Keys', next.keys);
+        });
+      } })));
+      duration('Repeat', t('重复次数'), 1, 1);
+      duration('Interval', t('间隔时间（毫秒）'), 1, 0);
+      duration('HoldMs', t('按住时长（毫秒，-1 使用默认值）'), -1, -1);
       break;
     }
+    case 'input.hotkey':
+      keyboard(key('Data', 'hotkey'), t('快捷键'), 'hotkey');
+      break;
     case 'input.sendkeys':
-      text(key('data', 'keys'), t('模拟按键 B'), 4);
+      keyboard(key('Data', 'keys'), t('模拟按键 B'), 'sendkeys');
       break;
     case 'quicker.loadsceneactions':
-      text('sceneExe', t('场景标识'));
+      form.append(control(t('场景标识'), processPicker({
+        label: t('场景标识'), kind: 'exe', value: string(get('sceneExe')), items, scenes,
+        onChange: (value, input) => write('sceneExe', value, input),
+      })));
       text('sceneGroup', t('切换到分组'));
       flag('lockSwitch', t('加载后锁定场景自动切换'));
       break;

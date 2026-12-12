@@ -1,0 +1,44 @@
+面板管理	Panel manager	パネル管理	패널 관리
+关闭面板管理	Close panel manager	パネル管理を閉じる	패널 관리 닫기
+管理面板 · {0}	Manage panel · {0}	パネルを管理 · {0}	패널 관리 · {0}
+管理	Manage	管理	관리
+放弃所有面板尚未保存的修改？	Discard unsaved changes in all panels?	すべてのパネルの未保存の変更を破棄しますか？	모든 패널에서 저장하지 않은 변경 사항을 버릴까요?
+待保存的操作过多，请先保存当前面板。	Too many pending changes. Save the current panel first.	未保存の変更が多すぎます。先に現在のパネルを保存してください。	저장하지 않은 변경 사항이 너무 많습니다. 현재 패널을 먼저 저장하세요.
+放弃「{0}」尚未保存的修改？	Discard unsaved changes to “{0}”?	「{0}」の未保存の変更を破棄しますか？	‘{0}’에서 저장하지 않은 변경 사항을 버릴까요?
+没有可用的面板。	No panels available.	利用できるパネルがありません。	사용할 수 있는 패널이 없습니다.
+刷新	Refresh	更新	새로고침
+切换场景面板	Switch scene panels	シーンのパネルを切り替える	장면 패널 전환
+搜索面板中的动作	Search actions in this panel	パネル内のアクションを検索	패널 내 액션 검색
+网格视图	Grid view	グリッド表示	그리드 보기
+应用到示例	Apply to sample	サンプルに適用	예시에 적용
+保存面板	Save panel	パネルを保存	패널 저장
+选择分组 · {0}	Select group · {0}	グループを選択 · {0}	그룹 선택 · {0}
+重命名分组	Rename group	グループ名を変更	그룹 이름 변경
+删除分组	Delete group	グループを削除	그룹 삭제
+云端面板已更新，请放弃旧预览后重新编辑。	The panel has changed in the cloud. Discard the old preview and edit the panel again.	クラウド上のパネルが更新されました。古いプレビューを破棄してから、もう一度編集してください。	클라우드의 패널이 변경되었습니다. 이전 미리보기를 버린 후 다시 편집하세요.
+此面板格式仅支持查看。	Panels in this format are read-only.	この形式のパネルは閲覧専用です。	이 형식의 패널은 보기 전용입니다.
+此场景来自动作页，请在对应动作页中编辑。	This scene comes from action pages. Edit the corresponding action page to make changes.	このシーンはアクションページから生成されています。該当するアクションページで編集してください。	이 장면은 액션 페이지에서 가져왔습니다. 해당 액션 페이지에서 편집하세요.
+放弃修改	Discard changes	変更を破棄	변경 사항 버리기
+单击多选，双击打开，拖动可跨组移动。	Click to select multiple actions, double-click to open, or drag between groups.	クリックで複数選択、ダブルクリックで開き、ドラッグで別のグループに移動できます。	클릭하여 여러 항목을 선택하고, 두 번 클릭하여 열거나 드래그하여 다른 그룹으로 옮길 수 있습니다.
+新建分组	New group	グループを作成	새 그룹
+置顶	Pin to top	先頭に固定	맨 위에 고정
+取消置顶	Unpin	固定を解除	고정 해제
+移动到分组	Move to group	グループに移動	그룹으로 이동
+移出面板	Remove from panel	パネルから外す	패널에서 제거
+{0} 处改动待保存	Unsaved changes ({0})	未保存の変更 {0} 件	저장하지 않은 변경 사항 {0}개
+共 {0} 个动作	Actions ({0})	アクション合計 {0} 件	액션 총 {0}개
+示例面板，刷新后还原	Sample panel · Resets on refresh	サンプルパネル · 再読み込みで元に戻ります	예시 패널 · 새로고침하면 초기화됩니다
+移出面板会保留动作本体。保存前可撤销。	Removing actions from the panel keeps the actions themselves. You can undo changes before saving.	パネルから外してもアクション自体は残ります。保存するまでは元に戻せます。	패널에서 제거해도 액션 자체는 유지됩니다. 저장하기 전에는 실행을 취소할 수 있습니다.
+管理所选动作	Manage selected actions	選択したアクションを管理	선택한 액션 관리
+分组名称	Group name	グループ名	그룹 이름
+删除「{0}」分组？其中 {1} 个动作将转入未分组。	Delete the group “{0}”? Its actions ({1}) will move to Ungrouped.	グループ「{0}」を削除しますか？ このグループのアクション {1} 件は「グループなし」に移動します。	‘{0}’ 그룹을 삭제할까요? 그룹에 있는 액션 {1}개는 ‘그룹 없음’으로 이동합니다.
+目标分组	Destination group	移動先のグループ	대상 그룹
+所选动作已在这个分组。	The selected actions are already in this group.	選択したアクションはすでにこのグループにあります。	선택한 액션은 이미 이 그룹에 있습니다.
+移动	Move	移動	이동
+添加所选（{0}）	Add selected ({0})	選択した項目を追加（{0} 件）	선택 항목 추가({0}개)
+确认面板修改	Review panel changes	パネルの変更を確認	패널 변경 사항 확인
+面板已保存到 Quicker。	Panel saved to Quicker.	パネルを Quicker に保存しました。	패널을 Quicker에 저장했습니다.
+确认保存到 Quicker	Confirm and save to Quicker	確認して Quicker に保存	확인 후 Quicker에 저장
+正在核对云端版本…	Checking the cloud version…	クラウド上のバージョンを確認中…	클라우드 버전 확인 중…
+「{0}」共 {1} 处改动。移除入口不会删除动作本体。	Changes to “{0}” ({1}). Removing an entry keeps the action itself.	「{0}」の変更は合計 {1} 件です。パネルから外してもアクション自体は残ります。	‘{0}’의 변경 사항은 총 {1}개입니다. 패널에서 항목을 제거해도 액션 자체는 유지됩니다.
+确认后会同步到其他设备。	Once you confirm, the changes will sync to your other devices.	確認すると、変更が他のデバイスにも同期されます。	확인하면 변경 사항이 다른 기기에도 동기화됩니다.

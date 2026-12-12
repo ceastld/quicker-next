@@ -267,7 +267,7 @@ common 表示通用面板，_global 表示全局面板，也可填写程序名�
 步骤备注	Step note	ステップのメモ	단계 메모
 执行后延迟（毫秒）	Delay after step (ms)	実行後の待機時間（ミリ秒）	실행 후 지연(밀리초)
 延迟（毫秒）	Delay (ms)	待機時間（ミリ秒）	지연(밀리초)
-选择步骤以编辑参数，或从左侧工具箱添加模块。	Select a step to edit its parameters, or add a module from the toolbox on the left.	ステップを選択してパラメーターを編集するか、左のツールボックスからモジュールを追加してください。	단계를 선택해 매개변수를 편집하거나 왼쪽 도구 상자에서 모듈을 추가하세요.
+选择步骤编辑参数，或点击「添加步骤」搜索模块、子程序或交给 Agent。	Select a step to edit its parameters. Use “Add step” to find modules and subprograms or ask Agent.	ステップを選択してパラメーターを編集できます。「ステップを追加」からモジュールやサブプログラムを検索したり、Agent に依頼したりできます。	단계를 선택해 매개변수를 편집하세요. ‘단계 추가’에서 모듈과 하위 프로그램을 검색하거나 Agent에게 요청할 수 있습니다.
 编辑子程序 · {0}	Edit subprogram · {0}	サブプログラムを編集 · {0}	서브프로그램 편집 · {0}
 运行设置	Run settings	実行設定	실행 설정
 禁用此步骤	Disable this step	このステップを無効化	이 단계 사용 안 함

@@ -36,17 +36,44 @@ function validSchema(value, depth = 0) {
     : validSchema(item, depth + 1));
 }
 
+// SDK 同轮可并行调用多个工具。下一条用户消息须逐一返回结果，顺序可以不同。
+function followsToolResults(messages) {
+  const pending = new Set();
+  const seen = new Set();
+  let completed = false;
+  for (const { role, content } of messages) {
+    if (role === 'assistant' && pending.size) return false;
+    completed = false;
+    if (Array.isArray(content)) {
+      for (const block of content) {
+        if (block.type === 'tool_use') {
+          if (seen.has(block.id)) return false;
+          seen.add(block.id);
+          pending.add(block.id);
+        } else if (block.type === 'tool_result') {
+          if (!pending.delete(block.tool_use_id)) return false;
+          completed = true;
+        }
+      }
+    }
+    if (role === 'user' && pending.size) return false;
+  }
+  return completed;
+}
+
 function validInput(body, model) {
   if (!only(body, ['model', 'max_tokens', 'system', 'messages', 'tools', 'tool_choice', 'stream'])) return false;
   const { tools, messages, tool_choice: choice, max_tokens: tokens } = body;
+  // 结束检索后只允许提交原有的本地提议，不新增任何服务端工具。
+  if (!list(messages, 16) || messages[0]?.role !== 'user' || !messages.every(validMessage)) return false;
+  const names = Array.isArray(tools) && tools.length === 1 && followsToolResults(messages) ? ['proposeAction'] : toolNames;
   return modelId(body.model) && body.model === model && Number.isInteger(tokens) && tokens > 0 && tokens <= 8192
     && (body.stream === undefined || body.stream === false) && textContent(body.system)
-    && list(messages, 16) && messages[0]?.role === 'user' && messages.every(validMessage)
     && (choice === undefined || (only(choice, ['type']) && choice.type === 'auto'))
-    && Array.isArray(tools) && tools.length === toolNames.length
+    && Array.isArray(tools) && tools.length === names.length
     && tools.every((tool) => only(tool, ['name', 'description', 'input_schema'])
       && typeof tool.description === 'string' && tool.input_schema?.type === 'object' && validSchema(tool.input_schema))
-    && toolNames.every((name) => tools.some((tool) => tool.name === name));
+    && names.every((name) => tools.some((tool) => tool.name === name));
 }
 
 // 只输出 SDK 使用的响应字段，拒绝 HTTP 200 包装的错误。

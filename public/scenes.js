@@ -7,7 +7,7 @@ const sceneTitles = new Map([
   ['taskbar', '任务栏'], ['inbox', '收集箱'], ['@inbox', '收集箱'], ['rule:browser-default', '浏览器'],
 ]);
 
-function sceneTitle({ exe, name }) {
+export function sceneTitle({ exe, name }) {
   const label = sceneTitles.get(exe);
   return label && (!name || name === label) ? t(label) : name || exe;
 }
@@ -307,7 +307,7 @@ export function markGroup(node, group) {
   else node.style.removeProperty('--group-marker');
 }
 
-export function createSceneBrowser(host, { open, filters, reset }) {
+export function createSceneBrowser(host, { open, filters, reset, manage }) {
   const top = el('header', 'scene-toolbar');
   const total = el('span', 'scene-total');
   const clear = el('button', 'button text-button', t('清除筛选'));
@@ -317,7 +317,10 @@ export function createSceneBrowser(host, { open, filters, reset }) {
   filter.type = 'button';
   filter.onclick = filters;
   const heading = el('h2', '', t('场景浏览'));
-  top.append(heading, total, clear, filter);
+  const edit = el('button', 'button secondary');
+  edit.type = 'button';
+  edit.onclick = () => manage();
+  top.append(heading, total, clear, filter, edit);
   const scroll = el('div', 'scene-scroll');
   host.replaceChildren(top, scroll);
   let lastState;
@@ -328,6 +331,7 @@ export function createSceneBrowser(host, { open, filters, reset }) {
     if (host.hidden) return;
     const { active, status, signature } = opts;
     if (!filter.querySelector('.ui-icon')) filter.prepend(icon('fa:Solid_Filter', '', 'ui-icon'));
+    edit.replaceChildren(icon('fa:Solid_Th', '', 'ui-icon'), t('面板管理'));
     if (signature !== lastState) {
       savedScroll = 0;
       limit = 160;
@@ -371,6 +375,14 @@ export function createSceneBrowser(host, { open, filters, reset }) {
           const legacy = el('small', 'scene-source', t('来自动作页'));
           legacy.title = t('该场景没有新版面板配置，按原动作页显示');
           heading.append(legacy);
+        }
+        if (section.scene) {
+          const control = el('button', 'scene-manage');
+          control.type = 'button';
+          control.setAttribute('aria-label', t('管理面板 · {0}', section.title));
+          control.append(icon('fa:Solid_Pen', '', 'ui-icon'), t('管理'));
+          control.onclick = () => manage(section.scene.exe);
+          heading.append(control);
         }
         block.append(heading);
       }

@@ -130,4 +130,3 @@ variables 必须是数组，最多新增 40 个变量。	variables must be an ar
 方案未通过校验。模型返回了不完整的 JSON。	Validation failed. The model returned incomplete JSON.	検証に失敗しました。モデルが返した JSON が不完全です。	검증에 실패했습니다. 모델이 불완전한 JSON을 반환했습니다.
 方案未通过校验。{0}	Plan validation failed. {0}	提案の検証に失敗しました。{0}	제안 검증에 실패했습니다. {0}
 方案仍未通过校验。{0}	The revised plan still failed validation. {0}	修正後の提案も検証に失敗しました。{0}	수정된 제안도 검증에 실패했습니다. {0}
-本轮没有取得可用方案，请补充需求或换用支持工具调用的模型。	No usable plan was generated. Add more detail or use a model that supports tool calls.	利用可能な提案を生成できませんでした。依頼を詳しくするか、ツール呼び出し対応モデルをお試しください。	사용할 수 있는 제안이 없습니다. 요청을 더 자세히 설명하거나 도구 호출을 지원하는 모델을 사용하세요.

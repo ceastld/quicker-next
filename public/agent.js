@@ -1,8 +1,12 @@
 import { element as el, icon } from './icons.js';
-import { normalizeSteps, variableTypes } from './model.js';
+import { displayPath } from './model.js';
+import { renderPlan, renderFailure } from './agent-preview.js';
 import { compileProposal } from './agent-plan.js';
 import { createAgentSettings } from './agent-settings.js';
-import { highlight, parameterLanguage } from './syntax.js';
+import { conversations } from './agent-home.js';
+import { pickAgentResource } from './agent-picker.js';
+import { insertionLabel } from './step-target.js';
+import { highlight } from './syntax.js';
 import { locale, localizedCatalog, t } from './i18n.js';
 
 const byId = (name) => document.getElementById('agent-' + name);
@@ -38,11 +42,11 @@ function requestWorker(payload, signal, onProgress) {
     const timeout = setTimeout(() => finish(null, '模型响应超时，请缩短需求或稍后重试。'),
       payload.kind === 'models' ? 21_000 : 155_000);
     const stop = () => finish(null, '已停止生成。');
-    function finish(result, key, args = []) {
+    function finish(result, key, args = [], info = {}) {
       worker.terminate();
       clearTimeout(timeout);
       signal.removeEventListener('abort', stop);
-      if (key) reject(Object.assign(new Error(t(key, ...args)), { key, args }));
+      if (key) reject(Object.assign(new Error(t(key, ...args)), { key, args, issue: info.issue, repeated: info.repeated }));
       else resolve(result);
     }
     if (signal.aborted) return stop();
@@ -54,7 +58,7 @@ function requestWorker(payload, signal, onProgress) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') onProgress?.(data.key || data.label, ...(data.args || []));
       else if (data.type === 'done') finish(data.result);
-      else finish(null, data.key || data.message || '模型请求失败。', data.args);
+      else finish(null, data.key || data.message || '模型请求失败。', data.args, data);
     };
     worker.postMessage({ ...payload, locale: locale() });
   });
@@ -76,77 +80,18 @@ function showData(title, value) {
   dialog.showModal();
 }
 
-function planCard(raw, target, catalog) {
+function planCard(raw, target, catalog, changes) {
   const card = el('article', 'agent-card');
   return bind(card, () => {
     const opened = [...card.querySelectorAll('details')].map((item) => item.open);
     const proposal = compileProposal(raw, catalog, target.context);
     card.replaceChildren();
-    renderPlan(card, proposal, target, localizedCatalog(catalog));
+    renderPlan(card, { proposal, target, catalog: localizedCatalog(catalog), changes, showData });
     card.querySelectorAll('details').forEach((item, i) => { item.open = Boolean(opened[i]); });
   });
 }
 
-function renderPlan(card, proposal, target, catalog) {
-  const { variables, steps, warnings } = proposal;
-  const normalized = normalizeSteps(steps, catalog, { remaining: 80 });
-  const scope = { variables: [...target.context.variables, ...variables.map((v) => ({ name: v.key }))] };
-  let count = 0;
-  function tree(rows) {
-    const box = el('div', 'agent-tree');
-    for (const step of rows) {
-      count++;
-      const data = el('details', 'agent-step');
-      const label = el('summary');
-      const name = el('span', '', step.name);
-      label.append(icon(step.icon, 'fa:Solid_Cube'), name);
-      label.title = step.key;
-      if (step.outputs.length) label.append(el('small', '', '→ ' + step.outputs.map((p) => p.variable).join(separator())));
-      const detail = el('div', 'agent-step-details');
-      if (step.note) detail.append(el('p', '', step.note));
-      for (const [direction, params] of [['input', step.inputs], ['output', step.outputs]]) {
-        for (const p of params) {
-          const def = step.runner?.[direction + 'Definitions']?.find((d) => d.key === p.key);
-          const value = p.variable ? '{' + p.variable + '}' : String(p.value ?? '');
-          const code = el('code');
-          const language = p.variable ? 'binding' : parameterLanguage(step, def || p);
-          const paramName = def?.name || p.key;
-          detail.append(el('span', '', direction === 'output' ? t('输出 · {0}', paramName) : paramName),
-            highlight(code, value, language, scope));
-        }
-      }
-      if (!detail.childElementCount) detail.append(el('p', '', t('使用模块默认设置')));
-      data.append(label, detail);
-      box.append(data);
-      for (const branch of step.branches) {
-        const body = tree(branch.steps);
-        body.prepend(el('div', 'agent-branch', t(branch.name)));
-        box.append(body);
-      }
-    }
-    return box;
-  }
-  const outline = tree(normalized);
-  const meta = el('div', 'agent-card-meta');
-  const source = actionButton(t('查看 JSON'), 'agent-link', () => showData('待应用的步骤与变量', { variables, steps }));
-  meta.append(el('span', '', t('{0} 个步骤 · 新增 {1} 个变量', count, variables.length)), source);
-  card.append(el('h3', '', proposal.title), meta);
-  if (proposal.description) card.append(el('p', '', proposal.description));
-  if (variables.length) {
-    const group = el('div', 'agent-vars');
-    for (const variable of variables) {
-      const tag = el('span', '', variable.key + ' · ' + variableTypes[variable.type][1]);
-      tag.title = [variable.desc, variable.defaultValue].filter(Boolean).join('\n');
-      group.append(tag);
-    }
-    card.append(group);
-  }
-  card.append(outline);
-  if (target.hasChildren) card.append(el('p', 'agent-warning', t('替换时会同时移除原步骤内的所有分支。')));
-  for (const warning of warnings) card.append(el('p', 'agent-warning', warning));
-}
-
-export function createActionAgent({ studio, catalog, closeDrawer, saveAccountModel }) {
+export function createActionAgent({ studio, catalog, closeDrawer, saveAccountModel, resources, attach, applied, updateChats }) {
   const panel = document.getElementById('action-agent');
   const toggle = byId('toggle');
   const prompt = byId('prompt');
@@ -160,13 +105,19 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
   let pending, context, targets, target, plan, history = [], endpoint = '';
   let planState, lastCard;
   let applying = false;
+  let picker;
+  const chats = conversations();
+  const atHome = () => document.body.classList.contains('agent-home');
   const identity = (config) => config ? [config.provider, config.sessionTag, config.baseURL].join('|') : '';
   const settings = createAgentSettings({
     saveAccountModel,
     listModels: (config, signal) => requestWorker({ kind: 'models', config }, signal),
     changed() {
       const next = identity(settings.get());
-      if (endpoint && endpoint !== next) clearThread(true);
+      if (endpoint && endpoint !== next) {
+        chats.clear();
+        clearThread(true);
+      }
       endpoint = next;
       refresh();
     },
@@ -199,6 +150,35 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     refresh();
   }
 
+  // 仅在切换对话时暂存 DOM 和原始目标，避免按名称重新绑定到另一份文档。
+  function selectChat(next = null) {
+    if (pending || next && !chats.rows.includes(next)) return;
+    if (!chats.current() && (prompt.value.trim() || context)) {
+      chats.touch(prompt.value.trim() || contextName(context));
+    }
+    if (next !== chats.current()) {
+      const saved = chats.switchTo(next, { context, targets, target, plan, history, planState, lastCard,
+        nodes: [...turns.childNodes], text: prompt.value, scroll: log.scrollTop });
+      clearThread();
+      if (saved) {
+        ({ context, targets, target, plan, history, planState, lastCard } = saved);
+        turns.replaceChildren(...saved.nodes);
+        prompt.value = saved.text;
+        for (const node of turns.querySelectorAll('[data-agent-i18n]')) translations.get(node)?.();
+        refresh();
+        log.scrollTop = saved.scroll;
+      }
+    } else if (!next) clearThread();
+    prompt.focus({ preventScroll: true });
+  }
+  function removeChat(row) {
+    if (pending) return;
+    const current = chats.current() === row;
+    chats.remove(row);
+    if (current) clearThread();
+    else updateChats(chats, false);
+  }
+
   // 附件锁定生成时的文档与选区。模型只能选择附件允许的操作。
   function closeSources() {
     sources.hidden = true;
@@ -210,8 +190,6 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     if (kind && !next) return closeSources();
     closeSources();
     if (context || plan) {
-      const last = history.findLast((entry) => entry.role === 'user');
-      if (!prompt.value && last) prompt.value = last.text;
       history = [];
       plan = target = planState = lastCard = null;
     }
@@ -223,18 +201,47 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     refresh();
     prompt.focus();
   }
+  function ask(ref, query = '') {
+    if (pending || !ref || !studio.agentCurrent(ref)) return;
+    // 从插入点或选中步骤发起的请求只有一个允许的目标。未提交的草稿留在原会话。
+    if (plan || context || history.length || prompt.value.trim() && query) selectChat();
+    context = ref;
+    targets = { [ref.mode]: ref };
+    if (query) prompt.value = query;
+    report();
+    show();
+  }
   function contextName(ref) {
     const current = studio.agentCurrent(ref) ? studio.agentTarget(ref.mode) : ref;
     const data = current.context;
+    if (ref.context.insertion) return insertionLabel(data.scope || data.title || t('当前动作'), ref.context.insertion);
     if (ref.mode === 'replace') {
       const runner = localizedCatalog(catalog)[data.selected.runner];
       return t('步骤 {0} · {1}', current.path, runner?.name || data.selected.runner);
     }
     return [data.title, data.scope].filter(Boolean).join(' · ') || t('当前动作');
   }
+  function browseResources() {
+    closeSources();
+    picker = pickAgentResource({
+      entries: resources(),
+      async open(entry) {
+        await attach(entry);
+        changeContext('append');
+      },
+    });
+    picker.addEventListener('close', () => {
+      picker = null;
+      if (!panel.hidden) prompt.focus({ preventScroll: true });
+    }, { once: true });
+  }
   function openSources() {
     if (!sources.hidden) return closeSources();
+    if (!studio.agentAvailable('append')) return browseResources();
     sources.replaceChildren();
+    const browse = actionButton('', 'agent-source agent-browse', browseResources);
+    browse.append(glyph('FolderOpen'), el('strong', '', t('选择动作或子程序')));
+    sources.append(browse);
     for (const [kind, name, symbol] of [['append', '当前流程', 'ListCheck'], ['replace', '选中的步骤', 'Cube']]) {
       const ref = studio.agentTarget(kind);
       if (!ref) continue;
@@ -281,8 +288,12 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
       display();
       sources.append(list);
     }
-    if (!sources.childElementCount) sources.append(el('p', '', t('请先打开组合动作或子程序。')));
     sources.hidden = false;
+    if (atHome()) {
+      const box = add.getBoundingClientRect();
+      sources.classList.toggle('open-down', box.top < innerHeight - box.bottom);
+      sources.style.setProperty('--menu-room', Math.max(box.top, innerHeight - box.bottom) - 20 + 'px');
+    }
     add.setAttribute('aria-expanded', 'true');
     sources.querySelector('button')?.focus({ preventScroll: true });
     sources.scrollTop = 0;
@@ -310,13 +321,25 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
 
   function refresh() {
     toggle.classList.toggle('agent-busy', Boolean(pending));
+    updateChats(chats, Boolean(pending));
     if (panel.hidden || applying) return;
     const busy = Boolean(pending);
     const config = settings.get();
+    // 仅在下一条消息尚未发送时跟随当前流程。已发出的请求、步骤和指定插入点始终按原快照检查。
+    if (!busy && !plan && isStale()) {
+      const next = studio.refreshedScope(context);
+      if (next) {
+        context = next;
+        targets = { new: studio.agentTarget('new'), append: context };
+      }
+    }
     const stale = isStale();
     add.disabled = busy;
+    add.setAttribute('aria-haspopup', studio.agentAvailable('append') ? 'true' : 'dialog');
     renderContext();
     byId('intro').hidden = Boolean(turns.childElementCount);
+    panel.classList.toggle('empty-chat', !turns.childElementCount && error.hidden && !stale);
+    panel.classList.toggle('has-prompt', Boolean(context || prompt.value.trim()));
     byId('clear').hidden = !turns.childElementCount || busy;
     byId('configure').disabled = busy;
     byId('model-name').textContent = config?.model || t('配置模型');
@@ -326,10 +349,11 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     byId('disclosure').title = byId('disclosure').textContent;
     byId('context').hidden = !context && !history.length;
     byId('send-label').textContent = t('发送');
-    send.hidden = !config || busy;
+    send.hidden = busy || (!config && !atHome());
     send.disabled = !prompt.value.trim() || Boolean(stale);
     byId('stop').hidden = !busy;
-    prompt.placeholder = plan ? t('还要修改什么？') : t('描述你想自动完成的操作…');
+    prompt.placeholder = plan ? t('还要修改什么？') : context?.context.insertion ? t('描述要在这里添加的步骤…')
+      : context ? t('描述希望如何修改…') : t('描述你想自动完成的操作…');
     review.hidden = busy || (!plan && !stale);
     review.replaceChildren();
     if (stale) {
@@ -346,30 +370,32 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
           lastCard.scrollIntoView({ block: 'start' });
         }));
     } else if (plan) {
-      const label = { new: '创建并打开', append: '追加到末尾', replace: '确认替换' }[target.mode];
+      const label = target.context.insertion ? '确认插入' : { new: '创建并打开', append: '追加到末尾', replace: '确认替换' }[target.mode];
       const apply = actionButton(t(label), 'button primary', applyPlan);
       apply.disabled = busy;
       const info = el('span');
       const destination = studio.agentTarget(target.mode);
-      info.append(el('strong', '', destination?.label || target.label), el('small', '', t('应用后可撤销，需手动保存')));
+      const position = target.context.insertion ? contextName(target) : destination?.label || target.label;
+      info.append(el('strong', '', position), el('small', '', t('应用后可撤销，需手动保存')));
       review.append(info, apply);
     }
   }
 
-  function show() {
+  function show(focus = true) {
     closeDrawer();
+    closeSources();
     panel.hidden = false;
-    document.body.classList.add('agent-open');
+    document.body.classList.toggle('agent-open', !atHome());
     toggle.setAttribute('aria-expanded', 'true');
     refresh();
-    prompt.focus({ preventScroll: true });
+    if (focus) prompt.focus({ preventScroll: true });
   }
-  function hide() {
+  function hide(focus = true) {
     closeSources();
     panel.hidden = true;
     document.body.classList.remove('agent-open');
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.focus({ preventScroll: true });
+    if (focus) toggle.focus({ preventScroll: true });
   }
 
   function applyPlan() {
@@ -378,10 +404,12 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     try {
       const proposal = compileProposal(plan, catalog, target.context);
       studio.applyAgent(target, proposal);
-      context = targets = plan = target = planState = lastCard = null;
-      history = [];
+      plan = target = planState = lastCard = null;
+      context = studio.agentTarget('append');
+      targets = context ? { new: studio.agentTarget('new'), append: context } : null;
+      history = history.slice(-6);
       turns.append(label(el('p', 'agent-applied'), '已应用到设计器，可用 Ctrl+Z 撤销。'));
-      hide();
+      applied();
       studio.focusFlow();
     } catch (e) {
       report(e.message);
@@ -408,7 +436,10 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     targets ??= { new: studio.agentTarget('new') };
     const current = targets;
     closeSources();
-    if (!catalog['sys:assign']) return report('模块目录加载失败，请刷新页面后重试。');
+    if (!catalog['sys:assign']) {
+      report('模块目录加载失败，请刷新页面后重试。');
+      return refresh();
+    }
     const controller = new AbortController();
     pending = controller;
     if (planState === 'ready') planState = 'previous';
@@ -419,6 +450,7 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     const summary = label(el('summary'), '正在编写');
     activity.append(summary);
     message.append(user, activity);
+    chats.touch(chats.current()?.title || text);
     turns.append(message);
     while (turns.childElementCount > 12) turns.firstElementChild.remove();
     prompt.value = '';
@@ -439,7 +471,7 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
         if (!Object.hasOwn(current, result.operation)) throw new Error(t('请先添加需要修改的上下文。'));
         const destination = current[result.operation];
         const next = compileProposal(result.plan, catalog, destination.context);
-        lastCard = planCard(result.plan, destination, catalog);
+        lastCard = planCard(result.plan, destination, catalog, result.changes);
         message.append(lastCard);
         plan = result.plan;
         target = destination;
@@ -451,6 +483,12 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
     } catch (e) {
       if (controller.signal.aborted) {
         label(summary, '已停止生成');
+      } else if (e.issue) {
+        label(summary, '未通过校验 · 第 {0} 步', displayPath(e.issue.path));
+        const box = el('div', 'proposal-failure');
+        box.setAttribute('role', 'alert');
+        message.append(bind(box, () => renderFailure(box, e.issue, e.repeated, localizedCatalog(catalog))));
+        log.scrollTop = Math.max(0, message.offsetTop - 12);
       } else {
         label(summary, '本轮未生成方案');
         report(e.key || e.message, ...(e.args || []));
@@ -466,9 +504,13 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
   }
 
   toggle.disabled = false;
-  toggle.onclick = () => panel.hidden ? show() : hide();
-  byId('close').onclick = hide;
-  byId('clear').onclick = () => { clearThread(); prompt.focus(); };
+  toggle.onclick = () => {
+    if (!panel.hidden) return hide();
+    if (!context && !pending && !plan && !history.length && studio.agentAvailable('append')) changeContext('append');
+    show();
+  };
+  byId('close').onclick = () => hide();
+  byId('clear').onclick = () => selectChat();
   byId('context').onclick = () => showData('随需求发给模型的上下文', contextData());
   add.onclick = openSources;
   const dismiss = (event) => {
@@ -483,6 +525,7 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
   };
   byId('stop').onclick = stop;
   prompt.oninput = () => {
+    panel.classList.toggle('has-prompt', Boolean(context || prompt.value.trim()));
     send.disabled = !prompt.value.trim() || isStale();
   };
   prompt.onkeydown = (event) => {
@@ -494,13 +537,25 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
   panel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !event.isComposing) {
       event.stopPropagation();
-      if (sources.hidden) hide();
+      if (sources.hidden) { if (!atHome()) hide(); }
       else { closeSources(); add.focus(); }
     }
     if ((event.ctrlKey || event.metaKey) && ['s', 'z', 'y'].includes(event.key.toLowerCase())) event.stopPropagation();
   });
   return {
-    show, refresh,
+    show, hide, refresh, selectChat, removeChat, newChat: () => selectChat(), settings: settings.open,
+    ask, busy: () => Boolean(pending),
+    attachCurrent() {
+      if (pending) return;
+      if (!prompt.value.trim() && (history.length || plan || turns.childElementCount)) selectChat();
+      changeContext('append');
+    },
+    suggest(text) {
+      if (pending || prompt.value.trim()) return;
+      prompt.value = text;
+      prompt.oninput();
+      prompt.focus();
+    },
     setAccount: settings.setAccount,
     refreshLanguage() {
       settings.refreshLanguage();
@@ -509,9 +564,12 @@ export function createActionAgent({ studio, catalog, closeDrawer, saveAccountMod
       refresh();
     },
     reset() {
+      picker?.close();
+      sources.replaceChildren();
+      chats.clear();
       clearThread();
       settings.reset();
-      if (!panel.hidden) hide();
+      if (!panel.hidden && !atHome()) hide(false);
     },
   };
 }

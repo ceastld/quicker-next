@@ -409,5 +409,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const vault = await openVault(new URL('./.data/sessions/', import.meta.url), origin.origin);
   const agents = await openAgentAccounts(origin.origin);
   createWebServer(client, origin.origin, { vault, agents, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
-    .listen(port, '127.0.0.1', () => console.log('Quicker Web Sync · ' + origin.origin));
+    .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + origin.origin));
 }

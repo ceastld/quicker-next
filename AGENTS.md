@@ -1,6 +1,8 @@
-# Quicker 纯 Web 开发
+# Quicker Next 开发指南
 
-这里是 Quicker 的主开发仓库。界面用浏览器原生 ES 模块和 CSS，服务端用 Node.js。功能、修复和回归测试都在这里完成。桌面仓库 `../quickerorg/Quicker/` 仅供按需查阅，不依赖本机 Quicker、Headless Host 或 Vite。
+`quicker-next` 是独立版本 Quicker 的主开发仓库。现阶段交付网页工作台，CLI 属于后续计划。功能、修复和回归测试都在这里完成。桌面仓库 `../quickerorg/Quicker/` 仅供按需查阅。
+
+网页使用浏览器原生 ES 模块和 CSS，服务端用 Node.js。开发不依赖本机 Quicker、Headless Host 或 Vite。下文命令和目录对应当前的网页工作台。
 
 ## 开始开发
 

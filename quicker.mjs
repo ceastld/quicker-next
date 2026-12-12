@@ -75,7 +75,7 @@ async function readEnvelope(response) {
 export function createQuickerClient({ fetcher = fetch, version = '2.2.1', deviceId }) {
   const deviceInfo = {
     deviceId,
-    deviceName: 'Quicker Web Sync',
+    deviceName: 'Quicker Next',
     platform: { win32: 1, darwin: 2, linux: 3 }[platform()] ?? 0,
     osVersion: release(),
     osBuild: release(),
@@ -95,7 +95,7 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
         signal: AbortSignal.timeout(30_000),
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'quicker-web-sync/0.1',
+          'User-Agent': 'quicker-next/0.1',
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
         },

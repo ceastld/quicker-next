@@ -1,0 +1,7 @@
+模型服务	Model service	モデルサービス	모델 서비스
+Alinko · PingStream（Anthropic）	Alinko · PingStream (Anthropic)	Alinko · PingStream（Anthropic）	Alinko · PingStream(Anthropic)
+OpenAI 兼容服务（本机配置）	OpenAI-compatible service (this device)	OpenAI 互換サービス（この端末）	OpenAI 호환 서비스(이 기기)
+配置保存在已关联的 Alinko 账号下。宁波服务器加密保存密钥，并将对话和相关动作内容转发给 PingStream。	Settings are saved to your linked Alinko account. The server in Ningbo stores your key in encrypted form and forwards your conversation and relevant action content to PingStream.	設定は連携済みの Alinko アカウントに保存されます。寧波のサーバーでキーを暗号化して保存し、会話と関連するアクションの内容を PingStream に転送します。	설정은 연결된 Alinko 계정에 저장됩니다. 닝보 서버는 키를 암호화하여 저장하고 대화와 관련 액션 내용을 PingStream으로 전달합니다.
+无法获取 PingStream 模型列表，请稍后重试或手动填写模型 ID。	Could not list PingStream models. Try again later or enter a model ID manually.	PingStream のモデル一覧を取得できませんでした。後でもう一度試すか、モデル ID を直接入力してください。	PingStream 모델 목록을 가져올 수 없습니다. 나중에 다시 시도하거나 모델 ID를 직접 입력하세요.
+正在保存账号模型…	Saving the model to your account…	アカウントにモデルを保存しています…	계정에 모델을 저장하는 중…
+未能保存账号模型，请稍后重试。	Could not save the model to your account. Try again later.	アカウントにモデルを保存できませんでした。後でもう一度お試しください。	계정에 모델을 저장하지 못했습니다. 나중에 다시 시도하세요.

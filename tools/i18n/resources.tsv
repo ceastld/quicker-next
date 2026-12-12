@@ -1,0 +1,310 @@
+全局面板	Global panel	グローバルパネル	전역 패널
+通用面板	Common panel	共通パネル	공통 패널
+目录分组	Group resources	リソースのグループ化	리소스 그룹화
+不分组	No grouping	グループ化なし	그룹화 안 함
+按标签分组	Group by tag	タグ別にグループ化	태그별 그룹화
+目录排序	Sort resources	リソースの並べ替え	리소스 정렬
+最近编辑	Recently edited	更新日時順	최근 편집순
+名称排序	Name	名前順	이름순
+动作分组方式	Group actions	アクションのグループ化	동작 그룹화
+场景与分组	Scene and group	シーンとグループ	장면 및 그룹
+按场景	By scene	シーン別	장면별
+按标签	By tag	タグ別	태그별
+编辑时间	Edit date	編集日時	편집 날짜
+动作排序	Sort actions	アクションの並べ替え	동작 정렬
+面板顺序	Panel order	パネル順	패널 순서
+展开全部场景和分组	Expand all scenes and groups	すべてのシーンとグループを展開	모든 장면과 그룹 펼치기
+收起全部场景和分组	Collapse all scenes and groups	すべてのシーンとグループを折りたたむ	모든 장면과 그룹 접기
+{0} / {1} 个动作	Actions · {0} / {1}	アクション {0} / {1} 件	동작 {0} / {1}개
+{0} 个动作	Actions · {0}	アクション {0} 件	동작 {0}개
+没有符合筛选条件的动作	No actions match these filters	条件に合うアクションはありません	필터와 일치하는 동작이 없습니다
+搜索目录	Search catalog	カタログを検索	카탈로그 검색
+分组与排序	Group and sort	グループ化と並べ替え	그룹화 및 정렬
+显示未分类	Show uncategorized	未分類を表示	미분류 표시
+清除筛选	Clear filters	絞り込みを解除	필터 초기화
+资源类型	Resource type	リソースの種類	리소스 유형
+折叠	Collapse	折りたたむ	접기
+展开	Expand	展開	펼치기
+单击打开示例	Click to open the example	クリックしてサンプルを開く	클릭하여 예제 열기
+单击预览，双击或按 Enter 固定打开	Click to preview. Double-click or press Enter to keep open.	クリックでプレビュー、ダブルクリックまたは Enter でタブを固定	클릭하면 미리 봅니다. 탭을 고정하려면 두 번 클릭하거나 Enter를 누르세요.
+已置顶	Pinned	固定済み	고정됨
+搜索动作、场景或分组	Search actions, scenes or groups	アクション、シーン、グループを検索	동작, 장면 또는 그룹 검색
+筛选{0}…	Filter · {0}…	{0}を絞り込む…	{0} 필터링…
+搜索名称、说明、场景、分组、标签或 ID	Search by name, description, scene, group, tag or ID	名前、説明、シーン、グループ、タグ、ID で検索	이름, 설명, 장면, 그룹, 태그 또는 ID로 검색
+搜索名称、说明、标签或 ID	Search by name, description, tag or ID	名前、説明、タグ、ID で検索	이름, 설명, 태그 또는 ID로 검색
+其他动作页	Other action pages	その他のアクションページ	기타 동작 페이지
+未分组	Ungrouped	グループなし	그룹 없음
+未分类	Uncategorized	未分類	미분류
+页面顺序	Page order	ページ順	페이지 순서
+引用	Linked	参照	참조
+禁用	Disable	無効化	사용 안 함
+没有匹配的{0}	No matches in {0}	一致する{0}はありません	일치하는 {0} 없음
+暂无{0}	{0} list is empty	{0}はありません	{0} 없음
+显示更多（还有 {0} 项）	Show more ({0} left)	さらに表示（残り {0} 件）	더 보기({0}개 남음)
+没有匹配的资源或草稿	No matching resources or drafts	一致するリソースや下書きはありません	일치하는 리소스나 초안이 없습니다
+目录和草稿为空	No resources or drafts yet	リソースも下書きもありません	리소스나 초안이 없습니다
+快速打开	Quick open	クイックオープン	빠른 열기
+{0} 个结果 · 显示前 60 项	Results · {0} · Showing the first 60	検索結果 {0} 件のうち先頭 60 件を表示	결과 {0}개 중 처음 60개 표시
+{0} 个结果	Results · {0}	検索結果 {0} 件	결과 {0}개
+全局	Global	グローバル	전역
+公共	Common	共通	공통
+桌面	Desktop	デスクトップ	바탕 화면
+任务栏	Taskbar	タスクバー	작업 표시줄
+收集箱	Inbox	受信トレイ	받은 편지함
+浏览器	Browser	ブラウザー	브라우저
+今天	Today	今日	오늘
+本周	This week	今週	이번 주
+本月	This month	今月	이번 달
+更早	Earlier	それ以前	이전
+未知	Unknown	不明	알 수 없음
+筛选场景	Filter scenes	シーンを絞り込む	장면 필터링
+筛选分组	Filter groups	グループを絞り込む	그룹 필터링
+仅显示置顶动作	Show only pinned actions	固定したアクションのみ表示	고정된 동작만 표시
+重试	Retry	再試行	다시 시도
+全部分组	All groups	全グループ	모든 그룹
+未分组 ({0})	Ungrouped ({0})	グループなし（{0}）	그룹 없음 ({0})
+全部场景	All scenes	全シーン	모든 장면
+未分类 ({0})	Uncategorized ({0})	未分類（{0}）	미분류 ({0})
+场景加载失败，已显示全部动作	Couldn’t load scenes. Showing all actions.	シーンを読み込めないため、すべてのアクションを表示しています	장면을 불러올 수 없어 모든 동작을 표시합니다
+正在读取场景…	Loading scenes…	シーンを読み込み中…	장면 불러오는 중…
+{0} 项场景数据未能读取	Scene records not loaded · {0}	読み込めなかったシーンデータ {0} 件	불러오지 못한 장면 데이터 {0}개
+{0} 个引用未同步	Unsynced references · {0}	未同期の参照 {0} 件	동기화되지 않은 참조 {0}개
+筛选	Filter	絞り込み	필터
+场景浏览	Scenes	シーン一覧	장면 탐색
+正在读取场景和分组…	Loading scenes and groups…	シーンとグループを読み込み中…	장면과 그룹 불러오는 중…
+没有符合筛选条件的动作。	No actions match these filters.	条件に合うアクションはありません。	필터와 일치하는 동작이 없습니다.
+当前目录中没有动作。	No actions in this catalog.	このカタログにアクションはありません。	이 카탈로그에 동작이 없습니다.
+在设计器中打开	Open in designer	デザイナーで開く	디자이너에서 열기
+{0}（置顶）	{0} (pinned)	{0}（固定済み）	{0}(고정됨)
+来自动作页	From action pages	アクションページ由来	동작 페이지에서 가져옴
+该场景没有新版面板配置，按原动作页显示	This scene uses the original action pages because no new panel is configured.	新しいパネル設定がないため、元のアクションページを表示しています	새 패널 설정이 없어 기존 동작 페이지를 표시합니다
+显示更多（剩余 {0} 项）	Show more ({0} left)	さらに表示（残り {0} 件）	더 보기({0}개 남음)
+流程预览	Flow preview	フローのプレビュー	흐름 미리 보기
+变量	Variables	変数	변수
+子程序	Subprograms	サブプログラム	서브프로그램
+属性	Properties	プロパティ	속성
+源码	Source	ソース	소스
+动作面板	Action panel	アクションパネル	동작 패널
+触发设置	Trigger	トリガー	트리거
+操作类型	Operation type	操作の種類	작업 유형
+使用来源版本	Use source version	元のバージョンを使用	원본 버전 사용
+由外部导入	Imported externally	外部からインポート	외부에서 가져옴
+使用限制	Usage restrictions	使用制限	사용 제한
+摘要表达式	Summary expression	概要の式	요약 표현식
+受保护	Protected	保護済み	보호됨
+模板 ID	Template ID	テンプレート ID	템플릿 ID
+模板版本	Template version	テンプレートのバージョン	템플릿 버전
+使用云端版本	Use cloud version	クラウド版を使用	클라우드 버전 사용
+分享 ID	Share ID	共有 ID	공유 ID
+最后编辑	Last edited	最終編集日時	마지막 편집
+最低 Quicker 版本	Minimum Quicker version	必要な Quicker の最低バージョン	최소 Quicker 버전
+运行时保留面板	Keep panel open while running	実行中もパネルを開いたままにする	실행 중 패널 유지
+允许滚轮触发	Allow mouse wheel trigger	マウスホイールでの起動を許可	마우스 휠로 실행 허용
+右键菜单	Context menu	右クリックメニュー	상황에 맞는 메뉴
+解析变量与表达式	Evaluate variables and expressions	変数と式を評価	변수와 표현식 계산
+停止动作时跳过	Skip when stopping actions	アクションの一括停止から除外	동작 일괄 중지에서 제외
+跳过更新检查	Skip update checks	更新の確認をスキップ	업데이트 확인 건너뛰기
+自动更新	Auto-update	自動更新	자동 업데이트
+更新时保留外观	Keep appearance on update	更新時に外観を維持	업데이트 시 모양 유지
+关联程序	Linked application	関連アプリ	연결 프로그램
+程序路径	Application path	アプリのパス	프로그램 경로
+适用设备	Devices	対象デバイス	적용 기기
+引用动作页	Linked action page	参照先のアクションページ	참조 동작 페이지
+排列顺序	Display order	表示順	표시 순서
+触发文本	Trigger text	トリガーテキスト	트리거 텍스트
+正则表达式	Regular expression	正規表現	정규식
+忽略大小写	Ignore case	大文字と小文字を区別しない	대소문자 무시
+分组	Group	グループ	그룹
+触发键	Trigger key	トリガーキー	트리거 키
+已禁用	Disabled	無効	사용 안 함
+提取首个捕获组	Extract first capture group	最初のキャプチャグループを抽出	첫 번째 캡처 그룹 추출
+输入法打开时使用退格键	Use Backspace when IME is active	IME 使用時に Backspace を使う	IME 사용 중 백스페이스 사용
+请下载完整 JSON 查看剩余内容。	Download the full JSON to see the rest.	残りは完全な JSON をダウンロードしてご確認ください。	전체 JSON을 다운로드하여 나머지 내용을 확인하세요.
+展开内容	Show content	内容を展開	내용 펼치기
+（空）	(empty)	（空）	(비어 있음)
+模块文档 ↗	Module docs ↗	モジュールの説明 ↗	모듈 문서 ↗
+无	None	なし	없음
+步骤详情	Step details	ステップの詳細	단계 세부 정보
+返回流程	Back to flow	フローに戻る	흐름으로 돌아가기
+选择步骤可查看输入、输出和运行配置。	Select a step to see inputs, outputs and run settings.	ステップを選択すると、入力、出力、実行設定を確認できます。	단계를 선택하면 입력, 출력 및 실행 설정을 볼 수 있습니다.
+延迟 {0} ms	Delay · {0} ms	遅延 {0} ms	지연 {0}ms
+查看 {0}	View {0}	{0}を表示	{0} 보기
+输入参数	Input parameters	入力パラメーター	입력 매개변수
+输出到变量	Output variables	出力先の変数	출력 변수
+代码或脚本行	Code or script lines	コードまたはスクリプト行	코드 또는 스크립트 줄
+步骤原始数据	Raw step data	ステップの元データ	단계 원본 데이터
+脚本源码	Script source	スクリプトのソース	스크립트 소스
+这个作用域没有步骤。	No steps in this scope.	このスコープにステップはありません。	이 범위에 단계가 없습니다.
+流程	Flow	フロー	흐름
+搜索步骤、模块或备注	Search steps, modules or notes	ステップ、モジュール、メモを検索	단계, 모듈 또는 메모 검색
+搜索步骤	Search steps	ステップを検索	단계 검색
+展开全部分支	Expand all branches	すべての分岐を展開	모든 분기 펼치기
+折叠全部分支	Collapse all branches	すべての分岐を折りたたむ	모든 분기 접기
+{0} / {1} 步	Steps · {0} / {1}	ステップ {0} / {1}	단계 {0} / {1}개
+{0} 步	Steps · {0}	{0} ステップ	단계 {0}개
+没有匹配的步骤。	No matching steps.	一致するステップはありません。	일치하는 단계가 없습니다.
+执行引擎	Execution engine	実行エンジン	실행 엔진
+语言配置	Language profile	言語プロファイル	언어 프로필
+API 版本	API version	API バージョン	API 버전
+最低主程序版本	Minimum host version	必要なホストの最低バージョン	최소 호스트 버전
+超时（毫秒）	Timeout (ms)	タイムアウト（ミリ秒）	시간 제한(ms)
+脚本配置	Script settings	スクリプト設定	스크립트 설정
+作用域变量	Variables in scope	スコープ内の変数	범위 내 변수
+{0} · {1} 项	{0} · Items ({1})	{0} · {1} 件	{0} · 항목 {1}개
+这个作用域没有变量。	No variables in this scope.	このスコープに変数はありません。	이 범위에 변수가 없습니다.
+未命名变量	Unnamed variable	名前のない変数	이름 없는 변수
+变量名	Variable name	変数名	변수 이름
+类型	Type	型	형식
+自定义类型	Custom type	カスタム型	사용자 지정 유형
+默认值	Default value	既定値	기본값
+锁定	Lock	ロック	잠금
+保存状态	Save state	状態を保存	상태 저장
+输入	Input	入力	입력
+输出	Output	出力	출력
+说明	Description	説明	설명
+参数名称	Parameter name	パラメーター名	매개변수 이름
+输入配置	Input settings	入力設定	입력 설정
+输出配置	Output settings	出力設定	출력 설정
+表定义	Table definition	テーブル定義	테이블 정의
+在 {0} 内	In {0}	{0} 内	{0} 내부
+内嵌子程序	Embedded subprograms	埋め込みサブプログラム	내장 서브프로그램
+{0} 项	Items · {0}	{0} 件	항목 {0}개
+固定位置	Fixed positions	固定配置	위치 고정
+跟随排列	Compact layout	詰めて配置	빈칸 없이 배치
+查看引用动作页 · {0}	View linked page · {0}	参照先のページを表示 · {0}	참조 페이지 보기 · {0}
+所引用的动作页未出现在云端目录。	The linked action page isn’t in the cloud catalog.	クラウドカタログに参照先のアクションページがありません。	클라우드 카탈로그에 참조 동작 페이지가 없습니다.
+动作页属性	Action page properties	アクションページのプロパティ	동작 페이지 속성
+条目 ID	Item ID	項目 ID	항목 ID
+显示属性	Display properties	表示プロパティ	표시 속성
+标题	Title	タイトル	제목
+图标规格	Icon specification	アイコンの指定	아이콘 지정
+基本信息	Basic information	基本情報	기본 정보
+动作选项	Action options	アクションのオプション	동작 옵션
+运行设置	Run settings	実行設定	실행 설정
+条目属性	Item properties	項目のプロパティ	항목 속성
+云端正文 JSON	Cloud JSON	クラウドの JSON データ	클라우드 JSON
+复制 JSON	Copy JSON	JSON をコピー	JSON 복사
+已复制	Copied	コピーしました	복사됨
+复制失败	Copy failed	コピーできませんでした	복사 실패
+查看内容	View content	内容を表示	내용 보기
+部分内容超过网页预览上限。下载 JSON 可查看完整数据。	Some content exceeds the preview limit. Download the JSON for the full data.	プレビューの上限を超えた部分があります。すべてのデータを見るには JSON をダウンロードしてください。	일부 내용이 미리 보기 한도를 초과합니다. 전체 데이터를 보려면 JSON을 다운로드하세요.
+正文的格式无法解析，可在源码中查看原始内容。	Couldn’t parse this content. Open Source to view the original data.	内容を解析できませんでした。「ソース」で元データを確認できます。	내용을 분석할 수 없습니다. 소스에서 원본 데이터를 확인하세요.
+作用域	Scope	スコープ	범위
+{0}（主程序）	{0} (main program)	{0}（メインプログラム）	{0}(메인 프로그램)
+文本指令	Text command	テキストコマンド	텍스트 명령
+此条目没有触发配置。	No trigger is configured for this item.	この項目にはトリガーが設定されていません。	이 항목에는 트리거 설정이 없습니다.
+未命名动作	Untitled action	名前のないアクション	이름 없는 동작
+第 {0} 行 · 第 {1} 列	Row {0} · Column {1}	{0} 行目 · {1} 列目	{0}행 · {1}열
+未同步	Not synced	未同期	동기화 안 됨
+替换动作	Replace action	アクションを置き換える	동작 바꾸기
+添加动作	Add action	アクションを追加	동작 추가
+搜索可用动作	Search available actions	利用可能なアクションを検索	사용 가능한 동작 검색
+显示更多	Show more	さらに表示	더 보기
+没有匹配的动作。	No matching actions.	一致するアクションはありません。	일치하는 동작이 없습니다.
+当前目录中没有可用动作。	No actions are available in this catalog.	このカタログに利用可能なアクションはありません。	이 카탈로그에 사용 가능한 동작이 없습니다.
+打开引用页 · {0}	Open linked page · {0}	参照先のページを開く · {0}	참조 페이지 열기 · {0}
+目录中未找到被引用的动作页。	Couldn’t find the linked action page in the catalog.	カタログに参照先のアクションページが見つかりません。	카탈로그에서 참조 동작 페이지를 찾을 수 없습니다.
+此页引用其他动作页	This page links to another action page	このページは別のアクションページを参照しています	이 페이지는 다른 동작 페이지를 참조합니다
+动作位置	Action position	アクションの位置	동작 위치
+未同步的动作	Unsynced action	未同期のアクション	동기화되지 않은 동작
+空位	Empty slot	空き枠	빈칸
+双击打开动作	Double-click to open the action	ダブルクリックでアクションを開く	두 번 클릭하여 동작 열기
+双击选择动作	Double-click to choose an action	ダブルクリックでアクションを選択	두 번 클릭하여 동작 선택
+双击打开动作或选择空位，拖动可交换位置。	Double-click to open an action or fill an empty slot. Drag to swap positions.	ダブルクリックでアクションを開くか、空き枠に追加します。ドラッグで位置を入れ替えられます。	두 번 클릭하여 동작을 열거나 빈칸에 추가하세요. 드래그하면 위치를 바꿀 수 있습니다.
+打开或添加	Open or add	開く／追加	열기 또는 추가
+调整位置	Rearrange	位置を変更	위치 조정
+未指定程序	No app specified	アプリ未指定	앱 미지정
+加一行	Add row	行を追加	행 추가
+已达到网页编辑上限。	You’ve reached the web editor limit.	Web エディターの上限に達しました。	웹 편집 한도에 도달했습니다.
+打开动作设计器	Open action designer	アクションデザイナーを開く	동작 디자이너 열기
+选择动作	Choose action	アクションを選択	동작 선택
+与其他位置交换	Swap with another slot	他の枠と入れ替える	다른 칸과 위치 바꾸기
+交换位置	Swap positions	位置を入れ替える	위치 바꾸기
+清空位置	Clear slot	枠を空にする	칸 비우기
+跟随排列会跳过空位，新动作自动排在末尾。	Compact layout skips empty slots and adds new actions at the end.	詰めて配置すると空き枠を飛ばし、新しいアクションを末尾に追加します。	빈칸 없이 배치하면 빈칸을 건너뛰고 새 동작을 맨 끝에 추가합니다.
+点击放在选中位置，或拖到指定格子	Click to place in the selected slot or drag to another slot	クリックで選択中の枠に配置、ドラッグで任意の枠に配置	클릭하면 선택한 칸에 배치됩니다. 다른 칸에 놓으려면 드래그하세요.
+默认浏览器	Default browser	既定のブラウザー	기본 브라우저
+Edge 应用模式	Edge app mode	Edge アプリモード	Edge 앱 모드
+Edge InPrivate 窗口	Edge InPrivate window	Edge InPrivate ウィンドウ	Edge InPrivate 창
+Chrome 应用模式	Chrome app mode	Chrome アプリモード	Chrome 앱 모드
+Chrome 无痕窗口	Chrome Incognito window	Chrome シークレットウィンドウ	Chrome 시크릿 창
+本地浏览器窗口	Local browser window	ローカルブラウザーのウィンドウ	로컬 브라우저 창
+前台浏览器程序	Foreground browser	前面のブラウザー	포그라운드 브라우저
+IE 浏览器	Internet Explorer	Internet Explorer	Internet Explorer
+自定义浏览器	Custom browser	カスタムブラウザー	사용자 지정 브라우저
+普通	Normal	通常	보통
+最小化	Minimized	最小化	최소화
+最大化	Maximized	最大化	최대화
+目标动作 ID	Target action ID	対象アクション ID	대상 동작 ID
+搜索目标动作	Search for an action	対象のアクションを検索	대상 동작 검색
+搜索动作名称或 ID	Search by action name or ID	アクション名または ID で検索	동작 이름 또는 ID로 검색
+当前目录中未找到对应动作。	No matching action in this catalog.	このカタログに該当するアクションが見つかりません。	이 카탈로그에서 해당 동작을 찾을 수 없습니다.
+打开目标动作	Open target action	対象のアクションを開く	대상 동작 열기
+已显示前 60 项，可继续输入关键词。	Showing the first 60 results. Keep typing to narrow the search.	先頭 60 件を表示しています。続けて入力すると絞り込めます。	처음 60개 결과를 표시합니다. 검색어를 더 입력하면 결과를 좁힐 수 있습니다.
+要发送的文本	Text to send	送信するテキスト	보낼 텍스트
+输入方式	Input method	入力方法	입력 방식
+粘贴输入	Paste	貼り付け	붙여넣기
+模拟键入	Simulate typing	キー入力を再現	키 입력 시뮬레이션
+末尾追加回车	Press Enter at the end	末尾で Enter を押す	마지막에 Enter 누르기
+内容类型	Content type	コンテンツの種類	콘텐츠 유형
+文件	Files	ファイル	파일
+图片	Image	画像	이미지
+每行一个文件路径。	Enter one file path per line.	ファイルのパスを 1 行に 1 つ入力してください。	파일 경로를 한 줄에 하나씩 입력하세요.
+填写图片文件的完整路径。	Enter the full path to the image file.	画像ファイルのフルパスを入力してください。	이미지 파일의 전체 경로를 입력하세요.
+内容	Content	内容	내용
+网址	URL	URL	URL
+多个网址每行一个。	Enter one URL per line.	URL を 1 行に 1 つ入力してください。	URL을 한 줄에 하나씩 입력하세요.
+自定义浏览器路径	Custom browser path	カスタムブラウザーのパス	사용자 지정 브라우저 경로
+路径或命令	Path or command	パスまたはコマンド	경로 또는 명령
+路径	Path	パス	경로
+参数	Arguments	引数	인수
+工作目录	Working directory	作業ディレクトリ	작업 디렉터리
+以管理员身份运行	Run as administrator	管理者として実行	관리자 권한으로 실행
+等待进程结束	Wait for process to exit	プロセスの終了を待つ	프로세스 종료 대기
+已运行时激活窗口	Activate the window if already running	実行中ならウィンドウをアクティブにする	실행 중이면 창 활성화
+激活窗口快捷键	Window activation shortcut	ウィンドウをアクティブにするショートカット	창 활성화 단축키
+窗口风格	Window style	ウィンドウの表示状態	창 스타일
+备用路径	Alternative paths	代替パス	대체 경로
+每行一个路径。	Enter one path per line.	パスを 1 行に 1 つ入力してください。	경로를 한 줄에 하나씩 입력하세요.
+动作参数	Action parameter	アクションのパラメーター	동작 매개변수
+等待时间（毫秒）	Wait time (ms)	待機時間（ミリ秒）	대기 시간(ms)
+模拟按键 B	Simulate keystrokes B	キー入力の再現 B	키 입력 시뮬레이션 B
+场景标识	Scene ID	シーン ID	장면 ID
+切换到分组	Switch to group	グループを切り替える	그룹 전환
+加载后锁定场景自动切换	Lock automatic scene switching after loading	読み込み後にシーンの自動切り替えをロック	불러온 후 장면 자동 전환 잠금
+跟随全局设置	Use global settings	グローバル設定に従う	전역 설정 사용
+回车	Enter	Enter	Enter
+空格	Space	スペース	스페이스바
+立即触发	Trigger immediately	すぐに実行	즉시 실행
+全局触发键	Global trigger key	グローバルトリガーキー	전역 트리거 키
+键码 {0}	Key code {0}	キーコード {0}	키 코드 {0}
+请填写缩写词	Enter an abbreviation	略語を入力してください	약어를 입력하세요
+启用指令	Enable command	コマンドを有効にする	명령 사용
+缩写词	Abbreviation	略語	약어
+例如 {0}	e.g. {0}	例 {0}	예시 {0}
+使用正则表达式匹配输入内容。	Match the input using a regular expression.	正規表現で入力内容を照合します。	정규 표현식으로 입력 내용을 비교합니다.
+输入匹配的缩写词后触发。	Trigger when the typed abbreviation matches.	入力した略語が一致すると実行します。	입력한 약어가 일치하면 실행합니다.
+指令的用途	What this command does	コマンドの用途	명령의 용도
+绑定进程	Target processes	対象プロセス	대상 프로세스
+留空表示全局	Leave blank for all apps	空欄で全アプリが対象	비워 두면 모든 앱에 적용
+多个进程名用分号分隔。	Separate process names with semicolons.	プロセス名はセミコロンで区切ってください。	프로세스 이름을 세미콜론으로 구분하세요.
+匹配与触发	Matching and triggers	一致条件とトリガー	일치 조건 및 트리거
+正则匹配	Regex matching	正規表現で照合	정규식 일치
+立即触发时无法使用正则。	Regex is unavailable with immediate triggering.	即時実行では正規表現を使用できません。	즉시 실행 시 정규식을 사용할 수 없습니다.
+提取捕获组	Extract capture group	キャプチャグループを抽出	캡처 그룹 추출
+用第一个捕获组作为动作参数。	Pass the first capture group to the action.	最初のキャプチャグループをアクションに渡します。	첫 번째 캡처 그룹을 동작에 전달합니다.
+IME 退格	IME Backspace	IME 使用時の Backspace	IME 백스페이스
+输入法开启时，用退格清除缩写词。	Use Backspace to clear the abbreviation when IME is active.	IME 使用時は Backspace で略語を消去します。	IME 사용 중에는 백스페이스로 약어를 지웁니다.
+打开绑定动作 · {0}	Open linked action · {0}	関連付けたアクションを開く · {0}	연결된 동작 열기 · {0}
+未绑定动作	No linked action	アクション未設定	연결된 동작 없음
+动作参数 · {0}	Action parameter · {0}	アクションのパラメーター · {0}	동작 매개변수 · {0}
+未设置操作	No operation configured	操作未設定	작업 미설정
+{0} · 末尾回车	{0} · Press Enter at the end	{0} · 末尾で Enter	{0} · 마지막에 Enter 누르기
+{0} 毫秒	{0} ms	{0} ミリ秒	{0}밀리초
+{0} 个步骤	Steps · {0}	{0} ステップ	단계 {0}개
+触发后提示 · {0}	Message after trigger · {0}	実行後のメッセージ · {0}	실행 후 메시지 · {0}
+编辑{0}	Edit {0}	{0}を編集	{0} 편집
+未填写缩写词	No abbreviation	略語未入力	약어 없음
+已启用	Enabled	有効	사용
+所有进程	All processes	すべてのプロセス	모든 프로세스
+操作参数	Operation	操作	작업

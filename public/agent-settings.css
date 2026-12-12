@@ -1,0 +1,71 @@
+dialog.agent-settings {
+  width: min(490px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.agent-settings form { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+.agent-settings .dialog-header, .agent-settings .dialog-footer {
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 20px;
+}
+.agent-settings .dialog-header { border-bottom: 1px solid var(--line); }
+.agent-settings .dialog-header h2 { font-size: 16px; font-weight: 650; }
+.agent-settings .dialog-footer { border-top: 1px solid var(--line); background: var(--sidebar); }
+.agent-settings .button { min-height: 34px; padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+.agent-settings .dialog-header .button { min-height: 28px; width: 28px; padding: 0; color: var(--muted); }
+.agent-settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 15px;
+  padding: 16px 20px 19px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.agent-settings-info, .agent-settings small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.agent-settings-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.agent-settings-connection { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+.agent-settings input[readonly] { background: var(--sidebar); color: var(--ink-secondary); }
+.agent-settings-field label:not(.checkbox) { color: var(--ink-secondary); font-weight: 600; }
+.agent-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agent-settings-row .button { flex: none; }
+.agent-settings-row .text-button { padding: 0 5px; min-height: 22px; font-size: 12px; font-weight: 500; }
+.agent-settings .checkbox { width: fit-content; cursor: pointer; color: var(--muted); font-size: 12px; }
+.agent-settings .checkbox input { flex: none; margin: 0; cursor: pointer; }
+.agent-settings :is(input:not([type=checkbox]), select) {
+  width: 100%;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+}
+.agent-settings :is(input:not([type=checkbox]), select):focus {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.agent-settings-notice { font-size: 12px; color: var(--accent-ink); }
+.agent-settings-notice:empty { display: none; }
+.agent-settings-notice.error { color: var(--danger); }
+@media (max-width: 540px) {
+  .agent-settings .dialog-header, .agent-settings .dialog-footer, .agent-settings-body { padding-inline: 14px; }
+  .agent-settings .button { min-height: 40px; }
+  .agent-settings-row .text-button { min-height: 28px; }
+  .agent-settings :is(input:not([type=checkbox]), select) { font-size: 16px; }
+  .agent-settings .checkbox { min-height: 28px; }
+  .agent-settings-row .secondary .ui-icon { display: none; }
+}

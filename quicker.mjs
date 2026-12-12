@@ -1,9 +1,10 @@
 import { arch, platform, release } from 'node:os';
+import { resourceInfo } from './public/model.js';
 
 const api = 'https://api.getquicker.net';
 const syncApi = 'https://sync.getquicker.net';
 const emptyGuid = '00000000-0000-0000-0000-000000000000';
-const supportedTypes = new Set([1, 2]);
+const supportedTypes = new Set([1, 2, 3, 11]);
 const maxResponseBytes = 32 * 1024 * 1024;
 const maxCatalogBytes = 32 * 1024 * 1024;
 
@@ -161,56 +162,28 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     });
   }
 
-  async function pullCatalog(session) {
-    let generation = null;
+  async function fullPull(session, generation, previous) {
+    const catalog = newCatalog(generation);
+    const writer = catalogWriter(catalog, previous);
     let cursor = null;
-    let bytes = 0;
-    const items = new Map();
     for (let pageNumber = 0; pageNumber < 500; pageNumber++) {
-      const page = await sync('Pull', session, generation, { PageSize: 100, ContinueToken: cursor });
-      const pageGeneration = guid(field(page, 'storeGenerationId'));
-      const stop = field(page, 'stop');
-      if (pageNumber === 0 && pageGeneration && field(stop, 'stopCode') === 'STORE_GENERATION_CHANGED'
-          && !field(stop, 'stopOnThisDevice') && !field(stop, 'forceSignOut')) {
-        generation = pageGeneration;
-        continue;
+      const page = await sync('Pull', session, catalog.generation, { PageSize: 100, ContinueToken: cursor });
+      const pageGeneration = checkCatalogResponse(page, catalog.generation);
+      if (cursor === null) {
+        catalog.generation = pageGeneration;
+        // 以首个有效页的服务端开始时间为基线，补齐翻页期间发生的变更。
+        catalog.baseline = timestamp(page);
+      } else if (pageGeneration !== catalog.generation) {
+        throw new CatalogReset(pageGeneration);
       }
-      checkStop(stop);
-      if (generation && pageGeneration !== generation) {
-        throw new SyncStopped(409, '同步期间云端数据代际已变化，请重新刷新目录。');
-      }
-      generation = pageGeneration;
-
-      const pageItems = field(page, 'items');
-      if (!Array.isArray(pageItems)) throw new Problem(502, 'Quicker 未返回有效的同步目录。');
-      for (const row of pageItems) {
-        const type = field(row, 'itemType');
-        if (!supportedTypes.has(type) || field(row, 'isDeleted')) continue;
-        const id = guid(field(row, 'itemId'));
-        const revision = field(row, 'baseRevision');
-        if (!id || !Number.isSafeInteger(revision)) throw new Problem(502, 'Quicker 返回了无效的条目版本。');
-        const metadata = parseObject(field(row, 'itemMetadata'));
-        const item = {
-          id,
-          type,
-          revision,
-          title: text(field(metadata, 'title'), 400) || id,
-          description: text(field(metadata, 'description'), 20_000),
-          updated: text(field(row, 'lastUpdateTimeUtc'), 50),
-          path: text(field(row, 'itemDataPath')),
-          data: field(row, 'itemData'),
-          references: field(row, 'referencedItems'),
-          templateId: guid(field(row, 'templateId')),
-        };
-        if (item.data != null && typeof item.data !== 'string') {
-          throw new Problem(502, 'Quicker 返回了格式异常的条目正文。');
-        }
-        bytes += Buffer.byteLength(item.data ?? '') + Buffer.byteLength(item.description);
-        if (bytes > maxCatalogBytes) throw new Problem(413, '该账号的动作和子程序目录超过本工具的会话容量。');
-        items.set(itemKey(type, id), item);
-      }
+      writer(field(page, 'items') ?? []);
       const hasMore = field(page, 'hasMore');
-      if (hasMore === false) return { generation, items, syncedAt: new Date().toISOString() };
+      if (hasMore === false) {
+        if (catalog.baseline && catalog.generation) return syncChanges(session, catalog);
+        // 兼容未提供同步水位的旧服务，仅允许整份刷新。
+        catalog.syncedAt = new Date().toISOString();
+        return catalog;
+      }
       const next = field(page, 'continueToken');
       if (hasMore !== true || !Number.isSafeInteger(next) || next <= (cursor ?? 0)) {
         throw new Problem(502, 'Quicker 返回的同步分页标记无效。');
@@ -220,23 +193,101 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     throw new Problem(413, '目录超出本工具单次同步范围。');
   }
 
-  async function readItem(session, item) {
-    if (typeof item.data === 'string' && item.data) return item.data;
-    if (!item.path) throw new Problem(404, '这个条目没有可下载的正文。');
+  async function syncChanges(session, current) {
+    // 只接收下行。不构造上传项或声称已知服务器版本，重复返回的版本在本地复用。
+    const result = await sync('Sync', session, current.generation, {
+      IsFirstSync: false, BaselineTimestamp: current.baseline, UpdatedItems: [], LocalItemsSinceBaseline: [],
+    });
+    checkCatalogResponse(result, current.generation, current.baseline);
+    const conflicts = field(result, 'conflictItems') ?? [];
+    if (field(result, 'hasConflicts') || !Array.isArray(conflicts) || conflicts.length) {
+      throw new Problem(409, '云端同步返回冲突，本次未更新目录。');
+    }
+    const receipts = field(result, 'pc2ServerResults') ?? [];
+    const baseline = timestamp(result);
+    if (!baseline || baseline < current.baseline || field(result, 'continueToken')
+        || !Array.isArray(receipts) || receipts.length) {
+      throw new Problem(502, 'Quicker 未返回完整的只读同步结果。');
+    }
+
+    const rows = field(result, 'server2PcItems') ?? [];
+    if (!Array.isArray(rows)) throw new Problem(502, 'Quicker 未返回有效的同步目录。');
+    const catalog = newCatalog(current.generation, current);
+    if (rows.length) catalogWriter(catalog)(rows);
+    catalog.baseline = baseline;
+    catalog.syncedAt = new Date().toISOString();
+    return catalog;
+  }
+
+  async function updateCatalog(session, { full = false, force = false } = {}) {
+    const current = session.catalog;
+    const generation = guid(current?.generation);
+    const baseline = current?.baseline;
+    try {
+      if (full || !generation || !Number.isSafeInteger(baseline) || baseline <= 0) {
+        const catalog = await fullPull(session, generation, current);
+        catalog.rebuilt = Boolean(current && (baseline || current.generation !== catalog.generation));
+        return catalog;
+      }
+      if (!force) {
+        const result = await request(syncApi, '/api/Sync/CheckForUpdates', {
+          token: session.token,
+          body: JSON.stringify({ BaselineTimestamp: baseline, ClientStoreGenerationId: generation }),
+        });
+        checkCatalogResponse(result, generation, baseline, { polling: true });
+        const hasUpdates = field(result, 'hasUpdates');
+        // 轮询的 ServerTimestamp 只是检查时间，绝不能作为下次增量基线。
+        if (hasUpdates === false) return { ...current, rebuilt: false };
+        if (hasUpdates !== true) throw new Problem(502, 'Quicker 未返回有效的更新状态。');
+      }
+      return await syncChanges(session, current);
+    } catch (error) {
+      if (!(error instanceof CatalogReset)) {
+        if (error.status === 403 && !(error instanceof SyncStopped)) {
+          throw new SyncStopped(403, 'Quicker 拒绝同步，请检查账号和设备状态。');
+        }
+        throw error;
+      }
+      // 初始空库也可能需协商第一代标识。仅重试一次，不把旧数据拼接到新代际。
+      try {
+        const catalog = await fullPull(session, error.generation);
+        catalog.rebuilt = Boolean(current);
+        return catalog;
+      } catch (failure) {
+        if (failure.status === 401 || failure instanceof SyncStopped) throw failure;
+        throw new SyncStopped(failure.status || 409, '云端数据需要重建，但本次拉取未完成，请重新刷新目录。');
+      }
+    }
+  }
+
+  const pullCatalog = (session) => updateCatalog(session, { full: true });
+  const refreshCatalog = (session, { force = false } = {}) => updateCatalog(session, { force });
+
+  async function loadContents(session, requested) {
     const generation = session.catalog.generation;
     const result = await sync('LoadItemContents', session, generation, {
-      Items: [{ ItemId: item.id, Revision: item.revision, ItemDataPath: item.path }],
+      Items: requested.map(({ id, revision, path }) => ({ ItemId: id, Revision: revision, ItemDataPath: path })),
     });
     checkStop(field(result, 'stop'));
     if (generation && guid(field(result, 'storeGenerationId')) !== generation) {
       throw new SyncStopped(409, '云端数据代际已变化，请重新刷新目录。');
     }
     const items = field(result, 'items');
-    const match = Array.isArray(items) && items.find((entry) =>
-      guid(field(entry, 'itemId')) === item.id && field(entry, 'revision') === item.revision
-      && field(entry, 'itemDataPath') === item.path);
-    const data = field(match, 'itemData');
-    if (typeof data !== 'string' || !data) throw new Problem(409, '该正文版本已不可用，请刷新目录。');
+    if (!Array.isArray(items)) throw new Problem(502, 'Quicker 未返回有效的正文列表。');
+    const byId = new Map(items.map((entry) => [guid(field(entry, 'itemId')), entry]));
+    return requested.map((item) => {
+      const match = byId.get(item.id);
+      if (field(match, 'revision') !== item.revision || field(match, 'itemDataPath') !== item.path) return null;
+      const data = field(match, 'itemData');
+      return typeof data === 'string' ? data : null;
+    });
+  }
+
+  async function readItem(session, item) {
+    if (typeof item.data === 'string' && item.data) return item.data;
+    if (!item.path) throw new Problem(404, '这个条目没有可下载的正文。');
+    const [data] = await loadContents(session, [item]);
+    if (!data) throw new Problem(409, '该正文版本已不可用，请刷新目录。');
     return data;
   }
 
@@ -245,6 +296,8 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     version,
     authenticate,
     pullCatalog,
+    refreshCatalog,
+    loadContents,
     readItem,
     capabilities: (session) => request(api, releasePath + '/capabilities', { method: 'GET', token: session.token }),
     publishingState: (session, id) => request(api, releasePath + '/' + id + '/publishing-state', {
@@ -254,12 +307,157 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
   };
 }
 
-function checkStop(stop) {
+class CatalogReset extends SyncStopped {
+  constructor(generation) {
+    super(409, '云端数据代际或基线已变化，请重新刷新目录。');
+    this.generation = generation;
+  }
+}
+
+function timestamp(response) {
+  const value = field(response, 'serverTimestamp');
+  if (value == null) return null;
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Problem(502, 'Quicker 返回了无效的服务端时间。');
+  return value;
+}
+
+function checkCatalogResponse(result, generation, baseline, { polling = false } = {}) {
+  const reported = field(result, 'storeGenerationId');
+  const actual = guid(reported);
+  checkStop(field(result, 'stop'), actual ?? generation);
+  // 轻量检查可能未填充 BaseResponse 的代际字段。只允许该路径沿用本地代际，
+  // 后续有变更时仍须由 Sync 确认，绝不将无代际的数据合入现有目录。
+  if (!actual && ((reported && reported !== emptyGuid) || (generation && !polling))) {
+    throw new Problem(502, 'Quicker 未返回有效的数据代际，请重新刷新目录。');
+  }
+  const earliest = field(result, 'earliestSafeBaselineTimestamp');
+  if ((generation && actual && generation !== actual) || (baseline && Number.isSafeInteger(earliest) && baseline < earliest)) {
+    throw new CatalogReset(actual ?? generation);
+  }
+  return actual;
+}
+
+function newCatalog(generation, source) {
+  return {
+    generation, baseline: null, syncedAt: null, rebuilt: false,
+    items: new Map(source?.items), panels: new Map(source?.panels),
+    sceneNames: new Map(source?.sceneNames), sceneNameKeys: new Map(source?.sceneNameKeys),
+  };
+}
+
+function itemBytes(item) {
+  return item ? Buffer.byteLength(item.data ?? '') + Buffer.byteLength(item.description ?? '')
+    + Buffer.byteLength(item.icon ?? '') : 0;
+}
+
+// 只写新快照的 Map。旧快照中的同版本对象可共享，正文、元数据都不能原地改写。
+function catalogWriter(catalog, previous) {
+  const { items, panels, sceneNames, sceneNameKeys } = catalog;
+  let bytes = 0;
+  let panelBytes = 0;
+  for (const item of items.values()) bytes += itemBytes(item);
+  for (const panel of panels.values()) panelBytes += itemBytes(panel);
+
+  function remove(type, id) {
+    if (type === 12) {
+      const exe = sceneNameKeys.get(id);
+      if (exe) sceneNames.delete(exe);
+      sceneNameKeys.delete(id);
+    } else if (type === 14) {
+      panelBytes -= itemBytes(panels.get(id));
+      panels.delete(id);
+    } else {
+      const key = itemKey(type, id);
+      bytes -= itemBytes(items.get(key));
+      items.delete(key);
+    }
+  }
+
+  function apply(row) {
+    const type = field(row, 'itemType');
+    const id = guid(field(row, 'itemId'));
+    const deleted = field(row, 'isDeleted') ?? false;
+    if (typeof deleted !== 'boolean') throw new Problem(502, 'Quicker 返回了无效的删除状态。');
+    if (deleted) {
+      if (!id) throw new Problem(502, 'Quicker 返回了无效的删除条目。');
+      // 仅带 ItemId 的墓碑也必须生效。
+      if (type == null || type === 0) {
+        for (const kind of [...supportedTypes, 12, 14]) remove(kind, id);
+      } else remove(type, id);
+      return;
+    }
+    if (!Number.isSafeInteger(type)) throw new Problem(502, 'Quicker 返回了无效的条目类型。');
+    if (!supportedTypes.has(type) && type !== 12 && type !== 14) return;
+    if (!id) throw new Problem(502, 'Quicker 返回了无效的条目标识。');
+    if (type === 12) {
+      // 只保留应用名称与删除查找键，不缓存应用设置。
+      const metadata = parseObject(field(row, 'itemMetadata'));
+      const logicalId = text(field(metadata, 'logicalId'), 1024);
+      const name = text(field(metadata, 'title'), 400);
+      remove(type, id);
+      if (/^exe:.+/i.test(logicalId) && name) {
+        const exe = logicalId.slice(4);
+        sceneNames.set(exe, name);
+        sceneNameKeys.set(id, exe);
+      }
+      return;
+    }
+    const revision = field(row, 'baseRevision');
+    if (!Number.isSafeInteger(revision) || revision < 0) throw new Problem(502, 'Quicker 返回了无效的条目版本。');
+    const path = text(field(row, 'itemDataPath'));
+    const panel = type === 14;
+    const collection = panel ? panels : items;
+    const key = panel ? id : itemKey(type, id);
+    const old = collection.get(key);
+    const candidate = old ?? (catalog.generation && previous?.generation === catalog.generation
+      ? (panel ? previous.panels?.get(id) : previous.items.get(key)) : null);
+    if (old && old.revision > revision) return;
+    let item = candidate;
+    if (!candidate || candidate.type !== type || candidate.revision !== revision || candidate.path !== path) {
+      const metadata = parseObject(field(row, 'itemMetadata'));
+      const data = field(row, 'itemData');
+      const logicalId = text(field(metadata, 'logicalId'), 1024);
+      if (panel) {
+        item = { id, type, revision, path, logicalId, data: typeof data === 'string' ? data : null };
+      } else {
+        if (data != null && typeof data !== 'string') throw new Problem(502, 'Quicker 返回了格式异常的条目正文。');
+        item = {
+          id, type, revision, path, data,
+          title: text(field(metadata, 'title'), 400) || logicalId.slice(0, 400) || id,
+          description: text(field(metadata, 'description'), 20_000),
+          icon: text(field(metadata, 'icon'), 512_000),
+          tags: Array.isArray(field(metadata, 'tags'))
+            ? field(metadata, 'tags').slice(0, 40).map((tag) => text(tag, 120)).filter(Boolean) : [],
+          updated: text(field(row, 'lastUpdateTimeUtc'), 50),
+          templateId: guid(field(row, 'templateId')),
+        };
+      }
+    }
+    if (old === item) return;
+    if (panel) {
+      panelBytes -= itemBytes(old);
+      if (panelBytes + itemBytes(item) > maxCatalogBytes) item = { ...item, data: null };
+      panelBytes += itemBytes(item);
+    } else {
+      bytes += itemBytes(item) - itemBytes(old);
+    }
+    collection.set(key, item);
+  }
+
+  return (rows) => {
+    if (!Array.isArray(rows)) throw new Problem(502, 'Quicker 未返回有效的同步目录。');
+    for (const row of rows) apply(row);
+    if (bytes > maxCatalogBytes) throw new Problem(413, '该账号的云端目录超过本工具的会话容量。');
+  };
+}
+
+function checkStop(stop, generation) {
   if (!stop) return;
   const reason = text(field(stop, 'stopReason'), 300);
   if (field(stop, 'forceSignOut')) throw new Problem(401, reason || 'Quicker 要求退出登录。');
+  if (field(stop, 'stopOnThisDevice')) throw new SyncStopped(403, reason || 'Quicker 暂停了当前设备的同步。');
   if (field(stop, 'stopCode') === 'STORE_GENERATION_CHANGED' || field(stop, 'stopCode') === 'BASELINE_EXPIRED') {
-    throw new SyncStopped(409, '云端数据代际或基线已变化，请重新刷新目录。');
+    throw new CatalogReset(generation);
   }
   throw new SyncStopped(403, reason || 'Quicker 暂停了当前账号或设备的同步。');
 }
@@ -269,6 +467,7 @@ export function itemKey(type, id) {
 }
 
 export function itemSummary(item) {
-  const { id, type, revision, title, description, updated } = item;
-  return { key: itemKey(type, id), id, type, revision, title, description, updated };
+  const { id, type, revision, title, description, updated, icon, tags } = item;
+  const info = (type === 11 || type === 3) && item.data ? resourceInfo(type, parseObject(item.data)) : {};
+  return { key: itemKey(type, id), id, type, revision, title, description, updated, icon, tags, ...info };
 }

@@ -1,21 +1,121 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+import { cacheClient, catalogResponse, outdated, refresh, requireItem } from './cache.mjs';
+import { sessionStore } from './sessions.mjs';
+import { openVault } from './vault.mjs';
 import { pathToFileURL } from 'node:url';
-import { createQuickerClient, guid, itemSummary, Problem, SyncStopped, text } from './quicker.mjs';
+import { createQuickerClient, guid, Problem, SyncStopped, text } from './quicker.mjs';
 import { preparePublish, publish } from './publishing.mjs';
+import { loadScenes } from './scenes.mjs';
+import { openAgentAccounts } from './agent-accounts.mjs';
+import { relayPingStream } from './pingstream.mjs';
 
+const gzipAsync = promisify(gzip);
 const assets = new Map([
+  ['/i18n.js', ['i18n.js', 'text/javascript; charset=utf-8']],
+  ['/language.js', ['language.js', 'text/javascript; charset=utf-8']],
+  ['/alinko.js', ['alinko.js', 'text/javascript; charset=utf-8']],
+  ['/alinko.css', ['alinko.css', 'text/css; charset=utf-8']],
+  ['/alinko-callback.js', ['alinko-callback.js', 'text/javascript; charset=utf-8']],
+  ['/agent.js', ['agent.js', 'text/javascript; charset=utf-8']],
+  ['/agent-worker.js', ['agent-worker.js', 'text/javascript; charset=utf-8']],
+  ['/agent-plan.js', ['agent-plan.js', 'text/javascript; charset=utf-8']],
+  ['/agent-settings.js', ['agent-settings.js', 'text/javascript; charset=utf-8']],
+  ['/agent.css', ['agent.css', 'text/css; charset=utf-8']],
+  ['/agent-settings.css', ['agent-settings.css', 'text/css; charset=utf-8']],
+  ['/sync.js', ['sync.js', 'text/javascript; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
+  ['/syntax.js', ['syntax.js', 'text/javascript; charset=utf-8']],
+  ['/prism.js', ['prism.js', 'text/javascript; charset=utf-8']],
+  ['/syntax.css', ['syntax.css', 'text/css; charset=utf-8']],
+  ['/panels.js', ['panels.js', 'text/javascript; charset=utf-8']],
+  ['/panels.css', ['panels.css', 'text/css; charset=utf-8']],
+  ['/scenes.js', ['scenes.js', 'text/javascript; charset=utf-8']],
+  ['/scenes.css', ['scenes.css', 'text/css; charset=utf-8']],
+  ['/operation-form.js', ['operation-form.js', 'text/javascript; charset=utf-8']],
+  ['/operation-form.css', ['operation-form.css', 'text/css; charset=utf-8']],
+  ['/command-form.js', ['command-form.js', 'text/javascript; charset=utf-8']],
+  ['/command-form.css', ['command-form.css', 'text/css; charset=utf-8']],
+  ['/icons.js', ['icons.js', 'text/javascript; charset=utf-8']],
+  ['/model.js', ['model.js', 'text/javascript; charset=utf-8']],
+  ['/designer.js', ['designer.js', 'text/javascript; charset=utf-8']],
+  ['/studio.js', ['studio.js', 'text/javascript; charset=utf-8']],
+  ['/studio-model.js', ['studio-model.js', 'text/javascript; charset=utf-8']],
+  ['/studio-fields.js', ['studio-fields.js', 'text/javascript; charset=utf-8']],
+  ['/explorer.js', ['explorer.js', 'text/javascript; charset=utf-8']],
+  ['/step-commands.js', ['step-commands.js', 'text/javascript; charset=utf-8']],
+  ['/explorer.css', ['explorer.css', 'text/css; charset=utf-8']],
+  ['/step-dialog.css', ['step-dialog.css', 'text/css; charset=utf-8']],
+  ['/step-commands.css', ['step-commands.css', 'text/css; charset=utf-8']],
+  ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/viewer.css', ['viewer.css', 'text/css; charset=utf-8']],
 ]);
-const sessionTtl = 8 * 60 * 60 * 1000;
-const maximumSessions = 4;
+const assetMime = {
+  json: 'application/json; charset=utf-8', png: 'image/png', txt: 'text/plain; charset=utf-8', woff2: 'font/woff2',
+};
 
+function staticAsset(path) {
+  if (assets.has(path)) return assets.get(path);
+  const match = /^\/(assets\/(?:Steps\/|Var\/)?[\w-]+\.(json|png|txt|woff2))$/.exec(path);
+  return match ? [match[1], assetMime[match[2]]] : null;
+}
 function json(response, status, body) {
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(body));
+  const data = Buffer.from(JSON.stringify(body));
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (data.length < 1024 || !acceptsGzip(response.req)) {
+    response.writeHead(status);
+    response.end(data);
+    return;
+  }
+  response.setHeader('Vary', 'Accept-Encoding');
+  gzip(data, { level: 4 }, (error, compressed) => {
+    if (!error) response.setHeader('Content-Encoding', 'gzip');
+    response.writeHead(status);
+    response.end(error ? data : compressed);
+  });
+}
+
+function acceptsGzip(request) {
+  return (request.headers['accept-encoding'] || '').split(',').some((value) => {
+    const [name, quality] = value.trim().split(/;\s*q=/i);
+    return name === 'gzip' && (quality == null || Number(quality) > 0);
+  });
+}
+
+// 无指纹的公开资源每次重验证，旧标签页刷新即可得到新部署。账号接口仍为 no-store。
+async function sendAsset(request, response, asset) {
+  const [file, mime] = asset;
+  if (file === 'agent-worker.js') {
+    // 仅模型 Worker 可直连用户配置的接口，HTTP 仅用于本机模型。
+    response.setHeader('Content-Security-Policy', "default-src 'none'; connect-src https: http:; worker-src 'none'");
+  }
+  let bytes;
+  try {
+    bytes = await readFile(new URL('./public/' + file, import.meta.url));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Problem(404, '资源不存在。');
+    throw error;
+  }
+  const tag = 'W/"' + createHash('sha256').update(bytes).digest('base64url') + '"';
+  response.setHeader('Cache-Control', 'public, no-cache');
+  response.setHeader('ETag', tag);
+  response.setHeader('Vary', 'Accept-Encoding');
+  if (request.headers['if-none-match']?.split(/,\s*/).includes(tag)) {
+    response.writeHead(304);
+    return response.end();
+  }
+  if (bytes.length > 1024 && /^(text\/|application\/json)/.test(mime) && acceptsGzip(request)) {
+    bytes = await gzipAsync(bytes, { level: 5 });
+    response.setHeader('Content-Encoding', 'gzip');
+  }
+  response.writeHead(200, { 'Content-Type': mime });
+  response.end(bytes);
 }
 
 async function readJson(request) {
@@ -41,20 +141,127 @@ async function readJson(request) {
   }
 }
 
-export function createWebServer(client, origin) {
-  const sessions = new Map();
+export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch } = {}) {
+  const client = cacheClient(source);
+  const store = sessionStore(vault);
   const loginAttempts = [];
   const { host, protocol } = new URL(origin);
   const cookieName = protocol === 'https:' ? '__Host-quicker_session' : 'quicker_session';
   const cookieAttributes = 'Path=/; HttpOnly; SameSite=Strict' + (protocol === 'https:' ? '; Secure' : '');
 
   function cookie(response, id, maxAge) {
-    response.setHeader('Set-Cookie', cookieName + '=' + id + '; ' + cookieAttributes + '; Max-Age=' + maxAge);
+    response.setHeader('Set-Cookie', cookieName + '=' + id + '; ' + cookieAttributes
+      + (maxAge == null ? '' : '; Max-Age=' + maxAge));
   }
 
-  function expireSessions(now) {
-    for (const [id, session] of sessions) {
-      if (session.expiresAt <= now) sessions.delete(id);
+  async function dispatch(request, response, url, sessionId, session, input) {
+    const path = url.pathname;
+    const get = request.method === 'GET';
+    const post = request.method === 'POST';
+    const tab = request.headers['x-quicker-session'] || url.searchParams.get('session');
+    // 另一标签页可能换了账号。拒绝旧页面发起的请求，但不能注销刚登录的账号。
+    if (tab && tab !== session?.tag) throw new Problem(401, '当前浏览器已切换账号，请重新打开工作台。');
+    if (get && path === '/api/session') {
+      const stage = viewerStageFile ? (await readFile(viewerStageFile, 'utf8').catch(() => '')).trim() : '';
+      if (session) response.setHeader('X-Quicker-Session', session.tag);
+      return {
+        ...agents?.summary(session),
+        user: session?.profile ?? null, syncedAt: session?.catalog?.syncedAt ?? null,
+        viewerStage: stage === '1' || stage === '2' ? Number(stage) : viewerStage,
+      };
+    }
+    if (post && path === '/api/login') {
+      if (session) throw new Problem(409, '请先退出当前账号。');
+      const now = Date.now();
+      while (loginAttempts.length && loginAttempts[0] <= now - 60_000) loginAttempts.shift();
+      if (loginAttempts.length >= 8) throw new Problem(429, '登录尝试过多，请稍等一分钟后重试。');
+      if (store.full()) throw new Problem(429, '登录会话已满，请先退出一个旧会话。');
+      loginAttempts.push(now);
+      const username = text(input.username);
+      const password = typeof input.password === 'string' ? input.password : '';
+      const token = text(input.token);
+      if (username.length > 256 || password.length > 1024 || token.length > 8192
+          || (token ? username || password : !username || !password)) {
+        throw new Problem(400, '请输入账号和密码，或输入临时登录令牌。');
+      }
+      const account = await client.authenticate({ username, password, token });
+      const signed = await store.login(account, input.remember === true);
+      cookie(response, signed.id, signed.session.persistent
+        ? Math.max(0, Math.floor((signed.session.expiresAt - Date.now()) / 1000)) : null);
+      response.setHeader('X-Quicker-Session', signed.session.tag);
+      return { user: account.profile, ...agents?.summary(signed.session) };
+    }
+    if (post && path === '/api/logout') {
+      agents?.cancel(session);
+      if (session) await store.revoke(sessionId);
+      cookie(response, '', 0);
+      return {};
+    }
+    if (!session) throw new Problem(401, '请登录 Quicker 账号。');
+    try {
+      if (post && path === '/api/catalog/refresh') {
+        await refresh(client, session, { auto: input.auto === true, reconnect: input.reconnect === true });
+        return catalogResponse(session.catalog, input.version);
+      }
+      // 重启后先核验上游会话和增量基线，失效的登录不返回缓存正文。
+      if (session.restored && session.catalog) await refresh(client, session);
+      if (path.startsWith('/api/agent/alinko/')) {
+        if (!agents) throw new Problem(503, '未启用 Alinko 账号服务。');
+        const action = path.slice('/api/agent/alinko/'.length);
+        if (action !== 'exchange' && request.headers['x-quicker-session'] !== session.tag) {
+          throw new Problem(403, '请重新登录后使用账号模型。');
+        }
+        return await agents.handle(session, action, input);
+      }
+      if (get && path === '/api/catalog') return catalogResponse(session.catalog);
+      if (get && path === '/api/scenes') {
+        const version = url.searchParams.get('version');
+        if (version && session.catalog?.scenesVersion !== version) throw outdated();
+        if (!session.catalog) return { scenes: [], skipped: 0 };
+        const result = session.catalog.scenes ?? await loadScenes(client, session);
+        if (!result.skipped) session.catalog.scenes = result;
+        return result;
+      }
+      if (get && path === '/api/item') {
+        const item = requireItem(session, url.searchParams.get('key'), url.searchParams.get('etag'));
+        const content = await client.readItem(session, item);
+        if (url.searchParams.has('download')) {
+          response.setHeader('Content-Type', 'application/octet-stream');
+          response.setHeader('Content-Disposition', 'attachment; filename="' + item.id + '.json"');
+          return content;
+        }
+        const limit = url.searchParams.get('view') === 'designer' && content.length <= 8_000_000
+          ? content.length : 80_000;
+        return { content: content.slice(0, limit), truncated: content.length > limit };
+      }
+      if (post && path === '/api/publish/prepare') {
+        const item = requireItem(session, input.key, input.etag);
+        if (item.type !== 1) throw new Problem(422, '网页版发布目前支持 Quicker 2.x 动作。');
+        await refresh(client, session);
+        requireItem(session, input.key, item.etag);
+        const preview = await preparePublish(client, session, input.key);
+        session.draft.sourceTag = item.etag;
+        return preview;
+      }
+      if (post && path === '/api/publish/submit') {
+        const draft = session.draft;
+        if (draft && draft.preview.draftId === input.draftId && !draft.body) {
+          await refresh(client, session);
+          requireItem(session, '1:' + draft.originalId, draft.sourceTag);
+        }
+        // 上次回执丢失时仍由发布层校验并重放完全相同的幂等请求。
+        return await publish(client, session, input);
+      }
+      throw new Problem(404, '接口不存在。');
+    } catch (error) {
+      if (error.status === 401) {
+        await store.revoke(sessionId);
+        cookie(response, '', 0);
+      } else if (error instanceof SyncStopped) {
+        session.catalog = session.draft = null;
+        session.cacheDirty = true;
+      }
+      throw error;
     }
   }
 
@@ -63,9 +270,8 @@ export function createWebServer(client, origin) {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Content-Security-Policy',
-      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+      "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' data: https://files.getquicker.net https://api.iconify.design https://img.icons8.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 
-    let sessionId;
     try {
       if (request.headers.host !== host) throw new Problem(403, '请使用配置的站点地址打开网页。');
       if (request.method === 'POST' && request.headers.origin !== origin) {
@@ -74,116 +280,44 @@ export function createWebServer(client, origin) {
       const url = new URL(request.url, origin);
       if (url.origin !== origin) throw new Problem(400, '请求地址无效。');
       const path = url.pathname;
+      if (request.method === 'GET' && path === '/api/agent/alinko/callback') {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return response.end('<!doctype html><meta charset="utf-8"><title>Alinko · Quicker</title>'
+          + '<p id="result">Alinko…</p><script type="module" src="/alinko-callback.js"></script>');
+      }
       if (request.method === 'GET' && path === '/favicon.ico') {
         response.writeHead(204);
         response.end();
         return;
       }
-      const asset = assets.get(path);
-      if (request.method === 'GET' && asset) {
-        const [file, mime] = asset;
-        const bytes = await readFile(new URL('./public/' + file, import.meta.url));
-        response.writeHead(200, { 'Content-Type': mime });
-        response.end(bytes);
-        return;
-      }
+      const asset = staticAsset(path);
+      if (request.method === 'GET' && asset) return await sendAsset(request, response, asset);
       if (!path.startsWith('/api/')) throw new Problem(404, '页面不存在。');
-
-      const now = Date.now();
-      expireSessions(now);
       const sessionCookie = (request.headers.cookie ?? '').split(';').map((value) => value.trim())
         .find((value) => value.startsWith(cookieName + '='));
-      sessionId = sessionCookie?.slice(cookieName.length + 1);
-      const session = sessions.get(sessionId);
-
-      if (request.method === 'GET' && path === '/api/session') {
-        return json(response, 200, { user: session?.profile ?? null, syncedAt: session?.catalog?.syncedAt ?? null });
-      }
-      if (request.method === 'POST' && path === '/api/login') {
-        if (session) throw new Problem(409, '请先退出当前账号。');
-        while (loginAttempts.length && loginAttempts[0] <= now - 60_000) loginAttempts.shift();
-        if (loginAttempts.length >= 8) throw new Problem(429, '登录尝试过多，请稍等一分钟后重试。');
-        if (sessions.size >= maximumSessions) throw new Problem(429, '登录会话已满，请先退出一个旧会话。');
-        loginAttempts.push(now);
-        const input = await readJson(request);
-        const username = text(input.username);
-        const password = typeof input.password === 'string' ? input.password : '';
-        const token = text(input.token);
-        if (username.length > 256 || password.length > 1024 || token.length > 8192
-            || (token ? username || password : !username || !password)) {
-          throw new Problem(400, '请输入账号和密码，或输入临时登录令牌。');
-        }
-        const account = await client.authenticate({ username, password, token });
-        if (sessions.size >= maximumSessions) throw new Problem(429, '登录会话已满，请先退出一个旧会话。');
-        const expiresAt = Math.min(Date.now() + sessionTtl, account.expiry || Infinity);
-        const id = randomBytes(32).toString('base64url');
-        sessions.set(id, { ...account, expiresAt });
-        cookie(response, id, Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)));
-        return json(response, 200, { user: account.profile });
-      }
-      if (request.method === 'POST' && path === '/api/logout') {
-        if (session?.busy) throw new Problem(409, '请等待当前操作结束后退出。');
-        sessions.delete(sessionId);
-        cookie(response, '', 0);
-        return json(response, 200, {});
-      }
-      if (!session) throw new Problem(401, '请登录 Quicker 账号。');
-      if (request.method === 'GET' && path === '/api/catalog') {
-        return json(response, 200, {
-          items: Array.from(session.catalog?.items.values() ?? [], itemSummary),
-          syncedAt: session.catalog?.syncedAt ?? null,
-        });
-      }
-      if (session.busy) throw new Problem(409, '当前会话正在处理另一个请求。');
-
-      session.busy = true;
-      try {
-        if (request.method === 'POST' && path === '/api/catalog/refresh') {
-          session.catalog = await client.pullCatalog(session);
-          session.draft = null;
-          return json(response, 200, {
-            items: Array.from(session.catalog.items.values(), itemSummary), syncedAt: session.catalog.syncedAt,
-          });
-        }
-        if (request.method === 'GET' && path === '/api/item') {
-          const item = session.catalog?.items.get(url.searchParams.get('key'));
-          if (!item) throw new Problem(404, '请先刷新目录，然后选择条目。');
-          const content = await client.readItem(session, item);
-          if (url.searchParams.has('download')) {
-            response.writeHead(200, {
-              'Content-Type': 'application/octet-stream',
-              'Content-Disposition': 'attachment; filename="' + item.id + '.json"',
-            });
-            response.end(content);
-            return;
+      const sessionId = sessionCookie?.slice(cookieName.length + 1);
+      if (path === '/api/agent/pingstream/messages' || path === '/api/agent/pingstream/models') {
+        if (request.method !== 'POST' || !agents) throw new Problem(403, '请重新登录后使用账号模型。');
+        // 仅在读取配置时占用会话队列，推理不阻塞登录、同步与退出。
+        const config = await store.run(sessionId, async (session) => {
+          if (!session || request.headers['x-quicker-session'] !== session.tag) {
+            throw new Problem(401, '请重新登录后使用账号模型。');
           }
-          return json(response, 200, { content: content.slice(0, 80_000), truncated: content.length > 80_000 });
-        }
-        if (request.method === 'POST' && path === '/api/publish/prepare') {
-          const { key } = await readJson(request);
-          return json(response, 200, await preparePublish(client, session, key));
-        }
-        if (request.method === 'POST' && path === '/api/publish/submit') {
-          return json(response, 200, await publish(client, session, await readJson(request)));
-        }
-        throw new Problem(404, '接口不存在。');
-      } catch (error) {
-        if (error instanceof SyncStopped) {
-          session.catalog = null;
-          session.draft = null;
-        }
-        throw error;
-      } finally {
-        session.busy = false;
+          if (session.restored && session.catalog) await refresh(client, session);
+          return agents.credentials(session);
+        });
+        return await relayPingStream(request, response, path, origin, config, modelFetch);
       }
+      const input = request.method === 'POST' ? await readJson(request) : null;
+      const result = await store.run(sessionId, (session) => dispatch(request, response, url, sessionId, session, input));
+      if (typeof result === 'string') return response.end(result);
+      return json(response, 200, result);
     } catch (error) {
-      if (error.status === 401 && sessionId) {
-        sessions.delete(sessionId);
-        cookie(response, '', 0);
-      }
+      response.removeHeader('Content-Disposition');
       if (error instanceof Problem) {
         return json(response, error.status, {
           error: error.message,
+          ...(error.refresh ? { refresh: true } : {}),
           ...(error instanceof SyncStopped ? { clearCatalog: true } : {}),
         });
       }
@@ -194,8 +328,11 @@ export function createWebServer(client, origin) {
   }
 
   const server = createServer(handle);
-  const cleanup = setInterval(() => expireSessions(Date.now()), 60_000).unref();
-  server.once('close', () => clearInterval(cleanup));
+  const cleanup = setInterval(() => store.prune().catch(() => console.error('清理过期会话失败。')), 60_000).unref();
+  server.once('close', () => {
+    clearInterval(cleanup);
+    agents?.close();
+  });
   return server;
 }
 
@@ -231,5 +368,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     throw new Error('QUICKER_WEB_ORIGIN 必须是完整的 HTTPS 源或默认回环地址。');
   }
   const client = createQuickerClient({ deviceId: await loadDevice(), version: process.env.QUICKER_CLIENT_VERSION });
-  createWebServer(client, origin.origin).listen(port, '127.0.0.1', () => console.log('Quicker Web Sync · ' + origin.origin));
+  const viewerStage = process.env.QUICKER_VIEWER_STAGE === '1' ? 1 : 2;
+  const vault = await openVault(new URL('./.data/sessions/', import.meta.url), origin.origin);
+  const agents = await openAgentAccounts(origin.origin);
+  createWebServer(client, origin.origin, { vault, agents, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
+    .listen(port, '127.0.0.1', () => console.log('Quicker Web Sync · ' + origin.origin));
 }

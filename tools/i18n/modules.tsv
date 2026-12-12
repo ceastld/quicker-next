@@ -1,0 +1,356 @@
+打开网址	Open URL	URL を開く	URL 열기
+弹窗提示或确认	Show message or confirmation	メッセージまたは確認ダイアログを表示	메시지 또는 확인 대화 상자 표시
+等待时间	Wait	待機	대기
+发送文本到窗口	Send text to window	ウィンドウにテキストを送信	창에 텍스트 보내기
+获取选中的文本	Get selected text	選択したテキストを取得	선택한 텍스트 가져오기
+模拟按键A（录入）	Simulate keystrokes A (recorded)	キー入力を再現 A（記録）	키 입력 시뮬레이션 A(녹화)
+模拟按键B（参数）	Simulate keystrokes B (parameters)	キー入力を再現 B（パラメーター）	키 입력 시뮬레이션 B(매개변수)
+鼠标输入	Mouse input	マウス入力	마우스 입력
+提示消息	Show notification	通知を表示	알림 표시
+用户输入	Prompt for input	ユーザー入力を求める	사용자 입력 요청
+用户选择	Prompt for selection	ユーザーに選択を求める	사용자 선택 요청
+运行或打开	Run or open	実行または開く	실행 또는 열기
+运行脚本	Run script	スクリプトを実行	스크립트 실행
+注释	Comment	コメント	주석
+等待剪贴板内容改变	Wait for clipboard change	クリップボードの変更を待機	클립보드 변경 대기
+获取剪贴板图片	Get clipboard image	クリップボードの画像を取得	클립보드 이미지 가져오기
+获取剪贴板文本	Get clipboard text	クリップボードのテキストを取得	클립보드 텍스트 가져오기
+获取剪贴板文件列表	Get clipboard file list	クリップボードのファイル一覧を取得	클립보드 파일 목록 가져오기
+文件放入剪贴板	Copy files to clipboard	ファイルをクリップボードにコピー	클립보드에 파일 복사
+写入剪贴板	Write to clipboard	クリップボードに書き込む	클립보드에 쓰기
+比较数字	Compare numbers	数値を比較	숫자 비교
+比较文本	Compare text	テキストを比較	텍스트 비교
+表格数据操作	Table operations	表データを操作	표 데이터 작업
+词典操作	Dictionary operations	辞書を操作	사전 작업
+赋值	Assign value	値を代入	값 할당
+管理和排序列表	Manage and sort lists	リストを管理・並べ替え	목록 관리 및 정렬
+计算	Calculate	計算	계산
+计算时间	Calculate time	時刻を計算	시간 계산
+列表操作	List operations	リストを操作	목록 작업
+屏幕取色/颜色转换与计算	Pick, convert or calculate colors	画面から色を取得・変換・計算	화면 색상 추출, 변환 및 계산
+生成随机数	Generate random number	乱数を生成	난수 생성
+生成Guid	Generate GUID	GUID を生成	GUID 생성
+数据库查询	Query database	データベースを照会	데이터베이스 조회
+数字转换与处理	Convert and process numbers	数値を変換・処理	숫자 변환 및 처리
+读取文件	Read file	ファイルを読み取る	파일 읽기
+检查路径/获取文件信息	Check path or get file info	パスの確認・ファイル情報の取得	경로 확인 또는 파일 정보 가져오기
+生成临时文件路径	Generate temporary file path	一時ファイルのパスを生成	임시 파일 경로 생성
+使用Everything搜索文件	Find files with Everything	Everything でファイルを検索	Everything으로 파일 검색
+提取文件路径信息/生成路径	Parse or build a file path	ファイルパスを解析・生成	파일 경로 분석 또는 생성
+文件和目录操作	File and folder operations	ファイルとフォルダーを操作	파일 및 폴더 작업
+写入图片文件	Write image file	画像ファイルに書き込む	이미지 파일 쓰기
+写入文本文件	Write text file	テキストファイルに書き込む	텍스트 파일 쓰기
+状态存取	Save or load state	状態を保存・読み込み	상태 저장 또는 불러오기
+Zip压缩打包	Create ZIP archive	ZIP に圧縮	ZIP 압축 파일 만들기
+步骤组	Step group	ステップグループ	단계 그룹
+检查和下载依赖	Check and download dependencies	依存関係を確認してダウンロード	종속 항목 확인 및 다운로드
+每个	For each item	各項目について繰り返す	각 항목 반복
+如果	If	条件を満たす場合	조건이 참일 때
+如果/否则	If / else	条件分岐（If / Else）	조건 분기(If / Else)
+跳出循环(break)	Exit loop (break)	ループを抜ける（break）	반복 종료(break)
+跳过后续步骤(continue)	Next iteration (continue)	次の反復へ（continue）	다음 반복으로 이동(continue)
+停止(return)	Stop (return)	停止（return）	중지(return)
+运行或停止动作	Run or stop action	アクションを実行・停止	동작 실행 또는 중지
+运行子程序	Run subprogram	サブプログラムを実行	서브프로그램 실행
+运行C#代码	Run C# code	C# コードを実行	C# 코드 실행
+运行C#文件应用	Run C# file-based app	C# ファイルベースのアプリを実行	C# 파일 기반 앱 실행
+运行Javascript代码	Run JavaScript	JavaScript を実行	JavaScript 실행
+运行Python代码	Run Python code	Python コードを実行	Python 코드 실행
+重复	Repeat	繰り返し	반복
+读取图片信息	Read image info	画像情報を取得	이미지 정보 읽기
+后台屏幕录制	Record screen in background	バックグラウンドで画面を録画	백그라운드 화면 녹화
+截图 Pro	Screenshot Pro	スクリーンショット Pro	스크린샷 Pro
+临时图床	Temporary image hosting	一時画像アップロード	임시 이미지 호스팅
+屏幕截图	Take screenshot	スクリーンショットを撮る	화면 캡처
+屏幕录制	Record screen	画面を録画	화면 녹화
+屏幕找图/找色/找字	Find image, color or text on screen	画面上の画像・色・文字を検索	화면에서 이미지, 색상 또는 텍스트 찾기
+生成二维码	Generate QR code	QR コードを生成	QR 코드 생성
+识别二维码	Read QR code	QR コードを読み取る	QR 코드 읽기
+手写板	Handwriting pad	手書きパッド	필기 패드
+图片/Base64 转换	Convert between image and Base64	画像と Base64 を相互変換	이미지와 Base64 상호 변환
+图片处理	Process image	画像を処理	이미지 처리
+显示图片	Show image	画像を表示	이미지 표시
+长截图	Scrolling screenshot	スクロールスクリーンショット	스크롤 캡처
+多步骤输入	Multi-step input	複数ステップの入力	다단계 입력
+第三方云存储/图床	Cloud storage & image hosting	外部クラウドストレージ・画像ホスティング	외부 클라우드 저장소 및 이미지 호스팅
+公式识别	Recognize math formulas	数式を認識	수식 인식
+机器翻译/词典	Machine translation & dictionary	機械翻訳・辞書	기계 번역 및 사전
+基础OCR	Basic OCR	基本 OCR	기본 OCR
+临时云存储	Temporary cloud storage	一時クラウドストレージ	임시 클라우드 저장소
+提取HTML内容	Extract HTML content	HTML の内容を抽出	HTML 내용 추출
+下载文件	Download file	ファイルをダウンロード	파일 다운로드
+云状态存取	Save or load cloud state	クラウドに状態を保存・読み込み	클라우드 상태 저장 또는 불러오기
+AI 调用	Call AI model	AI モデルを呼び出す	AI 모델 호출
+HTTP服务器	HTTP server	HTTP サーバー	HTTP 서버
+HTTP请求	HTTP request	HTTP リクエスト	HTTP 요청
+SMTP发送邮件	Send email via SMTP	SMTP でメールを送信	SMTP로 이메일 보내기
+Websocket	WebSocket	WebSocket	WebSocket
+窗口界面控制	Control window UI	ウィンドウの UI を操作	창 UI 제어
+窗口界面控制(FlaUI)	Control window UI (FlaUI)	ウィンドウの UI を操作（FlaUI）	창 UI 제어(FlaUI)
+获取浏览器网址	Get browser URL	ブラウザーの URL を取得	브라우저 URL 가져오기
+浏览器控制	Control browser	ブラウザーを操作	브라우저 제어
+Adobe系列软件控制	Control Adobe apps	Adobe アプリを操作	Adobe 앱 제어
+AutoCAD控制	Control AutoCAD	AutoCAD を操作	AutoCAD 제어
+Excel对象操作	Excel object operations	Excel のオブジェクトを操作	Excel 개체 작업
+Excel区域操作	Excel range operations	Excel の範囲を操作	Excel 범위 작업
+Excel文件读写	Read and write Excel files	Excel ファイルの読み書き	Excel 파일 읽기 및 쓰기
+Office软件辅助	Office tools	Office 操作支援	Office 도구
+Rhino软件控制	Control Rhino	Rhino を操作	Rhino 제어
+按键操作	Key operations	キー操作	키 작업
+播放声音	Play sound	サウンドを再生	소리 재생
+窗口操作	Window operations	ウィンドウ操作	창 작업
+恢复活动窗口	Restore active window	アクティブウィンドウを復元	활성 창 복원
+获取窗口信息/查找窗口	Find window or get window info	ウィンドウの検索・情報の取得	창 찾기 또는 창 정보 가져오기
+获取前台进程信息	Get foreground process info	フォアグラウンドプロセスの情報を取得	포그라운드 프로세스 정보 가져오기
+获取日期时间	Get date and time	日時を取得	날짜 및 시간 가져오기
+获取系统或动作信息	Get system or action info	システムまたはアクションの情報を取得	시스템 또는 동작 정보 가져오기
+获取系统路径	Get system path	システムパスを取得	시스템 경로 가져오기
+获取选择的文件(夹)/选择特定文件	Get or select files and folders	選択中のファイルやフォルダーを取得・指定	선택한 파일 및 폴더 가져오기 또는 선택하기
+获取资源管理器路径/跳转路径	Get or change File Explorer path	エクスプローラーのパスを取得・移動	파일 탐색기 경로 가져오기 또는 이동
+激活进程主窗口	Activate process main window	プロセスのメインウィンドウをアクティブ化	프로세스 기본 창 활성화
+检查程序已启动/获取进程信息	Check running app or get process info	起動状態の確認・プロセス情報の取得	실행 여부 확인 또는 프로세스 정보 가져오기
+录制声音/语音识别	Record audio or recognize speech	録音・音声認識	녹음 또는 음성 인식
+输入法状态	Input method status	入力方式の状態	입력기 상태
+文件系统监控	Monitor file system	ファイルシステムを監視	파일 시스템 모니터링
+向窗口发送消息	Send window message	ウィンドウにメッセージを送信	창에 메시지 보내기
+音频设备	Audio devices	オーディオデバイス	오디오 장치
+在资源管理器中定位文件	Show file in File Explorer	エクスプローラーでファイルを表示	파일 탐색기에서 파일 표시
+Quicker操作	Quicker operations	Quicker の操作	Quicker 작업
+Shell文件操作	Shell file operations	シェルのファイル操作	셸 파일 작업
+Windows服务和注册表	Windows services & registry	Windows サービスとレジストリ	Windows 서비스 및 레지스트리
+拆分文本为列表	Split text into a list	テキストを分割してリストに変換	텍스트를 목록으로 분할
+获取字符信息	Get character info	文字情報を取得	문자 정보 가져오기
+加密/解密/哈希	Encrypt, decrypt or hash	暗号化・復号・ハッシュ化	암호화, 복호화 또는 해시 생성
+列表合并成文本	Join list into text	リストを結合してテキストに変換	목록을 텍스트로 결합
+提取JSON内容	Extract JSON content	JSON の内容を抽出	JSON 내용 추출
+替换文本	Replace text	テキストを置換	텍스트 바꾸기
+文本处理	Text processing	テキスト処理	텍스트 처리
+文本窗口	Text window	テキストウィンドウ	텍스트 창
+正则提取	Extract with regex	正規表現で抽出	정규식으로 추출
+字数统计	Count characters and words	文字数・単語数を集計	문자 수 및 단어 수 세기
+组合成文本	Compose text	テキストを組み立てる	텍스트 조합
+等待按键	Wait for key press	キー入力を待機	키 입력 대기
+多字段表单	Multi-field form	複数項目のフォーム	여러 필드가 있는 양식
+辅助选择工具	Selection tools	選択支援ツール	선택 도구
+录制键鼠操作	Record keyboard and mouse	キーとマウスの操作を記録	키보드 및 마우스 동작 기록
+显示菜单	Show menu	メニューを表示	메뉴 표시
+显示等待窗口	Show wait window	待機ウィンドウを表示	대기 창 표시
+显示进度条	Show progress bar	進行状況バーを表示	진행률 표시줄 표시
+选择文件	Select file	ファイルを選択	파일 선택
+选择文件夹	Select folder	フォルダーを選択	폴더 선택
+重放键鼠操作	Replay keyboard and mouse	キーとマウスの操作を再生	키보드 및 마우스 동작 재생
+自定义操作窗	Custom floating panel	カスタムフローティングパネル	사용자 지정 플로팅 패널
+自定义窗口	Custom window	カスタムウィンドウ	사용자 지정 창
+WebView2浏览器窗口	WebView2 browser window	WebView2 ブラウザーウィンドウ	WebView2 브라우저 창
+AI 交互对话	AI chat	AI チャット	AI 채팅
+AI 结构化提取	Extract structured data with AI	AI で構造化データを抽出	AI로 구조화된 데이터 추출
+AI 图片理解	Analyze images with AI	AI で画像を解析	AI로 이미지 분석
+AI 文本处理	Process text with AI	AI でテキストを処理	AI로 텍스트 처리
+AI 文本分类	Classify text with AI	AI でテキストを分類	AI로 텍스트 분류
+输出日志	Write log	ログに出力	로그 기록
+PDF 文件处理	Process PDF files	PDF ファイルを処理	PDF 파일 처리
+贴图	Pin image	画像を固定表示	이미지 고정
+自动化脚本	Automation script	自動化スクリプト	자동화 스크립트
+发送手机通知	Send mobile notification	スマートフォンに通知を送信	휴대폰에 알림 보내기
+远程文件	Remote files	リモートファイル	원격 파일
+3ds Max控制	Control 3ds Max	3ds Max を操作	3ds Max 제어
+模兔云控制	Control Motuyun	Motuyun を操作	Motuyun 제어
+After Effects控制	Control After Effects	After Effects を操作	After Effects 제어
+Blender控制	Control Blender	Blender を操作	Blender 제어
+Cinema 4D控制	Control Cinema 4D	Cinema 4D を操作	Cinema 4D 제어
+CorelDRAW控制	Control CorelDRAW	CorelDRAW を操作	CorelDRAW 제어
+Illustrator控制	Control Illustrator	Illustrator を操作	Illustrator 제어
+InDesign控制	Control InDesign	InDesign を操作	InDesign 제어
+Mastercam控制	Control Mastercam	Mastercam を操作	Mastercam 제어
+Maya控制	Control Maya	Maya を操作	Maya 제어
+Photoshop控制	Control Photoshop	Photoshop を操作	Photoshop 제어
+Premiere Pro控制	Control Premiere Pro	Premiere Pro を操作	Premiere Pro 제어
+Revit控制	Control Revit	Revit を操作	Revit 제어
+SketchUp控制	Control SketchUp	SketchUp を操作	SketchUp 제어
+SOLIDWORKS控制	Control SOLIDWORKS	SOLIDWORKS を操作	SOLIDWORKS 제어
+WPS Office控制	Control WPS Office	WPS Office を操作	WPS Office 제어
+显示器	Monitors	モニター	모니터
+虚拟桌面	Virtual desktops	仮想デスクトップ	가상 데스크톱
+React 界面	React UI	React の UI	React UI
+等待窗口	Wait for window	ウィンドウを待機	창 대기
+是否成功	Succeeded	成功したか	성공 여부
+失败后停止	Stop on failure	失敗時に停止	실패 시 중지
+最长等待时间(ms)	Timeout (ms)	最大待機時間（ミリ秒）	최대 대기 시간(밀리초)
+文件路径	File path	ファイルパス	파일 경로
+值	Value	値	값
+窗口句柄	Window handle	ウィンドウハンドル	창 핸들
+Bridge 命令名称	Bridge command name	ブリッジコマンド名	브리지 명령 이름
+命令结果	Command result	コマンドの結果	명령 결과
+失败后中止动作	Abort action on failure	失敗時にアクションを中止	실패 시 동작 중단
+窗口标题	Window title	ウィンドウのタイトル	창 제목
+操作	Operation	操作	작업
+窗口位置	Window position	ウィンドウの位置	창 위치
+屏幕中间	Center of screen	画面中央	화면 중앙
+屏幕左上	Top left of screen	画面左上	화면 왼쪽 위
+屏幕中上	Top center of screen	画面上部中央	화면 위쪽 중앙
+屏幕右上	Top right of screen	画面右上	화면 오른쪽 위
+屏幕左中	Center left of screen	画面左側中央	화면 왼쪽 중앙
+屏幕右中	Center right of screen	画面右側中央	화면 오른쪽 중앙
+屏幕左下	Bottom left of screen	画面左下	화면 왼쪽 아래
+屏幕中下	Bottom center of screen	画面下部中央	화면 아래쪽 중앙
+屏幕右下	Bottom right of screen	画面右下	화면 오른쪽 아래
+结果	Result	結果	결과
+自动	Automatic	自動	자동
+脚本内容	Script	スクリプトの内容	스크립트 내용
+文本内容	Text content	テキストの内容	텍스트 내용
+跟随鼠标（指针周围）	Near the pointer	マウスポインターの周辺	마우스 포인터 주변
+跟随鼠标（指针右下）	Below and right of pointer	マウスポインターの右下	마우스 포인터 오른쪽 아래
+参数（JSON 对象）	Arguments (JSON object)	引数（JSON オブジェクト）	인수(JSON 객체)
+参数(JSON 对象)	Arguments (JSON object)	引数（JSON オブジェクト）	인수(JSON 객체)
+自定义位置	Custom position	位置を指定	사용자 지정 위치
+图片变量	Image variable	画像変数	이미지 변수
+置顶显示	Always on top	常に手前に表示	항상 위에 표시
+Base64编码	Base64 encoding	Base64 エンコード	Base64 인코딩
+失败后停止动作	Stop action on failure	失敗時にアクションを停止	실패 시 동작 중지
+AI 任务场景	AI use case	AI の用途	AI 사용 사례
+实际模型	Model used	使用したモデル	사용한 모델
+替换为	Replace with	置換後の文字列	바꿀 내용
+错误	Error	エラー	오류
+提示文字	Prompt text	案内テキスト	안내 문구
+字体大小	Font size	フォントサイズ	글꼴 크기
+帮助按钮内容	Help button content	ヘルプボタンの内容	도움말 버튼 내용
+文本值	Text value	テキスト値	텍스트 값
+图标大小	Icon size	アイコンサイズ	아이콘 크기
+窗口尺寸/位置	Window size and position	ウィンドウのサイズと位置	창 크기 및 위치
+搜索内容	Search query	検索内容	검색어
+路径列表	Path list	パス一覧	경로 목록
+错误消息	Error message	エラーメッセージ	오류 메시지
+宽度	Width	幅	너비
+高度	Height	高さ	높이
+旋转角度	Rotation angle	回転角度	회전 각도
+超时时间	Timeout	タイムアウト	제한 시간
+调用标识	Invocation ID	呼び出し ID	호출 ID
+最大输出 Token	Max output tokens	最大出力トークン数	최대 출력 토큰 수
+任务场景缺失时	If the use case is missing	指定した用途がない場合	사용 사례가 없는 경우
+输入 Token	Input tokens	入力トークン数	입력 토큰 수
+缓存输入 Token	Cached input tokens	キャッシュ済み入力トークン数	캐시된 입력 토큰 수
+输出 Token	Output tokens	出力トークン数	출력 토큰 수
+总 Token	Total tokens	合計トークン数	총 토큰 수
+对象名称	Object name	オブジェクト名	객체 이름
+允许覆盖已有文件	Allow overwriting existing files	既存ファイルの上書きを許可	기존 파일 덮어쓰기 허용
+消息内容	Message	メッセージの内容	메시지 내용
+按钮	Buttons	ボタン	버튼
+是否确认	Confirmed	確認済みか	확인 여부
+信息	Information	情報	정보
+主屏幕	Primary display	メインディスプレイ	주 모니터
+所有屏幕	All displays	すべてのディスプレイ	모든 모니터
+字体名称	Font family	フォント名	글꼴 이름
+窗口标识	Window ID	ウィンドウ識別子	창 식별자
+扩展名	File extension	拡張子	파일 확장자
+系统默认(gb2312)	System default (GB2312)	システムの既定値（GB2312）	시스템 기본값(GB2312)
+格式	Format	形式	형식
+结果路径	Result path	結果のパス	결과 경로
+返回内容	Returned content	返された内容	반환 내용
+会话 ID	Session ID	セッション ID	세션 ID
+录制区域	Recording area	録画範囲	녹화 영역
+截图区域	Capture area	キャプチャ範囲	캡처 영역
+错误信息	Error details	エラー情報	오류 정보
+英文	English	英語	영어
+日文	Japanese	日本語	일본어
+韩文	Korean	韓国語	한국어
+结束原因	Finish reason	終了理由	종료 이유
+控件类型	Control type	コントロールの種類	컨트롤 유형
+是否可见	Is visible	表示されているか	표시 여부
+图层名称	Layer name	レイヤー名	레이어 이름
+窗口类名	Window class name	ウィンドウクラス名	창 클래스 이름
+进程名	Process name	プロセス名	프로세스 이름
+全屏	Full screen	全画面	전체 화면
+实际任务场景	Use case applied	適用された用途	적용된 사용 사례
+是否回退场景	Fallback use case used	代替の用途を使用したか	대체 사용 사례 사용 여부
+对象类型	Object type	オブジェクトの種類	객체 유형
+移动 X	X offset	X 移動量	X 이동량
+移动 Y	Y offset	Y 移動量	Y 이동량
+移动 Z	Z offset	Z 移動量	Z 이동량
+最多返回数量	Maximum results	最大取得件数	최대 결과 수
+Python 代码	Python code	Python コード	Python 코드
+图标	Icon	アイコン	아이콘
+警告	Warning	警告	경고
+方法	Method	方法	방법
+重试次数	Retry count	再試行回数	재시도 횟수
+当前窗口	Current window	現在のウィンドウ	현재 창
+左上角	Top left	左上	왼쪽 위
+右上角	Top right	右上	오른쪽 위
+左下角	Bottom left	左下	왼쪽 아래
+右下角	Bottom right	右下	오른쪽 아래
+是否为空	Is empty	空かどうか	비어 있는지 여부
+开启	On	オン	켬
+提示信息	Hint	ヒント	안내
+取消后停止	Stop on cancellation	キャンセル時に停止	취소 시 중지
+密码	Password	パスワード	비밀번호
+主窗口句柄	Main window handle	メインウィンドウのハンドル	기본 창 핸들
+主窗口标题	Main window title	メインウィンドウのタイトル	기본 창 제목
+文件编码	File encoding	ファイルのエンコード	파일 인코딩
+最长等待秒数	Maximum wait (seconds)	最大待機時間（秒）	최대 대기 시간(초)
+结果图片	Result image	結果の画像	결과 이미지
+已更新时间	Time since last update (ms)	最終更新からの経過時間（ミリ秒）	마지막 업데이트 후 경과 시간(밀리초)
+区分大小写	Case sensitive	大文字と小文字を区別	대소문자 구분
+行数	Row count	行数	행 수
+列表	List	リスト	목록
+窗口宽度	Window width	ウィンドウの幅	창 너비
+超时秒数	Timeout (seconds)	タイムアウト（秒）	제한 시간(초)
+包含子目录	Include subfolders	サブフォルダーを含める	하위 폴더 포함
+进度条标题	Progress bar title	進行状況バーのタイトル	진행률 표시줄 제목
+返回值	Return value	戻り値	반환값
+命令参数	Command arguments	コマンド引数	명령 인수
+预选截图区域	Preset capture area	事前に指定するキャプチャ範囲	미리 지정할 캡처 영역
+文字	Text	テキスト	텍스트
+是否存在	Exists	存在するか	존재 여부
+结果文本	Result text	結果のテキスト	결과 텍스트
+属性名称	Attribute name	属性名	속성 이름
+步骤执行是否成功	Step succeeded	ステップが成功したか	단계 성공 여부
+温度	Temperature	温度	온도
+设置值	Set value	値を設定	값 설정
+工作簿对象	Workbook object	ブックオブジェクト	통합 문서 개체
+工作表对象	Worksheet object	ワークシートオブジェクト	워크시트 개체
+显示状态	Display state	表示状態	표시 상태
+十六进制编码	Hex encoding	16 進エンコード	16진수 인코딩
+关闭窗口	Close window	ウィンドウを閉じる	창 닫기
+页数	Page count	ページ数	페이지 수
+等待窗口关闭时取消	Cancel when the wait window closes	待機ウィンドウを閉じたらキャンセル	대기 창을 닫으면 취소
+项	Item	項目	항목
+计数	Counter	カウンター	카운터
+次数	Repeat count	繰り返し回数	반복 횟수
+计数开始值	Initial counter value	カウンターの初期値	카운터 시작값
+中止条件	Stop condition	終了条件	중지 조건
+循环间隔时间	Loop interval (ms)	繰り返し間隔（ミリ秒）	반복 간격(밀리초)
+忽略错误	Ignore errors	エラーを無視	오류 무시
+跳过调试输出	Skip debug output	デバッグ出力を省略	디버그 출력 생략
+显示位置	Display position	表示位置	표시 위치
+最大行数	Maximum lines	最大行数	최대 줄 수
+保持秒数	Duration (seconds)	表示時間（秒）	표시 시간(초)
+显示时间	Show timestamp	送信時刻を表示	전송 시각 표시
+重复控制	Duplicate handling	重複時の処理	중복 처리
+点击操作	On click	クリック時の操作	클릭 시 작업
+成功	Success	成功	성공
+告警	Warning	警告	경고
+顶部居中	Top center	上部中央	위쪽 중앙
+默认位置（底部居中）	Default (bottom center)	既定位置（下部中央）	기본 위치(아래쪽 중앙)
+文本数据格式	Text format	テキスト形式	텍스트 형식
+等待剪贴板时间	Clipboard timeout (ms)	クリップボードの待機時間（ミリ秒）	클립보드 대기 시간(밀리초)
+尝试不通过剪贴板的方式获取	Try without the clipboard	クリップボードを使わずに取得を試みる	클립보드를 거치지 않고 가져오기 시도
+去除前后的空白	Trim leading and trailing whitespace	前後の空白を削除	앞뒤 공백 제거
+去除封装的HTML	Remove surrounding HTML	外側の HTML を削除	바깥쪽 HTML 제거
+来源网址	Source URL	取得元 URL	원본 URL
+纯文本（默认）	Plain text (default)	プレーンテキスト（既定）	일반 텍스트(기본값)
+自动（纯文本或图片）	Automatic (plain text or image)	自動（プレーンテキストまたは画像）	자동(일반 텍스트 또는 이미지)
+快速模式	Fast mode	高速モード	빠른 모드
+纯文本	Plain text	プレーンテキスト	일반 텍스트
+清空剪贴板	Clear clipboard	クリップボードをクリア	클립보드 지우기
+粘贴前延时	Delay before pasting (ms)	貼り付け前の待機時間（ミリ秒）	붙여넣기 전 지연(밀리초)
+粘贴后延时	Delay after pasting (ms)	貼り付け後の待機時間（ミリ秒）	붙여넣기 후 지연(밀리초)
+在末尾添加回车	Press Enter at the end	最後に Enter キーを押す	마지막에 Enter 누르기
+从剪贴板历史中隐藏	Hide from clipboard history	クリップボードの履歴に残さない	클립보드 기록에서 숨기기
+模拟输入	Simulate typing	キー入力を再現	키 입력 시뮬레이션
+复制到剪贴板后粘贴(Ctrl+V)	Copy to clipboard and paste (Ctrl+V)	クリップボードにコピーして貼り付け（Ctrl+V）	클립보드에 복사 후 붙여넣기(Ctrl+V)
+查找内容	Find text	検索するテキスト	찾을 텍스트
+使用正则替换	Replace using regular expressions	正規表現を使って置換	정규식으로 바꾸기
+模式	Mode	モード	모드
+默认按钮	Default button	既定のボタン	기본 버튼
+选择的按钮	Selected button	選択したボタン	선택한 버튼
+确定/取消	OK / Cancel	OK / キャンセル	확인 / 취소
+是/否	Yes / No	はい / いいえ	예 / 아니요

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
-import { createMockQuicker, actionId, programId, actionContent, generation } from '../fixtures/quicker.mjs';
+import { createMockQuicker, actionId, programId, actionContent, generation, flowId, pageId, commandId } from '../fixtures/quicker.mjs';
 import { createQuickerClient } from '../quicker.mjs';
 import { createWebServer } from '../server.mjs';
 
@@ -10,7 +10,7 @@ const actionKey = '1:' + actionId;
 const programKey = '2:' + programId;
 const releasePath = '/api/v2/shared-action-releases';
 
-async function fixture(t) {
+async function fixture(t, viewerStage) {
   const portReservation = createServer().listen(0, '127.0.0.1');
   await once(portReservation, 'listening');
   const { port } = portReservation.address();
@@ -18,7 +18,7 @@ async function fixture(t) {
   const origin = 'http://127.0.0.1:' + port;
   const mock = createMockQuicker();
   const client = createQuickerClient({ fetcher: mock.fetcher, deviceId: generation });
-  const server = createWebServer(client, origin).listen(port, '127.0.0.1');
+  const server = createWebServer(client, origin, { viewerStage }).listen(port, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
 
@@ -77,6 +77,71 @@ test('同步先换代再分页，正文只按已选版本取回', async (t) => {
   assert.equal(fetchContent.input.IsProNow, true);
   assert.deepEqual(fetchContent.input.Items, [{ ItemId: actionId, Revision: 7, ItemDataPath: 'big/action' }]);
   assert.equal((await request('/api/item?key=1:unknown', undefined, session)).status, 404);
+});
+
+test('首页引用的设计器样式和模块依赖均可匿名加载', async (t) => {
+  const { request } = await fixture(t);
+  const html = await (await request('/')).text();
+  const files = new Set(Array.from(html.matchAll(/(?:src|href)="(\/[^"]+\.(?:css|js))"/g), (match) => match[1]));
+  assert.ok(files.has('/app.js'));
+  for (const path of files) {
+    const reply = await request(path);
+    assert.equal(reply.status, 200, path);
+    const script = path.endsWith('.js');
+    assert.match(reply.headers.get('content-type'), script ? /^text\/javascript/ : /^text\/css/, path);
+    const content = await reply.text();
+    if (!script) continue;
+    for (const [, dependency] of content.matchAll(/from ['"]\.(\/[^'"]+\.js)['"]/g)) files.add(dependency);
+  }
+  assert.ok(files.has('/explorer.js') && files.has('/step-commands.js'));
+  assert.ok(files.has('/agent.js') && files.has('/agent-settings.js') && files.has('/agent-plan.js'));
+  assert.ok(!files.has('/agent-worker.js'));
+});
+
+test('工作台限制同源连接，按需加载的模型 Worker 可独立请求模型服务', async (t) => {
+  const { request } = await fixture(t);
+  const page = await request('/?view=agent');
+  assert.match(page.headers.get('content-security-policy'), /worker-src 'self';/);
+  assert.match(page.headers.get('content-security-policy'), /connect-src 'self';/);
+  assert.match(await page.text(), /id="agent-toggle"/);
+  const worker = await request('/agent-worker.js');
+  assert.equal(worker.status, 200);
+  assert.match(worker.headers.get('content-type'), /^text\/javascript/);
+  assert.match(worker.headers.get('content-security-policy'), /default-src 'none'; connect-src https:/);
+  assert.match(worker.headers.get('content-security-policy'), /worker-src 'none'/);
+  assert.ok((await worker.text()).includes('proposeAction'));
+  assert.equal((await request('/assets/agent-LICENSE.txt')).status, 200);
+  assert.equal((await request('/agent/engine.mjs')).status, 404);
+});
+
+test('目录展示图标和四类条目，设计器正文要求会话认证', async (t) => {
+  const { login, request, options } = await fixture(t, 1);
+  options.viewerExamples = true;
+  assert.equal((await (await request('/api/session')).json()).viewerStage, 1);
+  const session = await login();
+  const catalog = await (await request('/api/catalog/refresh', {}, session)).json();
+  const action = catalog.items.find((item) => item.id === flowId);
+  assert.match(action.icon, /^fa:/);
+  assert.deepEqual(action.tags, ['文本']);
+  const page = catalog.items.find((item) => item.id === pageId);
+  assert.equal(page.type, 11);
+  assert.equal(page.count, 2);
+  assert.equal(page.group, '通用面板');
+  assert.equal(page.data, undefined);
+  const { scenes } = await (await request('/api/scenes', undefined, session)).json();
+  assert.deepEqual(scenes.map((scene) => [scene.exe, scene.managed, scene.groups[0].name, scene.entries.length]),
+    [['chrome.exe', true, '浏览器工具', 1], ['common', false, '通用动作页', 2]]);
+  assert.ok(scenes.every((scene) => scene.entries.some((entry) => entry.actionId === flowId)));
+  assert.equal(scenes[0].entries[0].isPinned, true);
+  assert.equal(catalog.items.some((item) => item.type === 14), false);
+  assert.equal(catalog.items.find((item) => item.id === commandId).group, '示例');
+  assert.equal(catalog.items.find((item) => item.id === commandId).title, 'qk-test');
+  assert.equal((await request('/api/item?view=designer&key=' + action.key)).status, 401);
+  const data = await (await request('/api/item?view=designer&key=' + action.key, undefined, session)).json();
+  assert.match(data.content, /清理文本/);
+  assert.equal(data.truncated, false);
+  assert.match((await request('/assets/fa-solid-900.woff2')).headers.get('Content-Type'), /font\/woff2/);
+  assert.equal((await request('/assets/does-not-exist.png')).status, 404);
 });
 
 test('同步停用后清空已加载的目录', async (t) => {

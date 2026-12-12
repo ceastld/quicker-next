@@ -1,0 +1,88 @@
+.cmd-form {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.cmd-form .st-field { display: grid; gap: 5px; }
+.cmd-form :is(.st-field, .st-check) { overflow-wrap: anywhere; }
+.cmd-form .st-field > span { font-weight: 600; }
+.cmd-form :is(textarea, input:not([type=checkbox]), select) { width: 100%; }
+.cmd-form input:user-invalid { border-color: var(--danger); }
+.cmd-form fieldset {
+  display: grid;
+  gap: 11px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0 0;
+}
+.cmd-form legend { padding: 0 7px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.cmd-form .st-check { display: flex; justify-content: space-between; flex-direction: row-reverse; cursor: pointer; }
+.cmd-form .st-check:has(:disabled) { color: var(--subtle); cursor: default; opacity: .72; }
+.cmd-form .st-check + .st-hint { margin-top: -6px; }
+.cmd-form input[type=checkbox] {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 31px;
+  height: 18px;
+  border: 1px solid var(--line-strong);
+  padding: 2px;
+  background: var(--surface);
+  border-radius: 12px;
+  cursor: inherit;
+}
+.cmd-form input[type=checkbox]::after {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+.cmd-form input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.cmd-form input[type=checkbox]:checked::after { margin-left: auto; background: var(--paper); }
+
+.cmd-preview {
+  width: min(100%, 660px);
+  margin: 8px auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cmd-block { display: grid; gap: 12px; padding: 14px clamp(13px, 2vw, 22px) 20px; }
+.cmd-block + .cmd-block { border-top: 1px solid var(--line); }
+.cmd-block header, .cmd-identity, .cmd-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmd-block header .icon-frame { color: var(--accent); }
+.cmd-block h3 { font-weight: 600; font-size: 13px; margin-right: auto; }
+.cmd-identity code { font: 600 18px/1.45 var(--mono); white-space: pre-wrap; }
+.cmd-on, .cmd-off, .cmd-badges span {
+  font-size: 12px;
+  border-radius: 4px;
+  line-height: 1.6;
+  padding: 2px 7px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.cmd-on { background: var(--accent-soft); color: var(--accent-ink); }
+.cmd-off { background: var(--danger-soft); color: var(--danger); }
+.cmd-preview dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 20px; margin: 0; }
+.cmd-preview dd { margin: 0; }
+.cmd-preview dt, .cmd-description { color: var(--muted); }
+.cmd-block .cmd-target { white-space: normal; text-align: left; justify-self: start; padding-left: 0; }
+.cmd-target .icon-frame { flex: none; }
+.cmd-value {
+  white-space: pre-wrap;
+  max-height: 12em;
+  overflow: auto;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  margin: 0;
+}
+@media (forced-colors: active) {
+  .cmd-form input[type=checkbox] { appearance: auto; }
+}

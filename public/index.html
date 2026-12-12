@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Quicker 发布台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">Q</span> Quicker 发布台</div>
+    <div class="account" id="account" hidden>
+      <span id="account-name"></span>
+      <button class="button text-button" id="logout" type="button">退出</button>
+    </div>
+  </header>
+  <main>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <section class="signin" id="signin" hidden aria-labelledby="signin-title">
+      <h1 id="signin-title">登录 Quicker</h1>
+      <p class="muted">同步账号中的动作与子程序，在浏览器里提交动作发布。</p>
+      <div class="switcher" aria-label="登录方式">
+        <button type="button" data-method="password" aria-pressed="true">账号密码</button>
+        <button type="button" data-method="token" aria-pressed="false">临时令牌</button>
+      </div>
+      <form id="login-form" method="post" action="/api/login">
+        <div class="form-fields" id="password-fields">
+          <label>Quicker 账号 <input name="username" required maxlength="256" autocomplete="username" placeholder="邮箱或用户名"></label>
+          <label>密码 <input type="password" name="password" required maxlength="1024" autocomplete="current-password"></label>
+        </div>
+        <div class="form-fields" id="token-fields" hidden>
+          <label>Quicker 临时登录令牌 <input type="password" name="token" required maxlength="8192" autocomplete="off" disabled></label>
+        </div>
+        <button class="button primary sign-button" type="submit">登录</button>
+      </form>
+      <p class="signin-note">个人工具 · 登录请求发送给 Quicker</p>
+    </section>
+    <section class="workspace" id="workspace" hidden aria-labelledby="workspace-title">
+      <div class="page-heading">
+        <div>
+          <p class="section-title">同步与发布</p>
+          <h1 id="workspace-title">云端目录</h1>
+          <p class="muted" id="sync-status">等待同步</p>
+        </div>
+        <button class="button primary" id="refresh" type="button">刷新云端目录</button>
+      </div>
+      <div class="columns">
+        <section class="panel catalog" aria-label="云端条目">
+          <div class="catalog-controls">
+            <div class="switcher" aria-label="数据类型">
+              <button type="button" data-kind="1" aria-pressed="true">动作 <span id="count-actions">0</span></button>
+              <button type="button" data-kind="2" aria-pressed="false">子程序 <span id="count-programs">0</span></button>
+            </div>
+            <input type="search" id="search" aria-label="搜索目录" placeholder="搜索名称或 ID">
+          </div>
+          <p class="list-empty" id="list-empty">刷新云端目录后可以选择条目。</p>
+          <ul class="items" id="items"></ul>
+        </section>
+        <section class="panel detail" aria-labelledby="detail-title">
+          <div class="detail-content">
+            <div class="item-type" id="detail-type" hidden></div>
+            <h2 id="detail-title">条目详情</h2>
+            <p class="muted" id="detail-description">从目录选择一个动作或子程序。</p>
+            <p class="item-meta" id="detail-meta" hidden></p>
+            <div class="detail-buttons" id="detail-buttons" hidden>
+              <button class="button secondary" id="load-item" type="button">同步正文</button>
+              <button class="button primary" id="prepare" type="button">准备发布</button>
+            </div>
+            <details id="content-view" hidden>
+              <summary>查看同步正文</summary>
+              <p class="muted" id="truncated" hidden>此处只显示部分正文。下载可取得完整文件。</p>
+              <pre id="content-json"></pre>
+            </details>
+            <a id="download" class="button secondary" hidden>下载 JSON</a>
+            <div class="release-success" id="release-result" hidden>
+              <strong id="release-message"></strong>
+              <a id="release-link" target="_blank" rel="noopener noreferrer">打开 Quicker 分享页 ↗</a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <dialog id="publish-dialog" aria-labelledby="publish-title">
+    <form id="publish-form" method="post" action="/api/publish/submit">
+      <div class="dialog-header">
+        <div><h2 id="publish-title">发布动作</h2><p class="muted" id="publish-context"></p></div>
+        <button class="button text-button" id="cancel-publish" type="button">关闭</button>
+      </div>
+      <div class="form-fields">
+        <label>分享标题 <input name="title" required maxlength="400"></label>
+        <label>说明 <textarea name="description" rows="3" maxlength="20000"></textarea></label>
+        <label>更新日志 <textarea name="changeLog" rows="3" maxlength="2000"></textarea></label>
+        <label class="checkbox"><input type="checkbox" name="isPublic"> 公开分享到 Quicker 动作库</label>
+      </div>
+      <p class="muted" id="publish-visibility"></p>
+      <p class="notice" id="publish-notice" role="status" hidden></p>
+      <div class="dialog-footer"><button class="button primary" type="submit">确认提交</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

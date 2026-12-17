@@ -18,7 +18,7 @@ Quicker Next 与其他项目的协作仅限 Quicker 兼容动作的更新、校�
 
 ## 开始开发
 
-- 在本目录运行 `git status --short`，保留已有改动。与用户沟通、编写文档和提交说明用中文。仅在用户明确要求时提交或推送。
+- 在本目录运行 `git status --short`，保留已有改动。与用户沟通、编写文档和提交说明用中文。本仓库的开发、验证、提交、推送和网站发布均已授权，按任务需要自行执行，无需逐次询问。
 - 用 Node.js 22+ 执行 `npm start`，打开 [Agent 首页](http://127.0.0.1:5088/) 或 [编辑器](http://127.0.0.1:5088/?view=editor)。未登录可用示例。首次启动前运行 `npm ci --ignore-scripts`。
 - 首次跑测试或生成资源时，若缺少依赖，执行 `npm ci --ignore-scripts`。按改动选测，例如 `node --test test/studio.test.mjs`。跨模块回归用 `npm test`。
 
@@ -39,7 +39,7 @@ Quicker Next 与其他项目的协作仅限 Quicker 兼容动作的更新、校�
 
 ## 改完如何验证
 
-- 网站通过 [GitHub Actions](.github/workflows/main.yml) 在推送到 main 后自动发布。获得推送授权时跟进测试、部署，并对照 [线上版本](https://quicker.alinko.cc/version.json) 复测本次操作。发布与回退见 [部署说明](deploy/README.md)。保留可回退的上一版和实例数据，发布包排除本地 `.data/` 以及不相关的在研改动。仅在用户明确要求时提交或推送 Git。
+- 网站通过 [GitHub Actions](.github/workflows/main.yml) 在推送到 main 后自动发布。推送后跟进测试、部署，并对照 [线上版本](https://quicker.alinko.cc/version.json) 复测本次操作。发布与回退见 [部署说明](deploy/README.md)。保留可回退的上一版和实例数据，发布包排除本地 `.data/` 以及不相关的在研改动。
 - 改页面、样式或浏览器模块后运行 `npm run build:web` 再刷新。`npm start`、`npm run demo` 和 `npm test` 会自动构建。改服务端后重启。界面改动在浏览器走一遍对应操作，检查浅色和深色。
 - React 组件从入口或懒加载模块引入，样式分组在 `tools/build-web.mjs` 登记。生产交付包含 `public/dist/`。独立提供的非打包文件须在 `server.mjs` 的 `assets` 表登记。用 `node --test --test-name-pattern="首页引用" test/workflow.test.mjs` 检查首页依赖能否加载。
 - 改界面文案时同步 `tools/i18n/*.tsv`，依次执行 `npm run build:i18n` 和 `node --test test/i18n.test.mjs`。

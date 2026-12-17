@@ -1,3 +1,6 @@
+import { createElement as h, Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Icon, renderInto, unmountFrom } from './ui.js';
+import { Dropdown, Field, NativeField, Toggle, Tool } from './editor-ui.js';
 import { t } from './i18n.js';
 import { element as el, icon, iconChoices } from './icons.js';
 import { field, normalizeSteps, record, string, variableTypes } from './model.js';
@@ -89,227 +92,202 @@ export function dialog(title, onSubmit, submitLabel = t('确定')) {
       error.hidden = false;
     }
   };
+  const previous = modal.querySelector('.st-dialog-body');
+  if (previous) unmountFrom(previous);
   modal.replaceChildren(header, form);
   if (!modal.open) modal.showModal();
   return body;
 }
 
-function variableOptions(data) {
-  const details = el('details', 'st-input-options');
-  const info = field(data, 'inputParamInfo') ?? {};
-  if (!record(info)) {
-    details.hidden = true;
-    return details;
+export function renderDialog(body, view) {
+  const modal = body.closest('dialog');
+  function cleanup() {
+    // 关闭后立刻打开另一个弹窗时，原来的 close 事件可能稍后才送达。
+    if (modal.open && body.isConnected) return;
+    modal.removeEventListener('close', cleanup);
+    unmountFrom(body);
   }
-  const set = (key, value) => {
-    put(info, key, value);
-    put(data, 'inputParamInfo', info);
-  };
-  const label = t('下拉选项');
-  const choices = textInput(label, field(info, 'selectionItems'), (value) => set('selectionItems', value), 3);
-  choices.spellcheck = false;
-  const flags = el('div', 'st-flags');
-  for (const [key, title] of [['onlyUseSelect', t('仅允许选择')], ['multiLine', t('多行输入')], ['isRequired', t('必填')]]) {
-    flags.append(check(title, field(info, key), (value) => set(key, value)));
-  }
-  details.append(el('summary', '', t('输入参数选项')), control(label, choices, t('每行一项，按“显示名|值”填写。')), flags);
-  details.hidden = !field(data, 'isInput');
-  details.open = !!choices.value;
-  return details;
+  modal.addEventListener('close', cleanup);
+  renderInto(body, view);
+}
+
+function VariableFields({ scope, previous, data }) {
+  const nameKey = field(data, 'key') == null && field(data, 'name') != null ? 'name' : 'key';
+  const typeKey = field(data, 'varType') != null && field(data, 'type') == null ? 'varType' : 'type';
+  const [type, setType] = useState(field(data, typeKey) ?? 0);
+  const enumName = typeof type === 'string' && Number.isNaN(Number(type));
+  const options = Object.entries(variableTypes).map(([id, [key, label]]) =>
+    [enumName ? key : id, key === label ? label : label + ' · ' + key]);
+  const defaultKey = field(data, 'defaultValue') == null && field(data, 'default') != null ? 'default' : 'defaultValue';
+  const [flags, setFlags] = useState({});
+  const [info] = useState(() => field(data, 'inputParamInfo') ?? {});
+  const flag = (object, key, label) => h(Toggle, { key, label: t(label), value: flags[key] ?? field(object, key),
+    onEdit(value) {
+      put(object, key, value);
+      if (object === info) put(data, 'inputParamInfo', info);
+      setFlags((prev) => ({ ...prev, [key]: value }));
+    } });
+  return h(Fragment, null,
+    h('div', { className: 'st-two' },
+      h(Field, { label: t('变量名'), value: previous?.name ?? data.key, required: true, onEdit: (value) => put(data, nameKey, value.trim()) }),
+      h(Dropdown, { label: t('类型'), name: t('变量类型'), options, value: type, onEdit(value) {
+        const next = enumName ? value : Number(value);
+        put(data, typeKey, next);
+        setType(next);
+      } })),
+    h(NativeField, { label: t('默认值'), create() {
+      const value = field(data, defaultKey) ?? '';
+      const write = (next) => put(data, defaultKey, next);
+      return /^(7|keyboard)$/i.test(type) && typeof value === 'string' && !/^\$[=$]/.test(value)
+        ? keyEditor({ mode: 'sequence', value, label: t('默认值'), onChange: write })
+        : syntaxEditor(textInput(t('默认值'), value, write, 2), 'auto', scope);
+    } }),
+    [['desc', t('说明'), 2, 'description'], ['group', t('分组')], ['paramName', t('参数显示名')]].map(([key, label, rows, alias]) => {
+      const target = alias && field(data, key) == null && field(data, alias) != null ? alias : key;
+      return h(Field, { key, label, value: field(data, target), rows, onEdit: (value) => put(data, target, value),
+        hint: key === 'paramName' ? t('调用子程序时显示，留空使用变量名。') : '' });
+    }),
+    h('div', { className: 'st-flags' },
+      flag(data, 'isInput', '输入参数'), flag(data, 'isOutput', '输出参数'), flag(data, 'saveState', '持久化'), flag(data, 'isLocked', '锁定')),
+    record(info) && h('details', { className: 'st-input-options', hidden: !field(data, 'isInput'), open: !!field(info, 'selectionItems') },
+      h('summary', null, t('输入参数选项')),
+      h(Field, { label: t('下拉选项'), value: field(info, 'selectionItems'), rows: 3, spellCheck: false,
+        hint: t('每行一项，按“显示名|值”填写。'), onEdit(value) {
+          put(info, 'selectionItems', value);
+          put(data, 'inputParamInfo', info);
+        } }),
+      h('div', { className: 'st-flags' }, flag(info, 'onlyUseSelect', '仅允许选择'), flag(info, 'multiLine', '多行输入'),
+        flag(info, 'isRequired', '必填'))));
 }
 
 export function editVariable(scope, previous, commit, model, initial = {}) {
   const data = previous ? readJson(JSON.stringify(previous.data)) : { key: '', type: 0, ...initial };
-  const nameKey = field(data, 'key') == null && field(data, 'name') != null ? 'name' : 'key';
-  const typeKey = field(data, 'varType') != null && field(data, 'type') == null ? 'varType' : 'type';
-  const name = textInput(t('变量名'), previous?.name ?? data.key, (value) => put(data, nameKey, value.trim()));
-  name.required = true;
   const body = dialog(previous ? t('编辑变量') : t('新建变量'), () => {
     commit(() => setVariable(scope, previous?.data, data, model));
   });
-  const type = field(data, typeKey) ?? 0;
-  const types = Object.entries(variableTypes);
-  const enumName = typeof type === 'string' && Number.isNaN(Number(type));
-  const choices = types.map(([id, [key, label]]) => [enumName ? key : id, key === label ? label : label + ' · ' + key]);
-  const selector = select(t('变量类型'), choices, type, (value) => put(data, typeKey, enumName ? value : Number(value)));
-  const grid = el('div', 'st-two');
-  grid.append(control(t('变量名'), name), control(t('类型'), selector));
-  body.append(grid);
-  const defaultKey = field(data, 'defaultValue') == null && field(data, 'default') != null ? 'default' : 'defaultValue';
-  const defaultField = el('div', 'st-field');
-  function showDefault() {
-    const label = t('默认值');
-    const value = field(data, defaultKey) ?? '';
-    const change = (next) => put(data, defaultKey, next);
-    const keyboard = /^(7|keyboard)$/i.test(selector.value) && typeof value === 'string' && !/^\$[=$]/.test(value);
-    defaultField.replaceChildren(el('span', '', label), keyboard
-      ? keyEditor({ mode: 'sequence', value, label, onChange: change })
-      : syntaxEditor(textInput(label, value, change, 2), 'auto', scope));
-  }
-  showDefault();
-  selector.addEventListener('change', showDefault);
-  body.append(defaultField);
-  for (const [key, label, rows, alias] of [['desc', t('说明'), 2, 'description'],
-    ['group', t('分组')], ['paramName', t('参数显示名')]]) {
-    const target = alias && field(data, key) == null && field(data, alias) != null ? alias : key;
-    const input = textInput(label, field(data, target), (value) => put(data, target, value), rows);
-    body.append(control(label, input, key === 'paramName' ? t('调用子程序时显示，留空使用变量名。') : ''));
-  }
-  const flags = el('div', 'st-flags');
-  const options = variableOptions(data);
-  for (const [key, label] of [['isInput', t('输入参数')], ['isOutput', t('输出参数')], ['saveState', t('持久化')], ['isLocked', t('锁定')]]) {
-    flags.append(check(label, field(data, key), (value) => {
-      put(data, key, value);
-      if (key === 'isInput' && options.childElementCount) options.hidden = !value;
-    }));
-  }
-  body.append(flags, options);
+  renderDialog(body, h(VariableFields, { scope, previous, data }));
+  const name = body.querySelector('input');
   name.focus();
   name.select();
 }
 
-function chooseIcon(value, apply) {
-  const options = iconChoices();
-  let chosen = value || 'fa:Solid_Bolt';
-  const body = dialog(t('选择图标'), () => apply(chosen), t('使用图标'));
-  const preview = el('div', 'st-icon-preview');
-  const color = el('input');
-  color.type = 'color';
-  color.setAttribute('aria-label', t('图标颜色'));
-  color.value = chosen.match(/:([#][0-9a-f]{6})$/i)?.[1] ?? '#2874cf';
-  const spec = textInput(t('图标规格'), chosen, (next) => {
-    chosen = next;
-    show();
-  });
-  const display = el('span');
-  function show() {
-    display.replaceChildren(icon(chosen, 'fa:Solid_Bolt', 'large'));
-    spec.value = chosen;
-    color.disabled = !/^(qk|fa):/i.test(chosen);
+function IconPicker({ initial, options, update }) {
+  const [chosen, setChosen] = useState(initial);
+  const [color, setColor] = useState(initial.match(/:([#][0-9a-f]{6})$/i)?.[1] ?? '#2874cf');
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(120);
+  const grid = useRef(null);
+  const matches = options.filter((entry) => entry.toLowerCase().includes(query));
+  function select(spec) {
+    setChosen(spec);
+    update(spec);
   }
-  color.oninput = () => {
-    chosen = chosen.replace(/:#[0-9a-f]+$/i, '') + ':' + color.value;
-    show();
-  };
-  preview.append(display, spec, color);
-  const results = el('div', 'st-icon-grid');
-  let count;
-  const more = tool(t('显示更多'), 'Plus', () => { count += 120; fill(); });
-  const filter = textInput(t('搜索图标'), '', reset);
-  filter.placeholder = t('搜索图标英文名，例如 folder、star、code');
-  function reset() {
-    count = 120;
-    results.scrollTop = 0;
-    fill();
-  }
-  function fill() {
-    results.replaceChildren();
-    const matches = options.filter((entry) => entry.toLowerCase().includes(filter.value.trim().toLowerCase()));
-    for (const entry of matches.slice(0, count)) {
-      const button = tool(entry, '', () => {
-        chosen = /^(qk|fa):/.test(entry) ? entry + ':' + color.value : entry;
-        show();
-      }, 'st-icon-option', true);
-      button.append(icon(entry));
-      results.append(button);
-    }
-    if (!matches.length) results.append(el('p', 'muted', t('无匹配图标')));
-    more.hidden = count >= matches.length;
-  }
-  show();
-  reset();
-  body.append(preview, filter, results, more);
-  filter.focus();
+  return h(Fragment, null,
+    h('div', { className: 'st-icon-preview' },
+      h('span', null, h(Icon, { spec: chosen, fallback: 'fa:Solid_Bolt', className: 'large' })),
+      h('input', { 'aria-label': t('图标规格'), value: chosen, onChange: (e) => select(e.target.value) }),
+      h('input', { type: 'color', 'aria-label': t('图标颜色'), value: color, disabled: !/^(qk|fa):/i.test(chosen),
+        onChange(e) {
+          setColor(e.target.value);
+          select(chosen.replace(/:#[0-9a-f]+$/i, '') + ':' + e.target.value);
+        } })),
+    h('input', { autoFocus: true, 'aria-label': t('搜索图标'), placeholder: t('搜索图标英文名，例如 folder、star、code'),
+      onInput(e) {
+        setQuery(e.currentTarget.value.trim().toLowerCase());
+        setLimit(120);
+        grid.current.scrollTop = 0;
+      } }),
+    h('div', { className: 'st-icon-grid', ref: grid },
+      matches.slice(0, limit).map((entry) => h('button', {
+        key: entry, title: entry, 'aria-label': entry, type: 'button', className: 'st-icon-option',
+        onClick: () => select(/^(qk|fa):/.test(entry) ? entry + ':' + color : entry),
+      }, h(Icon, { spec: entry }))),
+      !matches.length && h('p', { className: 'muted' }, t('无匹配图标'))),
+    matches.length > limit && h(Tool, { label: t('显示更多'), glyph: 'Plus', onClick: () => setLimit(limit + 120) }));
 }
 
-export function appearance(panel, { doc, scope, commit, title }) {
+function chooseIcon(value, apply) {
+  let chosen = value || 'fa:Solid_Bolt';
+  const body = dialog(t('选择图标'), () => apply(chosen), t('使用图标'));
+  renderDialog(body, h(IconPicker, { initial: chosen, options: iconChoices(), update: (value) => { chosen = value; } }));
+}
+
+export function Appearance({ doc, scope, commit, title }) {
   const local = Boolean(scope?.parent) || doc.type === 2;
   const data = local ? scope.data : field(doc.root, 'presentation') ?? doc.root;
   const nameKey = local ? 'name' : doc.type === 3 ? 'cmdText' : 'title';
-  const heading = el('div', 'st-look');
-  const preview = tool(t('更换图标'), '', () => chooseIcon(field(data, 'icon') || (local ? 'fa:Solid_Cubes' : 'fa:Solid_Bolt'), (value) =>
-    commit(() => put(data, 'icon', value))), 'st-look-icon', true);
-  preview.append(icon(field(data, 'icon'), local ? 'fa:Solid_Cubes' : 'fa:Solid_Bolt', 'large'));
-  const label = el('div');
-  label.append(el('strong', '', title), el('p', 'muted', t('点击图标更换')));
-  heading.append(preview, label);
-  if (doc.type !== 3) panel.append(heading);
+  const fallback = local ? 'fa:Solid_Cubes' : 'fa:Solid_Bolt';
+  const changeIcon = () => chooseIcon(field(data, 'icon') || fallback, (value) => commit(() => put(data, 'icon', value)));
   const fields = [[nameKey, doc.type === 3 ? t('触发文本') : t('名称')], ['description', t('说明'), 4]];
   if (local) fields.push(['summaryExpression', t('摘要表达式'), 2]);
-  for (const [key, text, rows] of fields) {
-    const input = textInput(text, field(data, key), (value, input) => commit(() => put(data, key, value), input), rows);
-    panel.append(control(text, key === 'summaryExpression' ? syntaxEditor(input, 'auto', scope) : input));
-  }
+  return h(Fragment, null,
+    doc.type !== 3 && h('div', { className: 'st-look' },
+      h('button', { type: 'button', title: t('更换图标'), 'aria-label': t('更换图标'), className: 'st-look-icon', onClick: changeIcon },
+        h(Icon, { spec: field(data, 'icon'), fallback, className: 'large' })),
+      h('div', null, h('strong', null, title), h('p', { className: 'muted' }, t('点击图标更换')))),
+    fields.map(([key, label, rows]) => {
+      const onEdit = (value, input) => commit(() => put(data, key, value), input);
+      const value = field(data, key);
+      return key === 'summaryExpression'
+        ? h(NativeField, { key, label, create: () => syntaxEditor(textInput(label, value, onEdit, rows), 'auto', scope) })
+        : h(Field, { key, label, value, rows, onEdit });
+    }));
 }
 
-export function settings(panel, { doc, scope, commit, items, scenes }) {
-  const processField = (key, label, kind) => control(label, processPicker({
-    label, value: string(field(doc.root, key)), kind, items, scenes,
-    onChange: (value, input) => commit(() => put(doc.root, key, value), input),
-  }));
-  const add = (object, name, label, fallback = false) => {
-    panel.append(check(label, field(object, name) ?? fallback, (value) => commit(() => put(object, name, value))));
-  };
-  if (doc.type === 3) {
-    panel.append(el('h3', '', t('触发设置')));
-    for (const [key, label] of [['cmdText', t('触发文本')], ['group', t('分组')]]) {
-      panel.append(control(label, textInput(label, field(doc.root, key), (value, input) =>
-        commit(() => put(doc.root, key, value), input))));
-    }
-    panel.append(processField('bindingProcessName', t('绑定进程'), 'list'));
-    for (const [key, label] of [['useRegex', t('正则表达式')], ['ignoreCase', t('忽略大小写')], ['isDisabled', t('禁用指令')]]) {
-      add(doc.root, key, label);
-    }
-  }
-  if (doc.type === 11) {
-    panel.append(el('h3', '', t('动作页设置')));
-    const arrangeKey = field(doc.root, 'arrangeType') !== undefined ? 'arrangeType' : 'actionArrangeType';
-    const arrangement = field(doc.root, arrangeKey);
+export function Settings({ doc, scope, commit, items, scenes }) {
+  const { root } = doc;
+  const change = (object, key) => (value, input) => commit(() => put(object, key, value), input);
+  const processField = (key, label, kind) => h(NativeField, { label, create: () => processPicker({
+    label, value: string(field(root, key)), kind, items, scenes, onChange: change(root, key),
+  }) });
+  const flag = (object, key, label, fallback = false) =>
+    h(Toggle, { key, label, value: field(object, key) ?? fallback, onEdit: change(object, key) });
+  function page() {
+    const arrangeKey = field(root, 'arrangeType') !== undefined ? 'arrangeType' : 'actionArrangeType';
+    const arrangement = field(root, arrangeKey);
     const followed = arrangement === 1 || string(arrangement).toLowerCase() === 'followed';
-    panel.append(control(t('排列方式'), select(t('排列方式'), [['0', t('固定位置')], ['1', t('跟随排列')]],
-      followed ? '1' : '0', (value) => commit(() => {
-        put(doc.root, arrangeKey, typeof arrangement === 'string' ? (value === '1' ? 'Followed' : 'Positioned') : Number(value));
-      })), t('跟随排列会跳过空位，调整位置时按显示顺序保存。')));
-    if (field(doc.root, 'exeFile') == null || typeof field(doc.root, 'exeFile') === 'string') {
-      panel.append(processField('exeFile', t('关联程序'), 'exe'));
-    }
-    for (const [key, label] of [['exeFullPath', t('程序路径')], ['validForMachines', t('适用设备')]]) {
-      if (field(doc.root, key) != null && typeof field(doc.root, key) !== 'string') continue;
-      panel.append(control(label, textInput(label, field(doc.root, key), (value, input) =>
-        commit(() => put(doc.root, key, value), input))));
-    }
+    return h(Fragment, null,
+      h('h3', null, t('动作页设置')),
+      h(Dropdown, { label: t('排列方式'), options: [['0', t('固定位置')], ['1', t('跟随排列')]],
+        value: followed ? '1' : '0', hint: t('跟随排列会跳过空位，调整位置时按显示顺序保存。'),
+        onEdit: (value) => change(root, arrangeKey)(typeof arrangement === 'string' ? (value === '1' ? 'Followed' : 'Positioned') : Number(value)) }),
+      (field(root, 'exeFile') == null || typeof field(root, 'exeFile') === 'string') && processField('exeFile', t('关联程序'), 'exe'),
+      [['exeFullPath', t('程序路径')], ['validForMachines', t('适用设备')]].map(([key, label]) =>
+        (field(root, key) == null || typeof field(root, key) === 'string') &&
+          h(Field, { key, label, value: field(root, key), onEdit: change(root, key) })));
   }
-  if (doc.composite) {
-    panel.append(el('h3', '', t('程序设置')));
-    if (!scope.parent && doc.type === 1) add(scope.data, 'limitSingleInstance', t('限制同时运行多个实例'), true);
-    const summary = textInput(t('摘要表达式'), field(scope.data, 'summaryExpression'),
-      (value, input) => commit(() => put(scope.data, 'summaryExpression', value), input), 3);
-    panel.append(control(t('摘要表达式'), syntaxEditor(summary, 'auto', scope)));
-  }
-  if (doc.type !== 1 || scope?.parent) return;
-  for (const [name, label, entries] of [
-    ['options', t('动作选项'), [['doNotClosePanel', t('运行后保留面板')], ['allowScrollTrigger', t('允许滚轮触发')],
-      ['enableEvaluateVariable', t('解析变量与表达式')]]],
-    ['settings', t('更新与运行'), [['skipWhenStopRunningActions', t('停止动作时跳过')], ['skipCheckUpdate', t('跳过更新检查')],
-      ['autoUpdate', t('自动更新')], ['keepInfoWhenUpdate', t('更新时保留外观')]]],
-  ]) {
-    panel.append(el('h3', '', label));
-    const object = field(doc.root, name) ?? {};
-    if (!record(object)) continue;
-    const change = (key, value, input) => commit(() => {
+  function section([name, label, entries]) {
+    const object = field(root, name) ?? {};
+    if (!record(object)) return h('h3', { key: name }, label);
+    const write = (key) => (value, input) => commit(() => {
       put(object, key, value);
-      put(doc.root, name, object);
+      put(root, name, object);
     }, input);
-    for (const [key, text] of entries) {
-      panel.append(check(text, field(object, key), (value) => change(key, value)));
-    }
-    if (name === 'options') {
-      for (const [key, label, rows] of [['minQuickerVersion', t('最低版本')], ['contextMenuData', t('右键菜单'), 4]]) {
-        if (field(object, key) != null && typeof field(object, key) !== 'string') continue;
-        panel.append(control(label, textInput(label, field(object, key), (value, input) => change(key, value, input), rows)));
-      }
-    }
+    return h(Fragment, { key: name }, h('h3', null, label),
+      entries.map(([key, label]) => h(Toggle, { key, label, value: field(object, key), onEdit: write(key) })),
+      name === 'options' && [['minQuickerVersion', t('最低版本')], ['contextMenuData', t('右键菜单'), 4]].map(([key, label, rows]) =>
+        (field(object, key) == null || typeof field(object, key) === 'string') &&
+          h(Field, { key, label, rows, value: field(object, key), onEdit: write(key) })));
   }
+  return h(Fragment, null,
+    doc.type === 3 && h(Fragment, null,
+      h('h3', null, t('触发设置')),
+      [['cmdText', t('触发文本')], ['group', t('分组')]].map(([key, label]) =>
+        h(Field, { key, label, value: field(root, key), onEdit: change(root, key) })),
+      processField('bindingProcessName', t('绑定进程'), 'list'),
+      flag(root, 'useRegex', t('正则表达式')), flag(root, 'ignoreCase', t('忽略大小写')), flag(root, 'isDisabled', t('禁用指令'))),
+    doc.type === 11 && page(),
+    doc.composite && h(Fragment, null,
+      h('h3', null, t('程序设置')),
+      !scope.parent && doc.type === 1 && flag(scope.data, 'limitSingleInstance', t('限制同时运行多个实例'), true),
+      h(NativeField, { label: t('摘要表达式'), create: () => syntaxEditor(textInput(t('摘要表达式'),
+        field(scope.data, 'summaryExpression'), change(scope.data, 'summaryExpression'), 3), 'auto', scope) })),
+    doc.type === 1 && !scope?.parent && [
+      ['options', t('动作选项'), [['doNotClosePanel', t('运行后保留面板')], ['allowScrollTrigger', t('允许滚轮触发')],
+        ['enableEvaluateVariable', t('解析变量与表达式')]]],
+      ['settings', t('更新与运行'), [['skipWhenStopRunningActions', t('停止动作时跳过')], ['skipCheckUpdate', t('跳过更新检查')],
+        ['autoUpdate', t('自动更新')], ['keepInfoWhenUpdate', t('更新时保留外观')]]],
+    ].map(section));
 }
 
 function bindingInitial(scope, definition, suggested = '') {
@@ -323,7 +301,7 @@ function bindingInitial(scope, definition, suggested = '') {
   return { key: name, type: Number(type?.[0] ?? 0) };
 }
 
-function paramControl(definition, direction, context) {
+function ParamControl({ definition, direction, context }) {
   const { key, name, description, param, type, defaultValue, required } = definition;
   const { step, commit, model, items, scope } = context;
   const label = name || key;
@@ -368,79 +346,104 @@ function paramControl(definition, direction, context) {
     if (defaultValue != null) input.placeholder = String(defaultValue);
     return rows ? syntaxEditor(input, language, scope) : input;
   }
-  const binding = bindingEditor({ definition, direction, scope, choices, read: () => value, write, create, makeEditor });
-  const wrap = el('div', 'st-param');
-  const caption = el('span', 'st-param-heading', label + (required ? ' *' : ''));
-  caption.title = key;
-  if (direction === 'output' && !param?.variable) {
-    caption.title = t('双击新建并绑定变量');
-    caption.addEventListener('dblclick', () => create());
+  function mount(host) {
+    if (!host) return;
+    const binding = bindingEditor({ definition, direction, scope, choices, read: () => value, write, create, makeEditor });
+    host.firstElementChild.after(binding);
+    return () => binding.remove();
   }
-  wrap.append(caption, binding);
-  if (description && description !== name) wrap.append(el('small', 'st-hint', description));
-  return wrap;
+  const createOnDoubleClick = direction === 'output' && !param?.variable;
+  return h('div', { className: 'st-param', ref: mount },
+    h('span', { className: 'st-param-heading', title: createOnDoubleClick ? t('双击新建并绑定变量') : key,
+      onDoubleClick: createOnDoubleClick ? () => create() : undefined }, label + (required ? ' *' : '')),
+    description && description !== name && h('small', { className: 'st-hint' }, description));
 }
 
-function renderStepParams(panel, context, target) {
-  if (target?.then) {
-    const pending = el('p', 'st-hint', t('正在读取子程序参数…'));
-    panel.append(pending);
-    target.then((scope) => {
-      if (!pending.isConnected) return;
-      const fragment = document.createDocumentFragment();
-      if (!scope) fragment.append(el('p', 'st-hint', t('未取得子程序定义，已显示原参数名。')));
-      renderStepParams(fragment, context, scope);
-      pending.replaceWith(fragment);
-    });
-    return;
-  }
-  for (const direction of ['input', 'output']) {
-    const definitions = parameterFields(context.step, direction, target);
-    if (!definitions.length) continue;
-    const group = el('details', 'step-section');
-    group.open = true;
-    const label = direction === 'input' ? t('输入参数') : t('输出变量');
-    group.append(el('summary', 'st-section-title', label));
-    for (const definition of definitions) group.append(paramControl(definition, direction, context));
-    panel.append(group);
-  }
-}
-
-function stepNote(step, commit) {
-  const note = field(step.data, 'remark') != null && field(step.data, 'note') == null ? 'remark' : 'note';
-  return control(t('步骤备注'), textInput(t('步骤备注'), step.note, (value, input) =>
-    commit(() => put(step.data, note, value), input)));
-}
-
-function stepDelay(step, commit) {
-  const delay = textInput(t('执行后延迟（毫秒）'), step.delay ?? 0, (value, input) => {
-    if (input.validity.valid) commit(() => put(step.data, 'delayMs', Number(value)), input);
+function StepParameters({ context, target, empty }) {
+  const [resolved, setResolved] = useState(null);
+  useLayoutEffect(() => {
+    if (!target?.then) return;
+    let active = true;
+    target.then((value) => { if (active) setResolved({ target, value }); });
+    return () => { active = false; };
+  }, [target]);
+  if (target?.then && resolved?.target !== target) return h('p', { className: 'st-hint' }, t('正在读取子程序参数…'));
+  const signature = target?.then ? resolved.value : target;
+  const groups = ['input', 'output'].map((direction) => {
+    const definitions = parameterFields(context.step, direction, signature);
+    if (!definitions.length) return null;
+    return h('details', { key: direction, className: 'step-section', open: true },
+      h('summary', { className: 'st-section-title' }, direction === 'input' ? t('输入参数') : t('输出变量')),
+      definitions.map((definition) => h(ParamControl, { key: definition.key, definition, direction, context })));
   });
-  delay.type = 'number';
-  delay.min = '0';
-  delay.max = '2147483647';
-  return control(t('延迟（毫秒）'), delay);
+  return h(Fragment, null,
+    target?.then && !signature && h('p', { className: 'st-hint' }, t('未取得子程序定义，已显示原参数名。')),
+    groups.some(Boolean) ? groups : empty);
 }
 
-export function stepFields(panel, context) {
-  const { step, commit, goScope } = context;
-  if (!step) {
-    panel.append(el('p', 'st-empty', t('选择步骤编辑参数，或点击「添加步骤」搜索模块、子程序或交给 Agent。')));
-    return;
-  }
-  const heading = el('div', 'st-step-heading');
-  const title = el('div');
-  title.append(el('h3', '', step.name));
-  if (step.runner?.description !== step.name) title.append(el('p', 'st-hint', step.runner?.description || step.key));
-  heading.append(icon(step.icon, 'fa:Solid_Cube'), title);
-  panel.append(heading);
-  const target = subprogramTarget(context);
-  if (target?.path && target.path !== 'main') panel.append(tool(t('编辑子程序 · {0}', target.name), 'Cubes', () => goScope(target.path), 'st-tool st-tint'));
-  panel.append(stepNote(step, commit));
-  renderStepParams(panel, context, target);
-  panel.append(el('h4', 'st-section-title', t('运行设置')));
-  panel.append(stepDelay(step, commit), check(t('禁用此步骤'), step.disabled, context.toggleDisabled));
-  panel.append(tool(t('编辑步骤 JSON'), 'Code', context.editStepJson, 'st-tool st-tint'));
+function StepNote({ step, commit }) {
+  const note = field(step.data, 'remark') != null && field(step.data, 'note') == null ? 'remark' : 'note';
+  return h(Field, { label: t('步骤备注'), value: step.note,
+    onEdit: (value, input) => commit(() => put(step.data, note, value), input) });
+}
+
+function StepDelay({ step, commit }) {
+  return h(Field, { label: t('延迟（毫秒）'), 'aria-label': t('执行后延迟（毫秒）'), value: step.delay ?? 0,
+    type: 'number', min: 0, max: 2147483647, onEdit(value, input) {
+      if (input.validity.valid) commit(() => put(step.data, 'delayMs', Number(value)), input);
+    } });
+}
+
+export function StepFields({ context, edit }) {
+  const { step, commit, goScope, target } = context;
+  if (!step) return h('p', { className: 'st-empty' }, t('选择步骤编辑参数，或点击「添加步骤」搜索模块、子程序或交给 Agent。'));
+  return h(Fragment, null,
+    h('div', { className: 'st-step-heading' },
+      h(Icon, { spec: step.icon, fallback: 'fa:Solid_Cube' }),
+      h('div', null, h('h3', null, step.name),
+        step.runner?.description !== step.name && h('p', { className: 'st-hint' }, step.runner?.description || step.key)),
+      h(Tool, { label: t('弹窗编辑步骤'), glyph: 'ExpandAlt', onClick: edit, iconOnly: true })),
+    target?.path && target.path !== 'main' && h(Tool, { label: t('编辑子程序 · {0}', target.name), glyph: 'Cubes',
+      onClick: () => goScope(target.path), className: 'st-tool st-tint' }),
+    h(StepNote, { step, commit }),
+    h(StepParameters, { context, target }),
+    h('h4', { className: 'st-section-title' }, t('运行设置')),
+    h(StepDelay, { step, commit }),
+    h(Toggle, { label: t('禁用此步骤'), value: step.disabled, onEdit: context.toggleDisabled }),
+    h(Tool, { label: t('编辑步骤 JSON'), glyph: 'Code', onClick: context.editStepJson, className: 'st-tool st-tint' }));
+}
+
+function StepDialog({ context, target, addVariable, editJson, dismiss, apply, close }) {
+  const { step, commit } = context;
+  const description = step.runner?.description;
+  const showDescription = description && description !== step.name;
+  const follow = target?.path && target.path !== 'main';
+  const disable = (disabled) => {
+    const enabled = field(step.data, 'enabled');
+    if (enabled !== undefined) put(step.data, 'enabled', !disabled);
+    if (enabled === undefined || field(step.data, 'disabled') !== undefined) put(step.data, 'disabled', disabled);
+  };
+  return h(Fragment, null,
+    h('header', null,
+      h(Icon, { spec: step.icon, fallback: 'fa:Solid_Cube' }),
+      h('h2', { id: 'step-dialog-title' }, t('编辑步骤 · {0}', step.name)),
+      h(Tool, { label: t('新建变量'), glyph: 'Plus', onClick: () => addVariable() }),
+      h(Tool, { label: t('编辑步骤 JSON'), glyph: 'Code', iconOnly: true, onClick: editJson }),
+      h(Tool, { label: t('关闭步骤编辑'), glyph: 'Times', iconOnly: true, onClick: dismiss })),
+    h('div', { className: 'step-editor-body' },
+      showDescription && h('p', { className: 'st-hint' }, description),
+      follow && h(Tool, { label: t('应用并打开子程序 · {0}', target.name), glyph: 'Cubes', className: 'st-link', onClick: () => apply(target.path) }),
+      h(StepParameters, { context, target, empty: !showDescription && !follow && h('p', { className: 'muted' }, t('此步骤没有输入或输出参数。')) })),
+    h('p', { className: 'notice error', role: 'alert', hidden: true }),
+    h('footer', null,
+      h('div', { className: 'step-editor-meta' },
+        h(StepNote, { step, commit }), h(StepDelay, { step, commit }),
+        h('label', { className: 'st-check' }, h('input', { type: 'checkbox', defaultChecked: step.disabled,
+          onChange: (e) => disable(e.target.checked) }), h('span', null, t('禁用')))),
+      h('div', { className: 'step-editor-actions' },
+        h(Tool, { label: t('取消'), onClick: close, className: 'button secondary' }),
+        h(Tool, { label: t('应用'), glyph: 'Check', onClick: () => apply(), className: 'button primary',
+          'aria-keyshortcuts': 'Alt+S', title: t('应用修改 (Alt+S)') }))));
 }
 
 export function editStep(context) {
@@ -453,25 +456,10 @@ export function editStep(context) {
   const modal = el('dialog');
   modal.id = 'step-dialog';
   modal.setAttribute('aria-labelledby', 'step-dialog-title');
-  const header = el('header');
-  const heading = el('h2');
-  heading.id = 'step-dialog-title';
-  const body = el('div', 'step-editor-body');
-  const error = el('p', 'notice error');
-  error.setAttribute('role', 'alert');
-  error.hidden = true;
-  const footer = el('footer');
-  const meta = el('div', 'step-editor-meta');
-  const submit = tool(t('应用'), 'Check', () => apply(), 'button primary');
-  submit.setAttribute('aria-keyshortcuts', 'Alt+S');
-  submit.title = t('应用修改 (Alt+S)');
-  const cancel = tool(t('取消'), '', () => modal.close(), 'button secondary');
-  const buttons = el('div', 'step-editor-actions');
-  buttons.append(cancel, submit);
-  footer.append(meta, buttons);
-  modal.append(header, body, error, footer);
+  let generation = 0;
   modal.addEventListener('close', () => {
     document.removeEventListener('keydown', applyShortcut);
+    unmountFrom(modal);
     modal.remove();
   }, { once: true });
 
@@ -490,6 +478,7 @@ export function editStep(context) {
       modal.close();
       if (path) context.goScope(path);
     } catch (reason) {
+      const error = modal.querySelector('.notice.error');
       error.textContent = reason.message;
       error.hidden = false;
     }
@@ -531,32 +520,18 @@ export function editStep(context) {
   }
 
   function render() {
-    const scroll = body.scrollTop;
-    const collapsed = new Set(Array.from(body.querySelectorAll('details:not([open])'), (node) => node.firstChild.textContent));
+    const scroll = modal.querySelector('.step-editor-body')?.scrollTop ?? 0;
+    const collapsed = new Set(Array.from(modal.querySelectorAll('details:not([open])'), (node) => node.firstChild.textContent));
     const [draft] = normalizeSteps([data], catalog, { remaining: 2400 });
     const target = subprogramTarget({ ...context, step: draft, scope });
-    heading.textContent = t('编辑步骤 · {0}', draft.name);
-    header.replaceChildren(icon(draft.icon, 'fa:Solid_Cube'), heading,
-      tool(t('新建变量'), 'Plus', () => addVariable()),
-      tool(t('编辑步骤 JSON'), 'Code', editJson, 'st-tool', true),
-      tool(t('关闭步骤编辑'), 'Times', dismiss, 'st-tool', true));
-    body.replaceChildren();
-    if (draft.runner?.description && draft.runner.description !== draft.name) {
-      body.append(el('p', 'st-hint', draft.runner.description));
-    }
-    if (target?.path && target.path !== 'main') body.append(tool(t('应用并打开子程序 · {0}', target.name), 'Cubes', () => apply(target.path), 'st-link'));
-    renderStepParams(body, { step: draft, scope, model, items, scenes: context.scenes, commit, createBinding: addVariable }, target);
-    for (const group of body.querySelectorAll('details')) {
+    renderInto(modal, h(StepDialog, {
+      key: ++generation, target, addVariable, editJson, apply, dismiss, close: () => modal.close(),
+      context: { step: draft, scope, model, items, scenes: context.scenes, commit, createBinding: addVariable },
+    }));
+    for (const group of modal.querySelectorAll('details')) {
       if (collapsed.has(group.firstChild.textContent)) group.open = false;
     }
-    if (!body.childElementCount) body.append(el('p', 'muted', t('此步骤没有输入或输出参数。')));
-    body.scrollTop = scroll;
-    meta.replaceChildren(stepNote(draft, commit), stepDelay(draft, commit), check(t('禁用'), draft.disabled, (disabled) => {
-      const enabled = field(data, 'enabled');
-      if (enabled !== undefined) put(data, 'enabled', !disabled);
-      if (enabled === undefined || field(data, 'disabled') !== undefined) put(data, 'disabled', disabled);
-    }));
-    error.hidden = true;
+    modal.querySelector('.step-editor-body').scrollTop = scroll;
   }
 
   modal.addEventListener('cancel', (event) => {
@@ -574,5 +549,5 @@ export function editStep(context) {
   document.body.append(modal);
   modal.showModal();
   document.addEventListener('keydown', applyShortcut);
-  body.querySelector('.st-binding :is(input,textarea,button):not([hidden])')?.focus({ preventScroll: true });
+  modal.querySelector('.st-binding :is(input,textarea,button):not([hidden])')?.focus({ preventScroll: true });
 }

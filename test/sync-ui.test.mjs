@@ -1,13 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
-import { cloudKey, createSyncLoop, markVersions, mergeCatalog } from '../public/sync.js';
+import { cloudKey, closeDestination, createSyncLoop, markVersions, mergeCatalog } from '../public/sync.js';
 
 const action = { key: '1:a', revision: 2, etag: 'old', title: '示例' };
 const page = { key: '11:b', revision: 1, etag: 'page' };
 const updated = { ...action, etag: 'new', title: '新版' };
 const program = { key: '2:c', revision: 1, etag: 'added' };
 const catalog = { version: 'v1', scenesVersion: 's1', items: [action, page] };
+
+test('关闭最后一个文档回到空白编辑器，查看云端详情时也按同一版本关闭', () => {
+  const tab = { key: cloudKey(action), cloud: true };
+  const documents = new Map([[tab.key, tab]]);
+  const detail = { documents, selected: action, active: null };
+  assert.deepEqual(closeDestination({ ...detail, active: tab }, tab), { view: 'empty' });
+  assert.deepEqual(closeDestination(detail, tab), { view: 'empty' });
+  assert.deepEqual(closeDestination({ ...detail, sceneTab: true }, tab), { view: 'scenes' });
+  assert.equal(closeDestination({ ...detail, selected: updated }, tab), null);
+  assert.equal(closeDestination({ ...detail, selected: program }, tab), null);
+  assert.equal(closeDestination({ documents, selected: null, sceneTab: true }, tab), null);
+});
+
+test('关闭后台标签不切页，关闭当前标签优先右邻、左邻，再回到场景或空白编辑器', () => {
+  const left = { key: cloudKey(action) }, middle = { key: 'local' }, right = { key: cloudKey(page) };
+  const documents = new Map([left, middle, right].map((tab) => [tab.key, tab]));
+  const state = { documents, active: middle, sceneTab: true };
+  assert.equal(closeDestination(state, left), null);
+  assert.deepEqual(closeDestination(state, middle), { view: 'document', session: right });
+  documents.delete(right.key);
+  assert.deepEqual(closeDestination(state, middle), { view: 'document', session: left });
+  documents.delete(left.key);
+  assert.deepEqual(closeDestination(state, middle), { view: 'scenes' });
+  assert.deepEqual(closeDestination({ ...state, sceneTab: false }, middle), { view: 'empty' });
+});
 
 test('目录未变或仅场景变化时保留摘要列表，更新核验时间和场景版本', () => {
   for (const body of [{ unchanged: true }, { changes: [], removed: [] }, { items: [{ ...action }, { ...page }] }]) {

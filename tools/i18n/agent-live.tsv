@@ -1,0 +1,35 @@
+「{0}」不能用 {1} 接收脚本结果。返回值应绑定到 {2}，执行是否成功则看 isSuccess。	In “{0}”, {1} can’t receive the script result. Bind the return value to {2} and check isSuccess to see if the script succeeded.	「{0}」では {1} でスクリプトの結果を受け取れません。戻り値は {2} にバインドし、実行の成否は isSuccess で確認してください。	「{0}」에서는 {1}로 스크립트 결과를 받을 수 없습니다. 반환값은 {2}에 연결하고 실행 성공 여부는 isSuccess로 확인하세요.
+「{0}」只编译代码。程序集对象绑定到 rtnAssembly，文件路径绑定到 assemblyPath。	“{0}” only compiles the code. Bind the assembly object to rtnAssembly and the file path to assemblyPath.	「{0}」ではコードのコンパイルのみを行います。アセンブリオブジェクトは rtnAssembly に、ファイルパスは assemblyPath にバインドしてください。	「{0}」에서는 코드만 컴파일합니다. 어셈블리 개체는 rtnAssembly에, 파일 경로는 assemblyPath에 연결하세요.
+「{0}」请将代码填入 {1}，并移除 {2}。	In “{0}”, enter the code in {1} and remove {2}.	「{0}」では {1} にコードを入力し、{2} を削除してください。	「{0}」에서는 {1}에 코드를 입력하고 {2} 항목을 삭제하세요.
+匹配到 {0} 个相关模块	Matching modules · {0}	関連するモジュールが {0} 件見つかりました	관련 모듈 {0}개 찾음
+搜索「{0}」 · {1} 个结果	Search results for “{0}” · {1}	「{0}」の検索結果 · {1} 件	「{0}」 검색 결과 · {1}개
+查阅了 {0}	Reviewed {0}	{0} を確認しました	{0} 확인 완료
+没有找到匹配的模块	No matching modules found	一致するモジュールが見つかりません	일치하는 모듈이 없습니다
+正在搜索模块…	Searching for modules…	モジュールを検索中…	모듈 검색 중…
+正在查阅参数…	Looking up parameters…	パラメーターを確認中…	매개변수 조회 중…
+正在编写步骤…	Writing steps…	ステップを作成中…	단계 작성 중…
+正在生成回复…	Generating a reply…	返信を生成中…	답변 생성 중…
+正在调整方案…	Revising the plan…	提案を修正中…	제안 수정 중…
+正在等待模型响应…	Waiting for the model to respond…	モデルの応答を待っています…	모델 응답 대기 중…
+正在整理方案…	Finalizing the plan…	提案をまとめています…	제안 정리 중…
+正在核对步骤和变量…	Checking steps and variables…	ステップと変数を確認中…	단계와 변수 확인 중…
+正在分析需求…	Analyzing your request…	依頼内容を分析中…	요청 분석 중…
+第 {0} 轮	Round {0}	{0} 回目	{0}번째 시도
+{0} 秒	{0} s	{0} 秒	{0}초
+用时 {0} 秒	Took {0} s	所要時間 {0} 秒	{0}초 소요
+已停止 · {0} 秒	Stopped · {0} s	停止しました · {0} 秒	중지됨 · {0}초
+服务未接受流式请求，已切换为普通响应	The service declined streaming. Switched to a non-streaming response.	サービスがストリーミング要求を受け付けなかったため、通常の応答に切り替えました。	서비스가 스트리밍 요청을 거부하여 일반 응답으로 전환했습니다.
+发现问题 · 第 {0} 步 · {1}	Issue found · Step {0} · {1}	問題を検出 · ステップ {0} · {1}	문제 발견 · 단계 {0} · {1}
+已检查步骤和变量	Checked steps and variables	ステップと変数を確認しました	단계와 변수 확인 완료
+已完成 {0} 次工具调用	Tool calls completed · {0}	ツールの呼び出しが {0} 回完了しました	도구 호출 {0}회 완료
+没有可用的参数说明	No parameter descriptions available	パラメーターの説明はありません	제공된 매개변수 설명이 없습니다
+查看最新进展	View latest progress	最新の進捗を表示	최신 진행 상황 보기
+已中断 · {0} 秒	Interrupted · {0} s	中断しました · {0} 秒	중단됨 · {0}초
+请求失败 · {0} 秒	Request failed · {0} s	リクエスト失敗 · {0} 秒	요청 실패 · {0}초
+已收到部分回复，连接中断，本次没有应用任何更改。	The connection dropped after a partial reply. No changes were applied.	返信の受信中に接続が切れました。変更は適用されていません。	답변을 일부 받은 후 연결이 끊겼습니다. 변경 사항은 적용되지 않았습니다.
+正在接收回复…	Receiving reply…	返信を受信中…	답변 수신 중…
+已读取模块目录	Module catalog loaded	モジュールカタログを読み込みました	모듈 목록 로드 완료
+步骤校验未通过	Step validation failed	ステップの検証に失敗しました	단계 검증 실패
+模块参数	Module parameters	モジュールのパラメーター	모듈 매개변수
+本次请求没有返回完整响应，未改动动作。	The response was incomplete. The action is unchanged.	完全な応答を受信できませんでした。アクションは変更されていません。	응답을 끝까지 받지 못했습니다. 동작은 변경되지 않았습니다.
+正则提取没有「{0}」输出。全部匹配文本用 matches，第一个匹配用 match1。	Regex extraction has no “{0}” output. Use matches for all matches or match1 for the first match.	正規表現抽出に「{0}」という出力はありません。すべての一致には matches、最初の一致には match1 を使います。	정규식 추출에 ‘{0}’ 출력이 없습니다. 모든 일치 항목은 matches에, 첫 번째 항목은 match1에 연결하세요.

@@ -12,12 +12,19 @@
   },
   "scripts": {
     "cli": "node cli.mjs",
+    "linux": "node linux/cli.mjs",
+    "build:linux": "node tools/build-linux.mjs",
+    "test:linux": "node --test test/linux-runtime.test.mjs test/linux-modules.test.mjs",
     "demo": "node tools/demo.mjs",
     "build:agent": "node tools/build-agent.mjs",
     "build:i18n": "node tools/build-i18n.mjs",
     "build:syntax": "node tools/build-syntax.mjs",
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build:web": "node tools/build-web.mjs",
+    "pretest": "node tools/build-web.mjs",
+    "predemo": "node tools/build-web.mjs",
+    "prestart": "node tools/build-web.mjs"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "4.0.120",
@@ -25,6 +32,9 @@
     "ai": "7.1.5",
     "esbuild": "0.27.7",
     "prismjs": "1.30.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rollup": "4.71.0",
     "zod": "4.6.7"
   }
 }

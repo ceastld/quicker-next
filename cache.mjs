@@ -186,21 +186,25 @@ export function snapshot(session) {
   return {
     format: cacheFormat, accountId: session.accountId,
     catalog: { generation, baseline, syncedAt, checkedAt, verifiedAt, version, scenesVersion, items,
-      panels, sceneNames, sceneNameKeys, bodies, bodyBytes, referenceIndex: session.catalog.referenceIndex },
+      panels, sceneNames, sceneNameKeys, bodies, bodyBytes, referenceIndex: session.catalog.referenceIndex,
+      reservedIds: session.catalog.reservedIds },
   };
 }
 
 export function restoredCatalog(session, value) {
   if (value?.format !== cacheFormat || value.accountId !== session.accountId) return null;
   const catalog = value.catalog;
+  if (catalog?.reservedIds !== undefined && !(catalog.reservedIds instanceof Set)) return null;
   if (!catalog?.version || !catalog.scenesVersion || !Number.isFinite(catalog.checkedAt)
       || !Number.isFinite(catalog.verifiedAt) || !Number.isSafeInteger(catalog.bodyBytes)
       || catalog.bodyBytes < 0 || catalog.bodyBytes > maxBodyBytes
       || !['items', 'panels', 'sceneNames', 'sceneNameKeys', 'bodies'].every((key) => catalog[key] instanceof Map)) return null;
-  // 旧设置索引只含 GUID。保留可浏览目录，首次删除前再完整拉取，补齐按名称调用的依赖。
+  // 旧索引可能只有 GUID，或把动态变量和无法解析的链接混在一起。首次删除前再完整拉取。
   if (catalog.referenceIndex instanceof Map) {
     for (const row of catalog.referenceIndex.values()) {
-      if (row?.references !== null && !Array.isArray(row?.nameHashes)) return { ...catalog, referenceIndex: undefined };
+      if (row?.references !== null && (!Array.isArray(row?.nameHashes) || row.dynamic === true)) {
+        return { ...catalog, referenceIndex: undefined };
+      }
     }
   }
   return catalog;

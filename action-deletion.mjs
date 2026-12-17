@@ -6,7 +6,6 @@ import { matchesPanel } from './scenes.mjs';
 
 const unreadable = '无法核实此条目的动作引用，请在 Quicker 桌面端检查。';
 const dependency = '此条目仍引用所选动作，请先解除引用。';
-const uncertain = '此条目动态指定要运行的动作，无法确认引用。';
 const placement = '无法安全清理此处的动作入口，请在 Quicker 桌面端检查。';
 const metadata = '同步信息不完整，请重新拉取云端目录。';
 const empty = '00000000-0000-0000-0000-000000000000';
@@ -142,10 +141,10 @@ export async function planActionDeletion(client, session, ids) {
     if (item.sync?.ReferencedItems) addMatches(outside, aliases, referenceIds(item.sync.ReferencedItems));
     if (item.type !== 11 && item.type !== 14) {
       for (const id of outside) hits.add(id);
-      const { nameHashes, dynamic } = actionNameReferences(root, raw);
+      const { nameHashes, invalidTarget } = actionNameReferences(root, raw);
       addMatches(hits, names, nameHashes);
       if (hits.size) block(item, dependency, hits);
-      else if (dynamic) block(item, uncertain);
+      else if (invalidTarget) block(item, unreadable);
       return;
     }
     if (outside.size) return block(item, dependency, outside);
@@ -164,7 +163,7 @@ export async function planActionDeletion(client, session, ids) {
     addMatches(hits, aliases, index.references);
     addMatches(hits, names, index.nameHashes);
     if (hits.size) block(item, dependency, hits);
-    else if (index.dynamic) block(item, uncertain);
+    else if (index.invalidTarget) block(item, unreadable);
   }
   const settings = [];
   for (const row of referenceIndex.values()) {

@@ -14,6 +14,14 @@
   font-display: block;
 }
 
+/* 字体只在用到对应码点时下载。首页常用图标约 3 KB，其余按需回退到完整字库。 */
+@font-face {
+  font-family: "Workbench Icons Solid";
+  src: url("/assets/fa-home.woff2") format("woff2");
+  unicode-range: U+F1AB,U+F390,U+F007,U+002B,U+F078,U+F0E7,U+F12D,U+F002,U+F07C,U+F56F,U+F1DE,U+F186,U+F185,U+F00C,U+F0C1,U+F2F5,U+F00D,U+F021,U+F15B,U+F00A,U+F120,U+F1B3;
+  font-display: block;
+}
+
 .workspace { min-height: calc(100dvh - var(--topbar-height)); }
 .columns {
   display: grid;
@@ -33,16 +41,18 @@
   align-items: center;
   background: var(--sidebar);
   border-bottom: 1px solid var(--line);
-  padding-right: 9px;
-  min-height: 41px;
+  padding: 0 14px;
+  min-height: 48px;
   flex: none;
 }
+.document-bar:has(#documents:empty) { display: none; }
 #documents {
   display: flex;
   position: relative;
   overflow: auto hidden;
   min-width: 0;
-  height: 41px;
+  height: 46px;
+  align-items: center; gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -55,11 +65,12 @@
   min-width: 106px;
   max-width: 216px;
   padding: 0 5px 0 11px;
-  border-right: 1px solid var(--line);
-  border-top: 2px solid transparent;
+  border: 1px solid transparent; border-radius: 8px; height: 34px;
   color: var(--muted);
 }
-#documents li.active { background: var(--paper); border-top-color: var(--accent); color: var(--ink); }
+#documents li:not(.active):hover { background: var(--hover); color: var(--ink); }
+#documents li.active { background: var(--paper); border-color: var(--line); color: var(--ink); box-shadow: 0 1px 3px var(--shadow-soft); }
+#documents li.active .document-title { font-weight: 600; }
 #documents button { background: transparent; border: 0; color: inherit; }
 #documents .document-tab {
   display: flex;
@@ -102,7 +113,7 @@
   #catalog-resizer { display: none; }
 }
 @media (max-width: 759px) {
-  .document-bar { min-height: 39px; padding: 0 4px; }
+  .document-bar { min-height: 44px; padding: 0 6px; }
   #documents { height: 39px; }
   #documents li { min-width: 86px; max-width: 144px; padding-left: 7px; }
   #documents .document-tab { gap: 5px; font-size: 12px; }
@@ -186,26 +197,38 @@
 .viewer-status { margin-top: 14px; color: var(--muted); }
 #retry-view { margin-top: 8px; }
 .workspace:not(.showing-item) .detail-content {
-  min-height: min(66vh, 680px);
+  min-height: 100%;
   display: grid;
   align-content: center;
-  justify-content: center;
+  justify-items: center;
+  padding: 24px 16px max(24px, 10dvh);
 }
 .workspace:not(.showing-item) .detail-header { padding-bottom: 0; border: 0; }
 .workspace:not(.showing-item) .detail-heading { display: grid; text-align: center; justify-items: center; }
-.workspace:not(.showing-item) .detail-heading::before {
-  content: "";
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-  border: 1px solid var(--accent-line);
-  background:
-    linear-gradient(var(--accent-line), var(--accent-line)) 50% 31% / 16px 2px no-repeat,
-    linear-gradient(var(--accent-line), var(--accent-line)) 50% 49% / 24px 2px no-repeat,
-    linear-gradient(var(--accent-line), var(--accent-line)) 50% 68% / 16px 2px no-repeat,
-    var(--accent-soft);
+.empty-documents { color: var(--icon-accent); }
+.showing-item .empty-documents { display: none; }
+.workspace:not(.showing-item) .detail-heading h2 { font-size: 19px; font-weight: 600; letter-spacing: 0; }
+#editor-start {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px 4px;
+  margin-top: 21px;
+  width: min(320px, 100%);
 }
-.workspace:not(.showing-item) .detail-heading h2 { font-size: 25px; }
+#editor-start .button { font-size: 13px; font-weight: 550; }
+#start-search { width: 100%; gap: 10px; color: var(--muted); box-shadow: 0 2px 6px var(--shadow-soft); }
+#start-search kbd {
+  margin-left: auto; padding: 0 5px; font: 11px/18px var(--mono); color: var(--subtle);
+  border: 1px solid var(--line); border-radius: 4px; background: var(--sidebar);
+}
+@media (pointer: coarse), (max-width: 500px) {
+  #start-search kbd { display: none; }
+}
+@container editor (max-width: 380px) {
+  #start-search kbd { display: none; }
+  #editor-start .button { padding-inline: 8px; white-space: normal; }
+}
 
 .viewer-tabs {
   display: flex;

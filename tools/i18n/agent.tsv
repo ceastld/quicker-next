@@ -12,7 +12,7 @@
 请先打开组合动作或子程序	Open a composite action or subprogram first	先に複合アクションまたはサブプログラムを開いてください	먼저 복합 동작이나 하위 프로그램을 여세요
 配置模型	Set up model	モデルを設定	모델 설정
 配置 OpenAI 兼容接口	Set up an OpenAI-compatible API	OpenAI 互換 API を設定	OpenAI 호환 API 설정
-直连 {0}	Direct to {0}	{0} に直接接続	{0}에 직접 연결
+本机配置	Local settings	ローカル設定	로컬 설정
 需配置支持工具调用的模型	Choose a model that supports tool calls	ツール呼び出し対応モデルを設定してください	도구 호출을 지원하는 모델을 설정하세요
 生成方案	Generate plan	提案を作成	제안 생성
 还要修改什么？	What else would you like to change?	ほかに何を変更しますか？	무엇을 더 수정할까요?

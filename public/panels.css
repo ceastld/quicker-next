@@ -8,7 +8,7 @@
   .topbar .quick-open { min-width: 32px; }
 }
 @media (max-width: 400px) {
-  .topbar .quick-field input:not(:focus)::placeholder { color: transparent; }
+  .topbar .quick-field input:not(:focus) { text-overflow: ellipsis; }
   .topbar #new-document > :first-child { display: none; }
 }
 #show-login, .topbar .account { margin-left: 0; flex-shrink: 0; }

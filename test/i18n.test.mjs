@@ -1,3 +1,4 @@
+import { renderShell } from '../tools/build-web.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -24,10 +25,15 @@ function serve(t) {
 test('四语共用词条，页面和全部目录显示字段都有本地化资源', async () => {
   assert.deepEqual(Object.keys(languages), supported);
   const required = new Set(['步骤 {0} · {1}', '当前流程', '选中的步骤', '移除上下文', '发送', '重新选择']);
-  const html = await read('index.html');
+  const html = await renderShell();
   assert.doesNotMatch(html, /WandMagic|agent-modes|agent-examples/);
   for (const [, body, attr] of html.matchAll(/>([^<]+)<|(?:title|placeholder|aria-label)="([^"]+)"/g)) {
-    required.add((body ?? attr).trim());
+    const key = (body ?? attr).trim();
+    // 语言名称按各自的原文展示，菜单标题由多个译文拼接。
+    if (Object.values(languages).includes(key)) continue;
+    if (key.startsWith('语言 · ')) required.add('语言');
+    else if (key.startsWith('主题 · ')) required.add('主题');
+    else required.add(key);
   }
   for (const entry of Object.values(catalog)) {
     required.add(entry.name);
@@ -48,6 +54,21 @@ test('四语共用词条，页面和全部目录显示字段都有本地化资�
     assert.deepEqual(missing, [], lang);
     for (const value of Object.values(messages)) {
       assert.doesNotMatch(value, /quicker automation software|界面文案|自動化ソフトウェアのインターフェース|인터페이스 문구/i);
+    }
+  }
+});
+
+test('模型来源和账号提示不包含部署地点、转发方式或主机地址', async (ctx) => {
+  serve(ctx);
+  const source = await read('agent.js');
+  const disclosure = source.match(/const disclosure = ([^;]+);/)?.[1];
+  assert.match(disclosure, /t\('Alinko 账号'\).*t\('本机配置'\)/s);
+  assert.doesNotMatch(disclosure, /\.host|baseURL/);
+  for (const lang of supported) {
+    await setLocale(lang);
+    for (const key of ['Alinko 账号', '本机配置', '按服务商要求保留 /v1 等路径。对话和相关动作内容会发送给所选模型服务。', '配置保存在已关联的 Alinko 账号下，密钥加密保存。对话和相关动作内容会发送给 PingStream。']) {
+      if (lang !== 'zh-CN') assert.ok(bundles[lang][key]);
+      assert.doesNotMatch(t(key), /https?:\/\/|宁波|Ningbo|寧波|닝보|服务器|转发|server|relay|サーバー|서버/i);
     }
   }
 });

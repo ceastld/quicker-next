@@ -118,7 +118,7 @@ test('只读设置引用索引，外置设置不走正文缓存，预览中不�
   assert.doesNotMatch(JSON.stringify(preview), /settings-content|external-settings|quickRun|private-name/);
 });
 
-test('内联和外置设置均阻止按名称运行、链接及动态调用，不匹配普通文本或暴露设置名', async () => {
+test('内联和外置设置仍拦截明确的名称和链接，未指向目标的动态调用不阻断或暴露设置名', async () => {
   for (const external of [false, true]) {
     const { put, plan } = fixture();
     const target = put(1, {}, { title: '发送' });
@@ -136,8 +136,7 @@ test('内联和外置设置均阻止按名称运行、链接及动态调用，�
     const { preview, writes } = await plan(target.id);
     assert.deepEqual(writes, []);
     assert.deepEqual(preview.blockers.map((b) => [b.id, b.ids]),
-      [[hotkey.id, [target.id]], [link.id, [target.id]], [dynamic.id, []]]);
-    assert.match(preview.blockers[2].reason, /动态/);
+      [[hotkey.id, [target.id]], [link.id, [target.id]]]);
     assert.doesNotMatch(JSON.stringify(preview.blockers), /发送|private-|nameHashes/);
     if (!external) assert.doesNotMatch(JSON.stringify([hotkey, link, dynamic]), /发送|private-/);
   }
@@ -154,17 +153,52 @@ test('外置公共设置列表可查 ID，索引或引用元数据异常时阻�
   assert.deepEqual((await plan(target.id)).preview.blockers.map((row) => row.id), [invalid.id, external.id, bad.id]);
 });
 
-test('动态调用、未来面板、异常动作页、未知设置和不可读正文均拦截删除', async () => {
+test('链接的变量、包装名称和损坏数据分别处理，文字参数不视为动作名', async () => {
+  const { put, plan } = fixture();
+  const target = put(1, {}, { title: '灵感剪贴板' });
+  const link = (data) => put(1, { operationType: 'Quicker.LinkAction', operationPayload: { data } });
+  link({ varKey: '动作' });
+  link({ value: '$$动作{名称}' });
+  link({ value: '$=Lookup("灵感剪贴板")' });
+  put(3, { actionId: { varKey: '灵感剪贴板' } });
+  assert.deepEqual((await plan(target.id)).preview.blockers, []);
+  const named = link({ Value: '灵感剪贴板?参数' });
+  const broken = [link(''), link({ value: 123 }), link({ unknown: true })];
+  const { preview } = await plan(target.id);
+  assert.deepEqual(preview.blockers.map((b) => [b.id, b.ids]), [
+    [named.id, [target.id]], ...broken.map(({ id }) => [id, []]),
+  ]);
+  assert.ok(preview.blockers.slice(1).every(({ reason }) => reason.includes('无法核实')));
+});
+
+test('动态调用和真实引用共存时仍拦截具体命中的动作，旧设置索引兼容', async () => {
+  const { put, plan } = fixture();
+  const first = put(1, {}, { title: '灵感剪贴板' });
+  const second = put(1, {}, { title: '工具箱' });
+  const dynamic = { stepRunnerKey: 'sys:runAction', inputParams: { actionId: { varKey: '目标动作' } } };
+  const named = put(2, { steps: [dynamic, { inputParams: { actionId: { value: '灵感剪贴板?测试' } } }] });
+  const indexed = put(3, { steps: [dynamic] }, { references: [second.id] });
+  const referenced = put(1, { steps: [dynamic] }, { sync: { ReferencedItems: JSON.stringify([first.id]) } });
+  const expression = put(1, { actionId: { value: '$=Choose("' + second.id + '")' } });
+  put(12, null, { references: [], nameHashes: [], dynamic: true });
+  const setting = put(13, null, { references: [second.id], nameHashes: [], dynamic: true });
+  const { preview } = await plan(first.id, second.id);
+  assert.deepEqual(preview.blockers.map(({ id, ids }) => [id, ids]), [
+    [setting.id, [second.id]], [named.id, [first.id]], [indexed.id, [second.id]],
+    [referenced.id, [first.id]], [expression.id, [second.id]],
+  ]);
+});
+
+test('未来面板、异常动作页、未知设置和不可读正文仍拦截删除', async () => {
   const { put, plan } = fixture();
   const target = put(1, {});
-  put(1, { operationPayload: { steps: [{ inputParams: { actionId: { varKey: '动态' } } }] } });
   put(14, { sceneExe: 'app', schemaVersion: 3, entries: [{ actionId: target.id }] }, { logicalId: 'panel:app' });
   put(11, { actionRecords: [target.id, { unknown: true }] });
   put(11, { actionRecords: [target.id], anotherReference: target.id });
   put(3, '{');
   put(12, null, { references: null });
   const { preview, writes } = await plan(target.id);
-  assert.equal(preview.blockers.length, 6);
+  assert.equal(preview.blockers.length, 5);
   assert.deepEqual(writes, []);
 });
 

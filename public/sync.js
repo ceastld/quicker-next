@@ -5,6 +5,17 @@ export function cloudKey(item) {
   return item.key + '@' + (item.etag || item.revision);
 }
 
+// 「云端详情」会暂停编辑器。此时只把正在查看的同一版云端标签视作当前页。
+export function closeDestination({ documents, active, selected, sceneTab }, session) {
+  const current = active ?? (selected && documents.get(cloudKey(selected)));
+  if (current !== session) return null;
+  const tabs = [...documents.values()];
+  const index = tabs.indexOf(session);
+  const adjacent = tabs[index + 1] ?? tabs[index - 1];
+  if (adjacent) return { view: 'document', session: adjacent };
+  return { view: sceneTab ? 'scenes' : 'empty' };
+}
+
 // 保留未变摘要的对象身份。编辑器、正在准备的发布和侧栏都依赖这个身份。
 export function mergeCatalog(current, result) {
   const changed = new Set();

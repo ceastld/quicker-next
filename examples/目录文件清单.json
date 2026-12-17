@@ -1,0 +1,69 @@
+{
+  "id": "7e44d71d-33d7-48d3-9df6-cea91a693752",
+  "operationType": "xAction",
+  "presentation": {
+    "title": "目录文件清单",
+    "description": "按文件名筛选目录顶层文件，返回带字节数和 SHA-256 的 CSV 文本。"
+  },
+  "operationPayload": {
+    "payloadType": "xAction",
+    "variables": [
+      { "key": "目录", "type": 0, "isInput": true, "defaultValue": "examples" },
+      { "key": "筛选", "type": 0, "isInput": true, "defaultValue": "*.json" },
+      { "key": "文件列表", "type": 4 },
+      { "key": "当前文件", "type": 0 },
+      { "key": "记录", "type": 10 },
+      { "key": "表格", "type": 13 },
+      { "key": "数量", "type": 12, "isOutput": true },
+      { "key": "清单", "type": 0, "isOutput": true }
+    ],
+    "steps": [
+      {
+        "stepRunnerKey": "sys:fileoperation",
+        "inputParams": {
+          "type": { "value": "enumFiles" },
+          "path": { "varKey": "目录" },
+          "searchPattern": { "varKey": "筛选" }
+        },
+        "outputParams": { "files": "文件列表" }
+      },
+      {
+        "stepRunnerKey": "sys:each",
+        "inputParams": { "input": { "varKey": "文件列表" } },
+        "outputParams": { "item": "当前文件" },
+        "ifSteps": [
+          {
+            "stepRunnerKey": "sys:pathextraction",
+            "inputParams": { "path": { "varKey": "当前文件" } },
+            "outputParams": { "name": "记录.文件名" }
+          },
+          {
+            "stepRunnerKey": "sys:checkpathexists",
+            "inputParams": { "path": { "varKey": "当前文件" } },
+            "outputParams": { "fileLength": "记录.字节数", "sha256hash": "记录.SHA256" }
+          },
+          {
+            "stepRunnerKey": "sys:tableoperation",
+            "inputParams": {
+              "type": { "value": "addRow" },
+              "table": { "varKey": "表格" },
+              "rowData": { "varKey": "记录" }
+            },
+            "outputParams": {}
+          }
+        ]
+      },
+      {
+        "stepRunnerKey": "sys:tableoperation",
+        "inputParams": { "type": { "value": "export_text" }, "table": { "varKey": "表格" } },
+        "outputParams": { "rowCount": "数量", "csvExportData": "清单" }
+      },
+      {
+        "stepRunnerKey": "sys:stop",
+        "inputParams": { "return": { "varKey": "清单" } },
+        "outputParams": {}
+      }
+    ],
+    "subPrograms": []
+  }
+}

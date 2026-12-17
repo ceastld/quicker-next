@@ -22,3 +22,6 @@ secrets/
 /share.json
 /update.json
 /progress.json
+
+/public/dist/
+/output/web/

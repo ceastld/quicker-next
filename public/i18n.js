@@ -1,3 +1,4 @@
+import { asset } from './assets.js';
 // 只有显式标为界面资源的字符串才查表。脚本、用户文档、表单值和模型答复原样保留。
 export const languages = Object.freeze({ 'zh-CN': '简体中文', en: 'English', ja: '日本語', ko: '한국어' });
 const preference = 'quicker.layout.language';
@@ -33,7 +34,7 @@ export async function setLocale(code, persist = false) {
   if (code !== current) {
     let next = {};
     if (code !== 'zh-CN') {
-      const reply = await fetch('/assets/locale-' + code + '.json', { credentials: 'omit' });
+      const reply = await fetch(asset('locale-' + code + '.json'), { credentials: 'omit' });
       if (!reply.ok) throw new Error(t('语言包加载失败，请重试。'));
       next = await reply.json();
     }

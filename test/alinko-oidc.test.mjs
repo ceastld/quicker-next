@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createAlinkoOidc } from '../alinko-oidc.mjs';
 
 const origin = 'https://studio.example';
-const issuer = 'https://account.example.test';
+const issuer = 'https://account.alinko.cc';
 const clientId = 'test-client';
 const clientSecret = 'mock-client-secret';
 const access = 'mock-access-token';
@@ -20,7 +20,7 @@ function fixture({ header, claims, keys, user, token, tamper = false, respond } 
   const calls = [];
   let nonce;
   const client = createAlinkoOidc({
-    origin, clientId, clientSecret, issuer,
+    origin, clientId, clientSecret,
     fetcher: async (url, options) => {
       calls.push({ url, options });
       if (respond) return respond(url, options);
@@ -51,13 +51,6 @@ function fixture({ header, claims, keys, user, token, tamper = false, respond } 
   }
   return { client, begin, calls };
 }
-
-test('发行方必须是部署时显式配置的 HTTPS 源', () => {
-  for (const value of [undefined, '', 'http://example.test', issuer + '/', issuer + '?x', issuer + '#x',
-    issuer + '/path', 'https://user:password@example.test']) {
-    assert.throws(() => createAlinkoOidc({ origin, clientId, clientSecret, issuer: value }), /配置无效/);
-  }
-});
 
 test('固定 Alinko 授权码流程，S256、签名和 UserInfo 一致后仅返回唯一 ID 与显示名', async () => {
   const { begin, calls } = fixture();

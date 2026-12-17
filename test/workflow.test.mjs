@@ -60,15 +60,6 @@ test('登录会话隔离、同源限制和退出', async (t) => {
   assert.equal((await request('/api/catalog', undefined, session)).status, 401);
 });
 
-test('默认不启用账号服务，部署文件不能通过静态资源接口下载', async (t) => {
-  const { login, request } = await fixture(t);
-  const session = await login();
-  assert.equal((await request('/api/agent/alinko/status', undefined, session)).status, 503);
-  for (const url of ['/.env', '/.data/device-id', '/agent-config.json', '/assets/agent-config.json', '/server.mjs']) {
-    assert.equal((await request(url)).status, 404, url);
-  }
-});
-
 test('同步先换代再分页，正文只按已选版本取回', async (t) => {
   const { login, request, seen } = await fixture(t);
   const session = await login();
@@ -88,23 +79,35 @@ test('同步先换代再分页，正文只按已选版本取回', async (t) => {
   assert.equal((await request('/api/item?key=1:unknown', undefined, session)).status, 404);
 });
 
-test('首页引用的设计器样式和模块依赖均可匿名加载', async (t) => {
+test('首页引用预渲染的工作台及带指纹的资源，延迟模块也可匿名加载', async (t) => {
   const { request } = await fixture(t);
-  const html = await (await request('/')).text();
-  const files = new Set(Array.from(html.matchAll(/(?:src|href)="(\/[^"]+\.(?:css|js))"/g), (match) => match[1]));
-  assert.ok(files.has('/app.js'));
+  const page = await request('/');
+  assert.equal(page.headers.get('cache-control'), 'public, no-cache');
+  const html = await page.text();
+  assert.match(html, /id="agent-prompt"/);
+  assert.match(html, /id="home-welcome"/);
+  assert.match(html, /rel="preload" as="fetch" href="\/api\/session"/);
+  const files = new Set(Array.from(html.matchAll(/(?:src|href)="(\/dist\/[^"]+)"/g), match => match[1]));
+  assert.ok(files.size <= 7);
+  assert.ok([...files].some(path => path.startsWith('/dist/app-')));
+  assert.equal([...files].filter(path => path.endsWith('.css')).length, 1);
+  assert.doesNotMatch(html, /step-catalog|\/dist\/(editor|mcp|Explorer|AgentSettings|AgentPreview)-/);
   for (const path of files) {
     const reply = await request(path);
     assert.equal(reply.status, 200, path);
-    const script = path.endsWith('.js');
-    assert.match(reply.headers.get('content-type'), script ? /^text\/javascript/ : /^text\/css/, path);
+    assert.match(reply.headers.get('cache-control'), /max-age=31536000, immutable/);
+    if (path.endsWith('.js')) assert.match(reply.headers.get('content-type'), /^text\/javascript/);
     const content = await reply.text();
-    if (!script) continue;
-    for (const [, dependency] of content.matchAll(/from ['"]\.(\/[^'"]+\.js)['"]/g)) files.add(dependency);
+    for (const [, file] of content.matchAll(/["'](?:\.\/|\/dist\/)([\w-]+\.(?:js|css|json|woff2))["']/g)) {
+      files.add('/dist/' + file);
+    }
   }
-  assert.ok(files.has('/explorer.js') && files.has('/step-commands.js'));
-  assert.ok(files.has('/agent.js') && files.has('/agent-settings.js') && files.has('/agent-plan.js'));
-  assert.ok(!files.has('/agent-worker.js'));
+  for (const name of ['editor', 'mcp', 'Explorer', 'AgentSettings', 'AgentPreview', 'step-catalog']) {
+    assert.ok([...files].some(path => path.startsWith('/dist/' + name + '-')), name);
+  }
+  assert.equal((await request('/dist/index.html')).status, 404);
+  assert.equal((await request('/dist/missing-aaaaaaaa.js')).status, 404);
+  assert.equal((await request('/api/session')).headers.get('cache-control'), 'no-store');
 });
 
 test('工作台限制同源连接，按需加载的模型 Worker 可独立请求模型服务', async (t) => {

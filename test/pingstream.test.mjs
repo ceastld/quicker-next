@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { writeAction } from '../agent/engine.mjs';
 import { relayPingStream } from '../pingstream.mjs';
 
 const origin = 'https://studio.example';
-const modelOrigin = 'https://models.example.test';
 const models = '/api/agent/pingstream/models';
 const messages = '/api/agent/pingstream/messages';
 const model = 'claude-sonnet-4-6';
@@ -30,15 +32,22 @@ const answer = {
 // 只走内存中的请求流，所有测试均注入模拟上游。
 async function relay({
   path = models, url = path, method = 'POST', body = {}, raw = JSON.stringify(body), headers,
-  credentials = { apiKey, model, modelOrigin }, response = new EventEmitter(),
-  fetcher = async () => Response.json({ data: [{ id: model }] }),
+  credentials = { apiKey, model }, response = new EventEmitter(),
+  fetcher = async () => Response.json({ data: [{ id: model }] }), onWrite,
 } = {}) {
   const request = Object.assign(Readable.from([Buffer.from(raw)]), {
     method, url, headers: { origin, host: 'studio.example', 'content-type': 'application/json', ...headers },
   });
   const result = { calls: [] };
   response.writeHead = (status, output) => Object.assign(result, { status, headers: output });
-  response.end = (json) => { result.body = JSON.parse(json); };
+  response.write = (chunk) => {
+    result.sse = (result.sse ?? '') + chunk;
+    return onWrite?.(chunk);
+  };
+  response.end = (chunk) => {
+    if (result.sse !== undefined) result.sse += chunk ?? '';
+    else result.body = JSON.parse(chunk);
+  };
   await relayPingStream(request, response, path, origin, credentials, (endpoint, options) => {
     result.calls.push({ endpoint, options });
     return fetcher(endpoint, options);
@@ -61,7 +70,7 @@ test('模型列表仅使用服务器解密的凭据，过滤非 Claude、非法 
   assert.deepEqual(headers, { 'Content-Type': 'application/json; charset=utf-8' });
   assert.equal(calls.length, 1);
   const [{ endpoint, options }] = calls;
-  assert.equal(endpoint, modelOrigin + '/v1/models');
+  assert.equal(endpoint, 'https://api.pingstream.online/v1/models');
   assert.equal(options.method, 'GET');
   assert.equal(options.body, undefined);
   assert.equal(options.credentials, 'omit');
@@ -77,7 +86,7 @@ test('消息仅向固定接口转发本账号的文本和工具交互，清理�
   assert.equal(status, 200);
   assert.deepEqual(body, answer);
   const [{ endpoint, options }] = calls;
-  assert.equal(endpoint, modelOrigin + '/v1/messages');
+  assert.equal(endpoint, 'https://api.pingstream.online/v1/messages');
   assert.equal(options.method, 'POST');
   assert.equal(options.redirect, 'error');
   assert.equal(options.signal.aborted, false);
@@ -153,9 +162,6 @@ test('拒绝非同源、替代路径、客户端提供的凭据和配置、错�
     [{ method: 'GET' }, 405], [{ path: models + '/extra' }, 404], [{ url: models + '?url=elsewhere' }, 404],
     [{ headers: { origin: 'https://other.example' } }, 403], [{ headers: { host: 'other.example' } }, 403],
     [{ credentials: null, headers: { authorization: 'Bearer browser' } }, 401],
-    [{ credentials: { apiKey, model } }, 503],
-    [{ credentials: { apiKey, model, modelOrigin: 'http://models.example.test' } }, 503],
-    [{ credentials: { apiKey, model, modelOrigin: modelOrigin + '/path' } }, 503],
     [{ credentials: { apiKey: 'value\nInjected: header' } }, 401],
     [{ headers: { 'content-type': 'text/plain' } }, 415], [{ headers: { 'content-encoding': 'gzip' } }, 415],
     [{ raw: '{' }, 400], [{ body: [] }, 400], [{ body: { baseURL: 'https://other.example' } }, 400],
@@ -168,12 +174,14 @@ test('拒绝非同源、替代路径、客户端提供的凭据和配置、错�
   }
 });
 
-test('拒绝切换账号配置模型、流式、非本地工具、远程内容块和嵌套的工具结果附件', async () => {
+test('拒绝切换账号配置模型、非法流式标志、非本地工具、远程内容块和嵌套的工具结果附件', async () => {
   const file = { type: 'document', source: { type: 'url', url: 'https://other.example' } };
   for (const change of [
-    { model: 'claude-haiku-4-5' }, { model: 'claude-/bad' }, { stream: true }, { max_tokens: 8193 },
+    { model: 'claude-haiku-4-5' }, { model: 'claude-/bad' }, { stream: 'true' }, { stream: 1 }, { max_tokens: 8193 },
     { url: 'https://other.example' }, { mcp_servers: [] }, { tools: [] }, { tools: [...tools, { type: 'web_search' }] },
     { tools: [{ ...tools[0], type: 'web_search' }, ...tools.slice(1)] },
+    { tools: [{ ...tools[0], eager_input_streaming: true }, ...tools.slice(1)] },
+    { stream: true, tools: [{ ...tools[0], eager_input_streaming: 'true' }, ...tools.slice(1)] },
     { tools: [{ ...tools[0], input_schema: { type: 'object', $ref: file.source.url } }, ...tools.slice(1)] },
     { messages: [{ role: 'user', content: [file] }] },
     { messages: [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: use.id, content: [file] }] }] },
@@ -225,4 +233,232 @@ test('并发满时不访问上游，断开连接后取消上游并释放名额',
     await Promise.all(pending);
   }
   assert.equal((await relay()).status, 200);
+});
+
+const begin = { type: 'message_start', message: { ...answer, content: [], stop_reason: null,
+  usage: { input_tokens: 7, output_tokens: 0, trace: 'private-usage' }, trace: 'private-message' } };
+const start = (index, content_block = { type: 'text', text: '' }) => ({ type: 'content_block_start', index, content_block });
+const delta = (index, text) => ({ type: 'content_block_delta', index, delta: { type: 'text_delta', text } });
+const partial = (index, partial_json) => ({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json } });
+const end = (index) => ({ type: 'content_block_stop', index });
+const finish = (stop_reason = 'end_turn') => ({ type: 'message_delta',
+  delta: { stop_reason, stop_sequence: 'private-stop' }, usage: { output_tokens: 13, trace: 'private-usage' } });
+const stop = { type: 'message_stop' };
+const frame = (event) => 'event: ' + event.type + '\r\ndata: ' + JSON.stringify(event) + '\r\n\r\n';
+const sseResponse = (body) => new Response(body, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+const streaming = (body, options) => relay({ path: messages, body: { ...input, stream: true },
+  fetcher: async () => sseResponse(Array.isArray(body) ? body.map(frame).join('') : body), ...options });
+const eventsOf = (sse) => sse.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)));
+
+async function sdkParts(sse) {
+  const provider = createAnthropic({ authToken: 'mock', baseURL: 'https://sdk.example.invalid/v1',
+    fetch: async () => sseResponse(sse) });
+  const { stream } = await provider(model).doStream({ prompt: [input.messages[0]] });
+  return Array.fromAsync(stream);
+}
+
+test('PingStream 普通对话保留多轮文本和流式返回，未启用工具时不接受工具调用', async () => {
+  const user = { role: 'user', content: '怎么用？' };
+  const assistant = { role: 'assistant', content: [{ type: 'text', text: '先打开设置。' }] };
+  const chat = { model, system: input.system, max_tokens: 4096, messages: [user, assistant, user] };
+  const reply = { ...answer, content: [{ type: 'text', text: '选择模型。' }], stop_reason: 'end_turn' };
+  const r = await relay({ path: messages, body: chat, fetcher: () => Response.json(reply) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(JSON.parse(r.calls[0].options.body), chat);
+  assert.deepEqual(r.body, reply);
+  const options = { body: { ...chat, stream: true } };
+  const live = await streaming([begin, start(0), delta(0, '选择模型。'), end(0), finish(), stop], options);
+  assert.match(live.sse, /选择模型。/);
+  assert.match(live.sse, /message_stop/);
+
+  for (const change of [
+    { messages: [assistant] }, { messages: [user, assistant] }, { messages: [user, user, user] },
+    { messages: input.messages }, { messages: [input.messages[2]] }, { system: [use] },
+    { messages: [user, { ...assistant, content: [use] }, user] },
+    { tool_choice: { type: 'auto' } }, { tools: [] }, { model: 'claude-other' }, { max_tokens: 8193 },
+  ]) {
+    const denied = await relay({ path: messages, body: { ...chat, ...change } });
+    assert.equal(denied.status, 400);
+    assert.equal(denied.calls.length, 0);
+  }
+  for (const invalid of [answer, { ...reply, stop_reason: 'tool_use' }]) {
+    const denied = await relay({ path: messages, body: chat, fetcher: () => Response.json(invalid) });
+    assert.equal(denied.status, 502);
+  }
+  const denied = await streaming([begin, start(0, use)], options);
+  assert.match(denied.sse, /event: error/);
+  assert.doesNotMatch(denied.sse, /searchModules|message_stop/);
+});
+
+test('上游仍在生成时即转发 UTF-8 增量，跳过推理和元数据，工具参数按块送入真实 SDK', { timeout: 5000 }, async () => {
+  let controller;
+  const source = new ReadableStream({ start(c) { controller = c; } });
+  const first = Promise.withResolvers();
+  const result = streaming(source, { onWrite(chunk) { if (chunk.includes('你好')) first.resolve(); } });
+  const prefix = ': private-comment\r\n\r\n' + [
+    begin, { type: 'ping', trace: 'private-ping' },
+    start(0, { type: 'thinking', thinking: 'private-thought' }),
+    { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'private-analysis' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'private-signature' } },
+    end(0), start(1), { ...delta(1, '你好'), trace: 'private-text' },
+  ].map(frame).join('');
+  // 刻意把中文字符和 CRLF 拆散，后半段必须在收到第一条增量后才送出。
+  for (const byte of Buffer.from(prefix)) controller.enqueue(Uint8Array.of(byte));
+  await first.promise;
+  controller.enqueue(Buffer.from([
+    delta(1, '，世界'), end(1), start(2, { ...use, input: {}, trace: 'private-tool' }),
+    partial(2, '{"query":'), partial(2, '"通知"}'), end(2), finish('tool_use'), stop,
+  ].map(frame).join('').replaceAll('\r\n', '\n')));
+  controller.close();
+  const { status, sse, calls, headers } = await result;
+  assert.equal(status, 200);
+  assert.equal(headers['X-Accel-Buffering'], 'no');
+  assert.match(headers['Content-Type'], /^text\/event-stream/);
+  assert.equal(JSON.parse(calls[0].options.body).stream, true);
+  assert.equal(calls[0].options.headers.Accept, 'text/event-stream');
+  assert.doesNotMatch(sse, /private-|thinking|signature|trace/);
+  const events = eventsOf(sse);
+  assert.deepEqual(events.filter((e) => e.type === 'content_block_start').map((e) => e.index), [0, 1]);
+  assert.deepEqual(events.filter((e) => e.delta?.partial_json).map((e) => e.delta.partial_json), ['{"query":', '"通知"}']);
+  assert.deepEqual(events.at(-2).usage, { output_tokens: 13 });
+  const parts = await sdkParts(sse);
+  assert.deepEqual(parts.filter((p) => p.type === 'text-delta').map((p) => p.delta), ['你好', '，世界']);
+  const call = parts.find((p) => p.type === 'tool-call');
+  assert.equal(call.toolName, use.name);
+  assert.deepEqual(JSON.parse(call.input), use.input);
+  assert.equal(parts.at(-1).finishReason.unified, 'tool-calls');
+});
+
+test('上游返回 JSON 时只将已校验的正文与工具调用转换成标准 SSE', async () => {
+  const json = { ...answer, content: [{ type: 'thinking', thinking: apiKey },
+    { type: 'text', text: '查询中', trace: apiKey }, use], trace: apiKey };
+  const { status, sse } = await streaming(null, { fetcher: async () => Response.json(json) });
+  assert.equal(status, 200);
+  assert.ok(!sse.includes(apiKey));
+  const parts = await sdkParts(sse);
+  assert.equal(parts.find((p) => p.type === 'text-delta').delta, '查询中');
+  assert.deepEqual(JSON.parse(parts.find((p) => p.type === 'tool-call').input), use.input);
+  assert.equal(parts.at(-1).type, 'finish');
+  for (const status of [400, 422, 429, 500]) {
+    const denied = await streaming(null, { fetcher: async () => Response.json({ message: apiKey }, { status }) });
+    assert.equal(denied.status, status);
+    assert.equal(denied.sse, undefined);
+    assert.ok(!JSON.stringify(denied.body).includes(apiKey));
+  }
+});
+
+test('流中断、乱序、错误事件和非法工具参数均终止为通用错误，不向 SDK 发送成功结束标记', async () => {
+  const text = [begin, start(0), delta(0, '部分文字')];
+  const tool = start(0, { ...use, input: {} });
+  for (const body of [
+    [...text, end(0), finish()], [...text, end(0), stop], [...text, finish(), stop],
+    [...text, { type: 'error', error: { type: 'upstream', message: apiKey } }, end(0), finish(), stop],
+    [begin, start(1)], [begin, tool, delta(0, 'private-mismatch')],
+    [begin, tool, partial(0, '{"query":'), end(0), finish('tool_use'), stop],
+    [begin, start(0, { ...use, name: 'remoteTool' })], [begin, start(0, { type: 'server_tool_use' })],
+    [begin, start(0), delta(0, '<thi'), delta(0, 'nk>private-mismatch</think>')],
+    [begin, start(0), partial(0, 'private-mismatch')], frame(begin) + 'event: error\ndata: {}\n\n',
+    frame(begin) + 'data: malformed\n\n',
+  ]) {
+    const { sse } = await streaming(body);
+    const events = eventsOf(sse);
+    assert.equal(events.at(-1).type, 'error');
+    assert.equal(events.at(-1).error.message, 'PingStream 请求失败。');
+    assert.ok(!sse.includes(apiKey));
+    assert.doesNotMatch(sse, /message_stop|message_delta|remoteTool|private-mismatch|malformed/);
+  }
+  const parts = await sdkParts((await streaming(text)).sse);
+  assert.ok(parts.some((p) => p.type === 'error'));
+  assert.ok(!parts.some((p) => p.type === 'finish'));
+});
+
+test('流式响应严格遵循本轮开放的工具名和总大小限制，跨块凭据不可回传', async () => {
+  const restricted = { ...input, tools: [tools[2]], stream: true };
+  const denied = await streaming([begin, start(0, use)], { body: restricted });
+  assert.match(denied.sse, /event: error/);
+  assert.doesNotMatch(denied.sse, /searchModules/);
+  const fallback = await streaming(null, { body: restricted, fetcher: () => Response.json(answer) });
+  assert.equal(fallback.status, 502);
+  const oversized = await streaming('data: ' + 'a'.repeat(2_000_001));
+  assert.equal(oversized.status, 502);
+  for (const events of [
+    [begin, start(0), delta(0, 'prefix sk-test-'), delta(0, 'server-only')],
+    [begin, start(0, { ...use, input: {} }), partial(0, '{"query":"sk-te'), partial(0, 'st-server-only"}')],
+    [begin, start(0, { ...use, input: {} }), partial(0, '{"query":"\\u0073k-test-server-only"}'), end(0)],
+  ]) {
+    const { sse } = await streaming(events);
+    assert.match(sse, /event: error/);
+    assert.doesNotMatch(sse, /sk-te|server-only|message_stop/);
+  }
+});
+
+test('下游写入缓慢时等待 drain，上游超时或读流异常不回传内部错误', { timeout: 3000 }, async () => {
+  const response = new EventEmitter();
+  const first = Promise.withResolvers();
+  let count = 0;
+  const running = streaming([begin, start(0), delta(0, '可见'), end(0), finish(), stop], {
+    response, onWrite() { if (++count === 1) { first.resolve(); return false; } },
+  });
+  await first.promise;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(count, 1);
+  response.emit('drain');
+  assert.equal(eventsOf((await running).sse).at(-1).type, 'message_stop');
+  const failure = await streaming(null, { fetcher: () => { throw new DOMException(apiKey, 'TimeoutError'); } });
+  assert.equal(failure.status, 504);
+  assert.ok(!JSON.stringify(failure.body).includes(apiKey));
+  let controller;
+  const source = new ReadableStream({ start(c) { controller = c; c.enqueue(Buffer.from(frame(begin))); } });
+  const broken = await streaming(source, { onWrite() { controller.error(new Error(apiKey)); } });
+  assert.equal(eventsOf(broken.sse).at(-1).type, 'error');
+  assert.ok(!broken.sse.includes(apiKey));
+});
+
+test('客户端在 SSE 期间断开后取消正在读取的上游', { timeout: 3000 }, async () => {
+  const response = new EventEmitter();
+  const cancelled = Promise.withResolvers();
+  const source = new ReadableStream({
+    start(controller) { controller.enqueue(Buffer.from(frame(begin))); },
+    cancel() { cancelled.resolve(); },
+  });
+  const { calls, sse } = await streaming(source, {
+    response, onWrite() { response.destroyed = true; response.emit('close'); },
+  });
+  await cancelled.promise;
+  assert.equal(calls[0].options.signal.aborted, true);
+  assert.doesNotMatch(sse, /message_stop|event: error/);
+});
+
+test('真实工具循环仅在首轮 HTTP 400/422 时回退，工具块完成后断流也不应用或重放', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
+  const config = { provider: 'pingstream', model, sessionTag: 'a'.repeat(22), baseURL: 'https://api.pingstream.online' };
+  const tool = { ...use, name: 'proposeAction', input: { operation: 'new', title: '提醒',
+    steps: [{ runner: 'sys:notify', inputs: { msg: 'OK' } }] } };
+  for (const scenario of ['stream', 'truncated', 400, 422, 503]) {
+    const calls = [];
+    const fetcher = async (path, options) => {
+      assert.equal(path, messages);
+      const result = await relay({ path, body: JSON.parse(options.body), fetcher: (_, init) => {
+        const request = JSON.parse(init.body);
+        const streaming = request.stream === true;
+        calls.push(streaming);
+        if (!streaming) return Response.json({ ...answer, content: [tool] });
+        if (typeof scenario === 'number') return Response.json({ error: apiKey }, { status: scenario });
+        const current = scenario === 'stream' && calls.length <= 4
+          ? { ...use, id: 'toolu_lookup_' + calls.length, name: 'describeModules', input: { keys: ['sys:notify'] } }
+          : tool;
+        if (calls.length === 5) assert.deepEqual(request.tools.map((t) => t.name), ['proposeAction']);
+        const events = [begin, start(0, { ...current, input: {} }), partial(0, JSON.stringify(current.input)),
+          end(0), finish('tool_use')];
+        return sseResponse([...events, ...(scenario === 'stream' ? [stop] : [])].map(frame).join(''));
+      } });
+      return new Response(result.sse ?? JSON.stringify(result.body), { status: result.status, headers: result.headers });
+    };
+    const run = writeAction({ config, catalog, mode: 'auto', allowedModes: ['new'], context: { variables: [] },
+      prompt: '显示通知', streaming: true }, { fetcher });
+    if (scenario === 'truncated' || scenario === 503) await assert.rejects(run);
+    else assert.equal((await run).plan.title, '提醒');
+    assert.deepEqual(calls, scenario === 'stream' ? Array(5).fill(true)
+      : [400, 422].includes(scenario) ? [true, false] : [true]);
+  }
 });

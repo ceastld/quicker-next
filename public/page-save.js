@@ -1,3 +1,5 @@
+import { createElement as h } from 'react';
+import { Tool } from './editor-ui.js';
 import { t } from './i18n.js';
 import { element as el } from './icons.js';
 import { pageTitle, slotId } from './model.js';
@@ -32,18 +34,14 @@ function showChanges(body, items, preview) {
   body.append(list, el('p', 'st-hint', t('仅同步动作位置和排列方式。其他设置仍在本地，移除位置不会删除动作本身。')));
 }
 
-export function pageSaveButton({ doc, model, items, saveApi, onSaved, notify, cloudLayout }) {
+export function PageSaveButton({ doc, model, items, saveApi, onSaved, notify, cloudLayout }) {
   const item = doc.item;
   if (!saveApi || model.alias || item?.type !== 11 || item.sample || !item.etag || !item.key || !(item.revision > 0)) return null;
-  const button = tool(t('保存到云端'), 'CloudUploadAlt', prepare, 'st-tool page-cloud-save');
-  if (!items.some((entry) => entry.key === item.key && entry.etag === item.etag)) {
-    button.disabled = true;
-    button.title = t('云端数据已更新，请刷新目录后打开最新版本。');
-  } else if (pageLayoutKey(model) === cloudLayout) {
-    button.disabled = true;
-    button.title = t('动作位置和排列方式与云端相同。');
-  }
-  return button;
+  const outdated = !items.some((entry) => entry.key === item.key && entry.etag === item.etag);
+  const disabled = outdated || pageLayoutKey(model) === cloudLayout;
+  return h(Tool, { label: t('保存到云端'), glyph: 'CloudUploadAlt', onClick: prepare, className: 'st-tool page-cloud-save', disabled,
+    title: outdated ? t('云端数据已更新，请刷新目录后打开最新版本。')
+      : disabled ? t('动作位置和排列方式与云端相同。') : t('保存到云端') });
 
   async function prepare() {
     let ticket, saving = false;

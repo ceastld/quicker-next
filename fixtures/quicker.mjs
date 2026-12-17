@@ -34,13 +34,14 @@ export function createMockQuicker() {
   const seen = [];
   const shares = new Map();
   const receipts = new Map();
-  const options = { loseReceipt: false, stopCode: null, conflict: false, viewerExamples: false };
+  const releases = new Map();
+  const options = { loseReceipt: false, stopCode: null, conflict: false, viewerExamples: false, omitOriginalActionId: false };
   const ok = (data) => Response.json({ isSuccess: true, data });
   const failed = (errorCode, message, status = 200) =>
     Response.json({ isSuccess: false, errorCode, message }, { status });
 
   async function fetcher(url, request) {
-    const path = new URL(url).pathname;
+    const { pathname: path, searchParams } = new URL(url);
     const input = request.body ? JSON.parse(request.body) : null;
     seen.push({ path, method: request.method, input, body: request.body, auth: request.headers.Authorization });
     if (path === '/api/account/authenticate2') {
@@ -88,7 +89,18 @@ export function createMockQuicker() {
     if (path.endsWith('/capabilities')) return ok({ unifiedPublishing: true });
     if (path.endsWith('/publishing-state')) {
       const id = path.split('/').at(-2);
-      return shares.has(id) ? ok(shares.get(id)) : failed(1003, '找不到分享', 404);
+      if (options.forbiddenShareId === id) return failed(1001, '不是分享作者', 403);
+      if (!shares.has(id)) return failed(1003, '找不到分享', 404);
+      const state = { ...shares.get(id) };
+      if (options.omitOriginalActionId) delete state.originalActionId;
+      return ok(state);
+    }
+    const release = /^\/api\/v2\/shared-action-releases\/([0-9a-f-]+)$/i.exec(path);
+    if (release && request.method === 'GET') {
+      const revision = searchParams.get('revision');
+      if (!searchParams.get('clientVersion') || !/^[1-9]\d*$/.test(revision)) return failed(1002, '缺少版本', 400);
+      const record = releases.get(release[1] + ':' + revision);
+      return record ? ok(record) : failed(1003, '找不到分享版本', 404);
     }
     if (path === '/api/v2/shared-action-releases' && request.method === 'POST') {
       if (options.conflict || options.conflictId === input.actionId) return failed(1004, '版本冲突', 409);
@@ -99,10 +111,15 @@ export function createMockQuicker() {
         return failed(1004, '版本冲突', 409);
       }
       const revision = input.expectedLatestRevision + 1;
-      const receipt = { actionId: input.actionId, revision };
+      const { actionId, metadata: { isPublic, title, description } } = input;
+      const receipt = { actionId, revision, formats: [2], reviewState: 1, metadataVersion: revision };
       receipts.set(input.idempotencyKey, receipt);
-      shares.set(input.actionId, { ...input.metadata, actionId: input.actionId, originalActionId: input.originalActionId,
-        asSubProgram: false, latestRevision: revision, metadataVersion: revision });
+      shares.set(actionId, { ...input.metadata, actionId, originalActionId: input.originalActionId,
+        asSubProgram: false, latestRevision: revision, metadataVersion: revision,
+        existingFormats: [2], currentV2Revision: revision, reviewState: 1 });
+      // 即使发布响应丢失，已提交的版本仍可按原始字符串回读。
+      releases.set(actionId + ':' + revision, { actionId, resourceType: 1, isPublic, metadataVersion: revision,
+        title, description, artifact: { actionId, revision, ...input.artifacts.find((item) => item.format === 2) } });
       if (options.loseReceipt) {
         options.loseReceipt = false;
         throw new Error('连接中断');
@@ -111,5 +128,5 @@ export function createMockQuicker() {
     }
     return failed(1003, '意外的请求', 404);
   }
-  return { fetcher, seen, options, shares };
+  return { fetcher, seen, options, shares, releases };
 }

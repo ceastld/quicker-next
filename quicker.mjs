@@ -191,6 +191,12 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
       writer(field(page, 'items') ?? []);
       const hasMore = field(page, 'hasMore');
       if (hasMore === false) {
+        // 同代整拉可能已不再返回过期的墓碑。即使基线失效、不能复用旧正文，也必须保留已知的 ID。
+        const known = session.catalog;
+        if (known && known.generation === catalog.generation) {
+          for (const id of known.reservedIds ?? []) catalog.reservedIds.add(id);
+          for (const [key, row] of known.items) if (!catalog.items.has(key)) catalog.reservedIds.add(row.id);
+        }
         if (catalog.baseline && catalog.generation) return syncChanges(session, catalog);
         // 兼容未提供同步水位的旧服务，仅允许整份刷新。
         catalog.syncedAt = new Date().toISOString();
@@ -236,7 +242,8 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     const generation = guid(current?.generation);
     const baseline = current?.baseline;
     try {
-      if (full || !generation || !Number.isSafeInteger(baseline) || baseline <= 0) {
+      // 老快照必须在第一次增量删除前升级，否则既会移除原行，又无处记录已删除的 ID。
+      if (full || !(current?.reservedIds instanceof Set) || !generation || !Number.isSafeInteger(baseline) || baseline <= 0) {
         const catalog = await fullPull(session, generation, current);
         catalog.rebuilt = Boolean(current && (baseline || current.generation !== catalog.generation));
         return catalog;
@@ -284,6 +291,10 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
   const deleteActions = (session, items) => upload(session, items, 'delete');
   const savePrograms = (session, changes) => upload(session, changes, 'program');
   const saveProgram = (session, change) => savePrograms(session, [change]);
+  async function createAction(session, { id, raw, metadata }) {
+    const [receipt] = await upload(session, [{ item: { id, type: 1 }, raw, metadata }], 'createAction');
+    return receipt;
+  }
 
   async function upload(session, changes, mode) {
     if (!text(session.token)) throw new Problem(401, 'Quicker 会话已失效，请重新登录。');
@@ -301,7 +312,9 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
       const item = mode === 'delete' ? change : change?.item;
       if (!item || ids.has(item.id)) throw new Problem(409, errors.conflict);
       ids.add(item.id);
-      updates.push(prepareUpdate(session.catalog, item, change.raw, mode, errors, change.metadata));
+      updates.push(mode === 'createAction'
+        ? prepareCreation(session.catalog, item.id, change.raw, change.metadata)
+        : prepareUpdate(session.catalog, item, change.raw, mode, errors, change.metadata));
     }
 
     try {
@@ -358,6 +371,7 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     savePlacements,
     saveProgram,
     savePrograms,
+    createAction,
     deleteActions,
     loadContents,
     readItem,
@@ -365,6 +379,10 @@ export function createQuickerClient({ fetcher = fetch, version = '2.2.1', device
     publishingState: (session, id) => request(api, releasePath + '/' + id + '/publishing-state', {
       method: 'GET', token: session.token, missingShare: true,
     }),
+    // 旧 shared-actions 接口不一定能下载统一发布的 NativeV2 制品。
+    downloadRelease: (session, id, revision) => request(api,
+      releasePath + '/' + id + '?clientVersion=' + encodeURIComponent(version) + '&revision=' + revision,
+      { method: 'GET', token: session.token }),
     submitRelease: (session, body) => request(api, releasePath, { body, token: session.token }),
   };
 }
@@ -448,6 +466,33 @@ function checkPage(before, after) {
   if (!isDeepStrictEqual(original, next)) throw invalid();
 }
 
+export function assertNewActionId(catalog, id) {
+  if (!guid(id) || guid(id) !== id || id[14] !== '4' || !/[89ab]/.test(id[19])) {
+    throw new Problem(422, '仅支持将新建的组合动作保存到账号。');
+  }
+  if (!catalog?.generation || !catalog.baseline || !(catalog.reservedIds instanceof Set)) throw new Problem(409, syncErrors.missing);
+  if (catalog.reservedIds.has(id) || catalog.panels.has(id) || catalog.referenceIndex?.has(id)
+      || [...supportedTypes].some((type) => catalog.items.has(itemKey(type, id)))) {
+    throw new Problem(409, '该动作 ID 已在账号中使用，请刷新目录核对，不能重复创建。');
+  }
+}
+
+// 只有新建组合动作可发送零基线条目，不允许通过普通保存或外部指定版本绕过已有条目校验。
+function prepareCreation(catalog, id, raw, metadata) {
+  assertNewActionId(catalog, id);
+  const action = parseObject(raw);
+  const title = text(action?.presentation?.title);
+  if (action?.id !== id || action.operationType !== 'xAction' || action.operationPayload?.payloadType !== 'xAction'
+      || !title || text(parseObject(metadata)?.title) !== title) {
+    throw new Problem(422, '仅支持将新建的组合动作保存到账号。');
+  }
+  return {
+    ItemId: id, ItemType: 1, BaseRevision: 0, ServerTimestamp: 0, IsDeleted: false,
+    ItemMetadata: metadata, ItemData: raw, ItemDataPath: null, TemplateId: null, ReferencedItems: null,
+    LastUpdateDevice: null, ChangeToken: randomUUID(), LastUpdateTimeUtc: new Date().toISOString(),
+  };
+}
+
 function prepareUpdate(catalog, item, raw, mode, errors, metadata) {
   const { type, id, revision } = item;
   const deleting = mode === 'delete';
@@ -518,6 +563,7 @@ function newCatalog(generation, source) {
   return {
     generation, baseline: null, syncedAt: null, rebuilt: false,
     items: new Map(source?.items), panels: new Map(source?.panels),
+    reservedIds: new Set(source?.reservedIds),
     sceneNames: new Map(source?.sceneNames), sceneNameKeys: new Map(source?.sceneNameKeys),
     // 旧快照的增量无法补齐未变化的设置，须保留缺失标志，直到一次完整拉取。
     referenceIndex: source && !(source.referenceIndex instanceof Map) ? undefined : new Map(source?.referenceIndex),
@@ -548,16 +594,22 @@ export function actionNameKey(value) {
 // 仅检查动作引用字段，普通说明、标题和备注不按名称匹配。
 export function actionNameReferences(root, raw) {
   const names = new Set();
-  let dynamic = false;
-  function inspect(value) {
+  let invalidTarget = false;
+  function inspect(value, required = false) {
     if (value && typeof value === 'object') {
-      if (text(field(value, 'varKey'))) dynamic = true;
+      // 变量在运行时才有值，不代表它引用了任意一个待删动作。仍检查一同保存的具体值。
+      if (text(field(value, 'varKey'))) required = false;
       value = field(value, 'value');
     }
-    if (value == null || value === '') return;
-    if (typeof value !== 'string') { dynamic = true; return; }
+    if (value == null || value === '') {
+      if (required) invalidTarget = true;
+      return;
+    }
+    if (typeof value !== 'string') { invalidTarget = true; return; }
     const key = value.split(/[\r\n]/, 1)[0].trim();
-    if (/^\$[={]|^\{[^}]+\}/.test(key) && !guid(key.slice(1, 37))) dynamic = true;
+    if (!key && required) invalidTarget = true;
+    // 表达式不是动作名称。正文内的具体 GUID 由 referenceIds 独立检查。
+    if (/^\$[={$]|^\{[^}]+\}/.test(key)) return;
     for (const candidate of [key, key.split('?', 1)[0], key.split(' ', 1)[0]]) {
       const name = candidate.trim();
       if (name && !guid(name)) names.add(name);
@@ -573,14 +625,13 @@ export function actionNameReferences(root, raw) {
       if (kind === 'quicker.linkaction' || legacy === 8 || legacy === 'LinkAction') {
         const payload = field(node, 'operationPayload') ?? node;
         const link = field(payload, 'data') ?? field(payload, 'actionId') ?? payload;
-        if (typeof link !== 'string' || !link.trim()) dynamic = true;
-        else inspect(link);
+        inspect(link, true);
       }
       inspect(field(node, 'actionId'));
     }
     for (const child of Object.values(node)) if (child && typeof child === 'object') pending.push(child);
   }
-  return { nameHashes: [...names].map(actionNameKey), dynamic };
+  return { nameHashes: [...names].map(actionNameKey), invalidTarget };
 }
 
 // 公共设置既有对象也有列表。内联和外置正文必须应用相同的检查。
@@ -666,6 +717,7 @@ function catalogWriter(catalog, previous) {
     if (typeof deleted !== 'boolean') throw new Problem(502, 'Quicker 返回了无效的删除状态。');
     if (deleted) {
       if (!id) throw new Problem(502, 'Quicker 返回了无效的删除条目。');
+      catalog.reservedIds?.add(id);
       // 仅带 ItemId 的墓碑也必须生效。
       if (type == null || type === 0) {
         for (const kind of [...supportedTypes, 12, 14]) remove(kind, id);
@@ -673,7 +725,10 @@ function catalogWriter(catalog, previous) {
       return;
     }
     if (!Number.isSafeInteger(type)) throw new Problem(502, 'Quicker 返回了无效的条目类型。');
-    if (!supportedTypes.has(type) && type !== 12 && type !== 13 && type !== 14) return;
+    if (!supportedTypes.has(type) && type !== 12 && type !== 13 && type !== 14) {
+      if (id) catalog.reservedIds?.add(id);
+      return;
+    }
     if (!id) throw new Problem(502, 'Quicker 返回了无效的条目标识。');
     if (type === 12 || type === 13) {
       if (referenceIndex?.get(id)?.revision > field(row, 'baseRevision')) return;

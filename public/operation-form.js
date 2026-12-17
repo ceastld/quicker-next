@@ -1,8 +1,9 @@
 import { t } from './i18n.js';
-import { element as el, icon } from './icons.js';
+import { createElement as h, Fragment, useState } from 'react';
+import { Icon } from './ui.js';
+import { Dropdown, Field, NativeField, Toggle, Tool } from './editor-ui.js';
 import { field, record, string } from './model.js';
 import { put } from './studio-model.js';
-import { check, control, select, textInput, tool } from './studio-fields.js';
 import { keyEditor, operationKeyData } from './key-editor.js';
 import { processPicker } from './process-picker.js';
 
@@ -25,117 +26,84 @@ function flagValue(previous, next) {
   return next;
 }
 
-function actionPicker(container, items, initial, setTarget, openRelated) {
+function ActionPicker({ items, initial, setTarget, openRelated }) {
+  const [target, setId] = useState(initial ?? '');
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
   const actions = items.filter((item) => item.type === 1);
-  const target = textInput(t('目标动作 ID'), initial, (value, input) => {
-    setTarget(value, input);
-    showTarget();
-  });
-  const preview = el('div', 'operation-target');
-  const lookup = textInput(t('搜索目标动作'), '', search);
-  lookup.type = 'search';
-  lookup.placeholder = t('搜索动作名称或 ID');
-  const results = el('div', 'operation-matches');
-
-  function showTarget() {
-    preview.replaceChildren();
-    const id = target.value.trim().toLowerCase();
-    const current = actions.find((item) => item.id.toLowerCase() === id);
-    if (!current) {
-      if (id) preview.append(el('span', 'st-hint', t('当前目录中未找到对应动作。')));
-      return;
-    }
-    const title = el('strong', '', current.title);
-    title.title = current.title;
-    preview.append(icon(current.icon, 'fa:Solid_Bolt'), title);
-    if (openRelated) preview.append(tool(t('打开目标动作'), 'ExternalLinkAlt',
-      () => openRelated(current.key), 'st-tool', true));
+  const id = target.trim().toLowerCase();
+  const current = actions.find((item) => item.id.toLowerCase() === id);
+  const matches = open ? actions.filter((item) => (item.title + ' ' + item.id).toLowerCase().includes(search.trim().toLowerCase())) : [];
+  function choose(item) {
+    setSearch('');
+    setOpen(false);
+    setId(item.id);
+    setTarget(item.id);
   }
-
-  function search() {
-    const query = lookup.value.trim().toLowerCase();
-    results.replaceChildren();
-    const matches = actions.filter((item) => (item.title + ' ' + item.id).toLowerCase().includes(query));
-    for (const item of matches.slice(0, 60)) {
-      const button = tool(item.title, '', () => {
-        target.value = item.id;
-        lookup.value = '';
-        results.replaceChildren();
-        showTarget();
-        setTarget(item.id);
-      }, 'st-tool');
-      button.title = item.title + ' · ' + item.id;
-      button.prepend(icon(item.icon, 'fa:Solid_Bolt'));
-      results.append(button);
-    }
-    if (!matches.length) results.append(el('span', 'st-hint', t('没有匹配的动作。')));
-    if (matches.length > 60) results.append(el('span', 'st-hint', t('已显示前 60 项，可继续输入关键词。')));
-  }
-
-  lookup.onfocus = search;
-  lookup.onkeydown = (event) => {
-    if (event.isComposing) return;
+  function keydown(event) {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      results.querySelector('button')?.focus();
-    } else if (event.key === 'Escape') {
-      results.replaceChildren();
-    }
-  };
-  const picker = el('div', 'operation-picker');
-  picker.onfocusout = (event) => {
-    if (event.relatedTarget && !picker.contains(event.relatedTarget)) results.replaceChildren();
-  };
-  picker.append(lookup, results);
-  if (actions.length) container.append(picker);
-  container.append(control(t('目标动作 ID'), target), preview);
-  showTarget();
+      event.currentTarget.nextElementSibling.querySelector('button')?.focus();
+    } else if (event.key === 'Escape') setOpen(false);
+  }
+  return h(Fragment, null,
+    actions.length > 0 && h('div', { className: 'operation-picker', onBlur(event) {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    } },
+    h('input', { type: 'search', 'aria-label': t('搜索目标动作'), placeholder: t('搜索动作名称或 ID'),
+      value: search, onChange(e) { setSearch(e.target.value); setOpen(true); }, onKeyDown: keydown, onFocus: () => setOpen(true) }),
+    h('div', { className: 'operation-matches' },
+      matches.slice(0, 60).map((item) => h('button', {
+        key: item.id, type: 'button', className: 'st-tool', title: item.title + ' · ' + item.id, 'aria-label': item.title, onClick: () => choose(item),
+      }, h(Icon, { spec: item.icon, fallback: 'fa:Solid_Bolt' }), h('span', null, item.title))),
+      open && !matches.length && h('span', { className: 'st-hint' }, t('没有匹配的动作。')),
+      matches.length > 60 && h('span', { className: 'st-hint' }, t('已显示前 60 项，可继续输入关键词。')))),
+    h(Field, { label: t('目标动作 ID'), value: target, onEdit(value, input) { setId(value); setTarget(value, input); } }),
+    h('div', { className: 'operation-target' }, current ? h(Fragment, null,
+      h(Icon, { spec: current.icon, fallback: 'fa:Solid_Bolt' }), h('strong', { title: current.title }, current.title),
+      openRelated && h(Tool, { label: t('打开目标动作'), glyph: 'ExternalLinkAlt', onClick: () => openRelated(current.key), iconOnly: true }))
+      : id && h('span', { className: 'st-hint' }, t('当前目录中未找到对应动作。'))));
 }
 
-export function renderOperationForm(panel, { payload, operationType, commit, items = [], scenes, openRelated }) {
-  if (!record(payload) || Array.isArray(field(payload, 'steps'))) return false;
+export function operationFields({ payload, operationType, commit, items = [], scenes, openRelated }) {
+  if (!record(payload) || Array.isArray(field(payload, 'steps'))) return null;
   const type = (operationType || string(field(payload, 'payloadType'))).toLowerCase();
-  const form = el('div', 'operation-form');
+  const form = [];
   const get = (name) => field(payload, name);
   const key = (...names) => names.find((name) => get(name) !== undefined) ?? names[0];
   const write = (name, value, input) => commit(() => put(payload, name, value), input);
 
   function text(name, label, rows = 0, hint = '') {
-    const input = textInput(label, get(name), (value, node) => write(name, value, node), rows);
-    form.append(control(label, input, hint));
+    form.push(h(Field, { key: name, label, value: get(name), rows, hint, onEdit: (value, node) => write(name, value, node) }));
   }
 
   function keyboard(name, label, mode) {
-    form.append(control(label, keyEditor({
+    form.push(h(NativeField, { key: name, label, create: () => keyEditor({
       label, mode, value: string(get(name)), onChange: (value, input) => write(name, value, input),
-    })));
+    }) }));
   }
 
   function duration(name, label, fallback, min) {
-    const input = textInput(label, get(name) ?? fallback, (value, node) => {
-      if (value && node.validity.valid) write(name, typeof get(name) === 'string' ? value : Number(value), node);
-    });
-    input.type = 'number';
-    input.min = min;
-    input.max = '2147483647';
-    input.required = true;
-    input.onblur = () => { input.value = get(name) ?? fallback; };
-    form.append(control(label, input));
+    form.push(h(Field, { key: name, label, value: get(name) ?? fallback, type: 'number', min, max: 2147483647,
+      required: true, onBlur(event) { event.target.value = get(name) ?? fallback; },
+      onEdit(value, node) {
+        if (value && node.validity.valid) write(name, typeof get(name) === 'string' ? value : Number(value), node);
+      } }));
   }
 
-  function choice(name, label, values, fallback) {
+  function choice(name, label, options, fallback) {
     const original = get(name);
     const value = original == null || original === '' ? fallback : String(original);
-    const input = select(label, values, value, (next) => {
+    form.push(h(Dropdown, { key: name, label, options, value, onEdit(next) {
       write(name, typeof original === 'number' && Number.isFinite(Number(next)) ? Number(next) : next);
-    });
-    form.append(control(label, input));
+    } }));
     return value;
   }
 
   function flag(name, label) {
     const original = get(name);
-    form.append(check(label, enabled(original), (next) => write(name, flagValue(original, next))));
+    form.push(h(Toggle, { key: name, label, value: enabled(original), onEdit: (next) => write(name, flagValue(original, next)) }));
     return enabled(original);
   }
 
@@ -180,7 +148,8 @@ export function renderOperationForm(panel, { payload, operationType, commit, ite
     case 'quicker.linkaction': {
       const run = type === 'quicker.runaction';
       const target = run ? key('actionId', 'targetActionId', 'data') : key('data', 'actionId', 'targetId');
-      actionPicker(form, items, get(target), (value, input) => write(target, value, input), openRelated);
+      form.push(h(ActionPicker, { key: target, items, initial: string(get(target)), openRelated,
+        setTarget: (value, input) => write(target, value, input) }));
       if (run) text('actionParam', t('动作参数'), 2);
       break;
     }
@@ -190,13 +159,13 @@ export function renderOperationForm(panel, { payload, operationType, commit, ite
     case 'input.keyinput': {
       const label = t('按键');
       const value = operationKeyData(payload);
-      if (!value) return false;
-      form.append(control(label, keyEditor({ label, mode: 'sequence', value, onChange: (next) => {
+      if (!value) return null;
+      form.push(h(NativeField, { key: 'keys', label, create: () => keyEditor({ label, mode: 'sequence', value, onChange: (next) => {
         commit(() => {
           put(payload, 'CtrlKeys', next.ctrlKeys);
           put(payload, 'Keys', next.keys);
         });
-      } })));
+      } }) }));
       duration('Repeat', t('重复次数'), 1, 1);
       duration('Interval', t('间隔时间（毫秒）'), 1, 0);
       duration('HoldMs', t('按住时长（毫秒，-1 使用默认值）'), -1, -1);
@@ -209,16 +178,15 @@ export function renderOperationForm(panel, { payload, operationType, commit, ite
       keyboard(key('Data', 'keys'), t('模拟按键 B'), 'sendkeys');
       break;
     case 'quicker.loadsceneactions':
-      form.append(control(t('场景标识'), processPicker({
+      form.push(h(NativeField, { key: 'sceneExe', label: t('场景标识'), create: () => processPicker({
         label: t('场景标识'), kind: 'exe', value: string(get('sceneExe')), items, scenes,
         onChange: (value, input) => write('sceneExe', value, input),
-      })));
+      }) }));
       text('sceneGroup', t('切换到分组'));
       flag('lockSwitch', t('加载后锁定场景自动切换'));
       break;
     default:
-      return false;
+      return null;
   }
-  panel.append(form);
-  return true;
+  return h('div', { className: 'operation-form' }, form);
 }

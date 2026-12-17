@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "package_name": "cea.rustshot",
+  "architecture": "windows-x64",
+  "package_version": "0.4.20",
+  "product_version": "0.4.20"
+}

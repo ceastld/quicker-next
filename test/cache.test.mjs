@@ -64,9 +64,11 @@ async function setup(t) {
 }
 
 test('保持登录跨进程恢复，按基线校准，不重拉目录、动作或场景正文', async (t) => {
-  const { dir, restart, request, login, count } = await setup(t);
+  const { dir, restart, request, login, count, state } = await setup(t);
+  state.expiry = Date.now() + 120 * 86400_000;
   const { cookie, tag, set } = await login();
-  assert.match(set, /Max-Age=604[78]\d\d/);
+  const maxAge = Number(/Max-Age=(\d+)/.exec(set)[1]);
+  assert.ok(maxAge > 90 * 86400 - 10 && maxAge <= 90 * 86400);
   const first = await request(refresh, { auto: true });
   const version = first.data.version;
   assert.equal(first.data.items.length, 2);
@@ -96,6 +98,18 @@ test('保持登录跨进程恢复，按基线校准，不重拉目录、动作�
   assert.equal((await request('/api/session')).data.user, null);
   assert.equal((await request(item)).status, 401);
   assert.deepEqual(await readdir(dir), []);
+});
+
+test('保持登录尊重上游到期时间，未提供有效期时仍只保留八小时', async t => {
+  const { login, request, state } = await setup(t);
+  for (const days of [40, 0]) {
+    state.expiry = days ? Date.now() + days * 86400_000 : null;
+    const { set } = await login();
+    const maxAge = Number(/Max-Age=(\d+)/.exec(set)[1]);
+    const expected = days ? days * 86400 : 8 * 3600;
+    assert.ok(maxAge > expected - 10 && maxAge <= expected);
+    assert.equal((await request('/api/logout', {})).status, 200);
+  }
 });
 
 test('取消保持登录不写盘，短期授权有上限，旧标签不会看到其他会话或清除新 Cookie', async (t) => {

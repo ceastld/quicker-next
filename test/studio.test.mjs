@@ -2,11 +2,72 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { actionContent, flowContent, programContent } from '../fixtures/quicker.mjs';
+import { prepareProgram } from '../program-service.mjs';
+import { compileProposal } from '../public/agent-plan.js';
 import { field, resolveStepTarget } from '../public/model.js';
-import { branches, duplicateStep, moveStep, newAction, newStep, openDocument, put, setParam, setVariable } from '../public/studio-model.js';
+import {
+  branches, canCreateAccountAction, duplicateStep, moveStep, newAction, newStep, openDocument,
+  put, restoreDocument, setParam, setVariable,
+} from '../public/studio-model.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/assets/step-catalog.json', import.meta.url)));
 const open = (source) => openDocument(source, null, catalog);
+
+test('手动新建、Agent 提议和重新打开的本机草稿均可首次保存到账号，无需继续编辑', () => {
+  const raw = newAction();
+  assert.equal(canCreateAccountAction(open(JSON.stringify(raw)), {}, []), true);
+  const proposal = compileProposal({
+    title: '提醒', steps: [{ runner: 'sys:notify', inputs: { msg: '完成' } }],
+  }, catalog, {});
+  raw.presentation.title = proposal.title;
+  raw.operationPayload.steps = proposal.steps;
+  raw.options = { doNotClosePanel: true };
+  raw.settings = { skipCheckUpdate: false };
+  const doc = open(JSON.stringify(raw));
+  assert.equal(canCreateAccountAction(doc, { dirty: true }, []), true);
+  const reopened = open(doc.serialize());
+  assert.equal(canCreateAccountAction(reopened, { stored: true, dirty: false }, []), true);
+  assert.equal(canCreateAccountAction(reopened, {}, [{ type: 1, id: raw.id }]), false);
+  assert.equal(canCreateAccountAction(reopened, {}, [{ type: 2, id: raw.id }]), true);
+});
+
+test('示例、导入、云端条目及其草稿，以及已有分享身份的动作不可当作首次创建', () => {
+  const raw = newAction();
+  const doc = open(JSON.stringify(raw));
+  for (const session of [{ sample: true }, { cloud: true }, { imported: true, stored: true }]) {
+    assert.equal(canCreateAccountAction(doc, session, []), false);
+  }
+  const draft = openDocument(doc.serialize(), { type: 1, id: raw.id }, catalog);
+  assert.equal(canCreateAccountAction(draft, { stored: true }, []), false);
+  for (const change of [
+    { metadata: {} }, { sharedActionInfo: {} }, { useSource: true }, { isProtected: true },
+    { id: 'invalid' }, { operationType: 'Input.SendText' }, { presentation: { title: ' ' } },
+    { operationPayload: { ...raw.operationPayload, steps: undefined } },
+  ]) assert.equal(canCreateAccountAction(open(JSON.stringify({ ...raw, ...change })), {}, []), false);
+  assert.equal(canCreateAccountAction(open(programContent), {}, []), false);
+});
+
+test('首次保存后撤销本地编辑保留云端身份、创建时间和分享绑定，后续可按原账号动作保存', () => {
+  const raw = newAction();
+  const before = JSON.stringify(raw);
+  const entry = { type: 1, id: raw.id, title: '保存后', revision: 1, sync: { ItemMetadata: '{}' } };
+  raw.presentation.title = entry.title;
+  raw.metadata = { createTimeUtc: '2025-01-01T00:00:00Z', lastEditTimeUtc: '2025-01-02T00:00:00Z' };
+  raw.sharedActionInfo = { sharedActionId: crypto.randomUUID(), sharedActionRevision: 1 };
+  const content = JSON.stringify(raw);
+  const cloud = openDocument(content, entry, catalog);
+  const undo = restoreDocument(before, cloud, catalog);
+  assert.equal(undo.item, entry);
+  assert.equal(canCreateAccountAction(undo, {}, []), false);
+  assert.equal(undo.root.presentation.title, JSON.parse(before).presentation.title);
+  const result = prepareProgram(entry, content, undo.serialize());
+  const saved = JSON.parse(result.raw);
+  assert.equal(saved.id, raw.id);
+  assert.deepEqual(saved.sharedActionInfo, raw.sharedActionInfo);
+  assert.equal(saved.metadata.createTimeUtc, raw.metadata.createTimeUtc);
+  assert.deepEqual(result.preview.changes, ['presentation']);
+  assert.equal(restoreDocument(content, undo, catalog).serialize(), content);
+});
 
 test('普通步骤的空列表不产生分支，未知模块保留真实子步骤且不改原文', () => {
   const leaf = { StepRunnerKey: 'sys:assign', IfSteps: [], ElseSteps: [] };

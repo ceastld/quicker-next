@@ -97,6 +97,34 @@ test('批量删除只预览受限摘要，关联位置确认回读并重新检�
   assert.equal(deletions.length, 1);
 });
 
+test('无关的动态调用不进入删除清单，确认后只清理目标的面板入口并删除目标', async () => {
+  const { prepare, apply, server, writes, deletions } = await fixture();
+  server.items.delete('11:' + page);
+  server.items.get(key(action)).title = '灵感剪贴板';
+  const sources = ['每日提醒', '时间', '超人面板', '捷径面板', '窗体_动作信息面板'].map((title, i) => {
+    const id = randomUUID();
+    const actionId = [{ varKey: '动作' }, { value: '$=GetAction()' }, { value: '{选中项}' },
+      { value: '${目标}' }, { varKey: '动作', value: '其他动作' }][i];
+    const data = JSON.stringify({ id, operationType: 'xAction', operationPayload: {
+      steps: [{ stepRunnerKey: 'sys:runAction', inputParams: { actionId } }],
+    } });
+    const row = { type: 1, id, title, data, revision: 1, sync: { ItemMetadata: '{}' } };
+    server.items.set(key(id), row);
+    return structuredClone(row);
+  });
+  const { ticket, preview } = await prepare();
+  assert.ok(ticket);
+  assert.deepEqual(preview.blockers, []);
+  assert.deepEqual(preview.panels.map((p) => p.ids), [[action]]);
+  assert.deepEqual(preview.targets, [{ id: action, title: '灵感剪贴板' }]);
+  assert.deepEqual([writes, deletions], [[], []]);
+  for (const { title } of sources) assert.ok(!JSON.stringify(preview).includes(title));
+  assert.equal((await apply(ticket)).count, 1);
+  assert.deepEqual(writes.flat().map(({ item }) => item.id), [panel]);
+  assert.deepEqual(deletions, [[action]]);
+  for (const row of sources) assert.deepEqual(server.items.get(key(row.id)), row);
+});
+
 test('同一路径的外置动作在预览后、清理后或最后一次回读变化时不提交删除', async () => {
   for (const changeAt of [2, 3, 4]) {
     const { client, session, server, prepare, apply, writes, deletions } = await fixture();

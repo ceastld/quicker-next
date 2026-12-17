@@ -11,7 +11,7 @@
 正在备份 {0}/{1}	Backing up {0}/{1}	バックアップ中 {0}/{1}	백업 중 {0}/{1}
 所选动作涉及未保存的面板修改，请先保存或放弃对应面板的修改。	Save or discard pending panel edits involving the selected actions first.	選択したアクションを含むパネルの変更を先に保存または破棄してください。	선택한 동작과 관련된 패널 변경 사항을 먼저 저장하거나 취소하세요.
 引用检查	Reference check	参照の確認	참조 확인
-检查范围为已同步数据。仅按名称引用或未同步的本地规则可能无法识别。	Only synced data can be checked. Name-only references and unsynced local rules may be missed.	同期済みデータを確認します。名前のみの参照や未同期のローカルルールは検出できない場合があります。	동기화한 데이터만 검사합니다. 이름으로만 참조하거나 동기화되지 않은 로컬 규칙은 감지되지 않을 수 있습니다.
+仅检查已同步的数据。动态调用、名称引用和本机规则可能无法识别。	Only synced data is checked. Dynamic calls, name-based references and local rules may be missed.	同期済みのデータのみを確認します。動的な呼び出し、名前による参照、ローカルルールは検出できない場合があります。	동기화된 데이터만 확인합니다. 동적 호출, 이름으로 지정한 참조 및 로컬 규칙은 감지되지 않을 수 있습니다.
 下载所选动作备份	Back up selected actions	選択したアクションをバックアップ	선택한 동작 백업 다운로드
 仍有依赖或未能核实的引用，请先处理后再删除。	Resolve remaining dependencies or unverified references before deleting.	削除前に依存関係や未確認の参照を解消してください。	삭제하기 전에 남은 종속성과 확인되지 않은 참조를 처리하세요.
 删除无法在网页撤销。会先清理关联位置，再删除动作。	Deletion cannot be undone here. Linked entries will be cleared before deleting the actions.	ウェブでは削除を元に戻せません。関連する配置を解除してからアクションを削除します。	웹에서는 삭제를 취소할 수 없습니다. 연결 위치를 정리한 후 동작을 삭제합니다.

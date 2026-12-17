@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { catalogResponse, outdated, refresh, requireItem } from './cache.mjs';
-import { field, guid, itemSummary, parseObject, Problem, SyncStopped, text } from './quicker.mjs';
+import { assertNewActionId, field, guid, itemSummary, parseObject, Problem, SyncStopped, text } from './quicker.mjs';
 import { programChanges } from './program-changes.mjs';
 
 const pending = new WeakMap();
@@ -143,9 +143,110 @@ export function prepareProgram(item, source, content, { allowUnchanged = false }
   };
 }
 
+const newOnly = () => new Problem(422, '仅支持将新建的组合动作保存到账号。');
+const creationUncertain = () => new Problem(502, '无法确认动作是否已创建，请刷新目录并按动作 ID 核对。');
+
+// 新文档没有可供比对的源正文，只允许设计器新建模板及其可编辑字段。来源、分享和保护信息均不接收。
+function prepareCreation(content) {
+  if (typeof content !== 'string' || Buffer.byteLength(content) > 2_000_000) throw invalid();
+  const action = parse(content);
+  function only(value, fields) {
+    if (!object(value) || Object.keys(value).some((k) => !fields.includes(k))) throw newOnly();
+  }
+  only(action, ['id', 'operationType', 'presentation', 'operationPayload', 'options', 'settings']);
+  const { id, operationType, presentation, operationPayload: payload, options, settings } = action;
+  if (operationType !== 'xAction' || payload?.payloadType !== 'xAction') throw newOnly();
+  only(presentation, ['title', 'description', 'icon']);
+  const { title, description, icon } = presentation;
+  if (!text(title) || title.length > 400 || (description != null && (typeof description !== 'string' || description.length > 20_000))
+      || (icon != null && (typeof icon !== 'string' || icon.length > 512_000))) throw invalid();
+  if (options !== undefined) only(options, ['doNotClosePanel', 'allowScrollTrigger', 'enableEvaluateVariable',
+    'minQuickerVersion', 'contextMenuData']);
+  if (settings !== undefined) only(settings, ['skipWhenStopRunningActions', 'skipCheckUpdate', 'autoUpdate', 'keepInfoWhenUpdate']);
+  only(payload, ['payloadType', 'limitSingleInstance', 'summaryExpression', 'variables', 'steps', 'subPrograms']);
+  let count = 0;
+  function steps(list) {
+    if (!Array.isArray(list)) throw invalid();
+    for (const step of list) {
+      if (!object(step) || !text(step[key(step, 'stepRunnerKey')])) throw invalid();
+      count++;
+      for (const name of ['ifSteps', 'elseSteps']) {
+        const branch = step[key(step, name)];
+        if (branch !== undefined) steps(branch);
+      }
+    }
+  }
+  function scope(value) {
+    if (!Array.isArray(value.variables) || !value.variables.every(object) || !Array.isArray(value.subPrograms)) throw invalid();
+    steps(value.steps);
+    for (const child of value.subPrograms) {
+      only(child, ['id', 'name', 'icon', 'description', 'summaryExpression', 'variables', 'steps', 'subPrograms']);
+      scope(child);
+    }
+  }
+  scope(payload);
+  const changes = Object.keys(action).filter((name) => !['id', 'operationType'].includes(name));
+  const now = new Date().toISOString();
+  action.metadata = { createTimeUtc: now, lastEditTimeUtc: now };
+  const raw = JSON.stringify(action), bytes = Buffer.byteLength(raw);
+  if (bytes > 2_000_000) throw invalid();
+  const metadata = JSON.stringify({ title, icon: icon ?? undefined, description: description ?? undefined, tags: [] });
+  return {
+    id, raw, metadata,
+    preview: { create: true, id, title: title.trim(), previousTitle: '', revision: 0, bytes, previousBytes: 0, changes,
+      details: [{ kind: 'steps', scope: '', before: 0, after: count }], omitted: 0 },
+  };
+}
+
+async function createAndVerify(client, session, draft) {
+  const { generation, id, key, raw, metadata } = draft;
+  if (session.catalog.generation !== generation || draft.expires <= Date.now()) throw outdated();
+  assertNewActionId(session.catalog, id);
+  let receipt;
+  try {
+    receipt = await client.createAction(session, { id, raw, metadata });
+  } catch (error) {
+    if (error.status !== 502 || error instanceof SyncStopped) throw error;
+    // 回执丢失时只检查刚提交的同一 ID，不更换 ID，不重放上传。
+  }
+  try {
+    await refresh(client, session);
+    if (session.catalog.generation === generation && !session.catalog.items.has(key)) {
+      await refresh(client, session, { full: true });
+    }
+    const row = session.catalog.items.get(key);
+    if (session.catalog.generation !== generation || row?.type !== 1 || row.id !== id || !row.sync
+        || row.revision <= 0 || row.templateId || row.title !== draft.title
+        || (receipt && (receipt.id !== id || receipt.revision !== row.revision))) throw creationUncertain();
+    const content = await client.readItem(session, row);
+    if (content !== raw && !equal(parse(content), parse(raw))) throw creationUncertain();
+    return { row, content };
+  } catch (error) {
+    // 包括收到成功回执但暂时查不到正文的情况。核验失败后同一草稿不得再次发起首写。
+    if (session.catalog?.generation === generation) {
+      session.catalog.reservedIds?.add(id);
+      session.cacheDirty = true;
+    }
+    if (error.status === 401 || error instanceof SyncStopped) throw error;
+    throw creationUncertain();
+  }
+}
+
 export async function programCommand(client, session, command, input) {
   if (command === 'prepare') {
     pending.delete(session);
+    if (input.create === true) {
+      if ('key' in input || 'etag' in input) throw newOnly();
+      const { id, raw, metadata, preview } = prepareCreation(input.content);
+      const previous = session.catalog?.generation;
+      await refresh(client, session, { full: !(session.catalog?.reservedIds instanceof Set) });
+      const generation = session.catalog.generation;
+      if (previous && previous !== generation) throw outdated();
+      assertNewActionId(session.catalog, id);
+      const ticket = randomUUID(), expires = Date.now() + 180000, key = '1:' + id;
+      pending.set(session, { create: true, generation, id, key, title: preview.title, ticket, expires, raw, metadata });
+      return { key, ticket, expires, preview };
+    }
     const { key, etag, content } = input;
     if (!etag || typeof etag !== 'string' || typeof key !== 'string') throw outdated();
     if (typeof content !== 'string' || Buffer.byteLength(content) > 2_000_000) throw invalid();
@@ -171,10 +272,25 @@ export async function programCommand(client, session, command, input) {
   }
   pending.delete(session);
   await refresh(client, session);
+  if (draft.create) {
+    const { row, content } = await createAndVerify(client, session, draft);
+    return { catalog: catalogResponse(session.catalog, input.version), entry: { ...itemSummary(row), etag: row.etag }, content };
+  }
   const item = requireItem(session, draft.key, draft.etag);
   if (digest(await client.readItem(session, item)) !== draft.source || draft.expires <= Date.now()) throw outdated();
   const [{ row, content }] = await saveAndVerify(client, session, [{ item, raw: draft.raw, metadata: draft.metadata }]);
   return { catalog: catalogResponse(session.catalog, input.version), entry: { ...itemSummary(row), etag: row.etag }, content };
+}
+
+// 仅在首发回执和分发正文已核对后调用。普通编辑仍禁止变更身份和分享绑定。
+export function prepareShareBinding(item, source, id, revision, shareTimeUtc) {
+  if (item.type !== 1 || !guid(id) || !Number.isSafeInteger(revision) || revision < 1) throw invalid();
+  prepareProgram(item, source, source, { allowUnchanged: true });
+  const value = parse(source);
+  const k = key(value, 'sharedActionInfo');
+  if (value[k] != null) throw locked();
+  value[k] = { format: 2, sharedActionId: id, sharedActionRevision: revision, shareTimeUtc };
+  return { item, raw: JSON.stringify(value), metadata: item.sync.ItemMetadata };
 }
 
 // HTTP 自动化和交互式保存共用回读校验。批次中每一项都要能对应到本次写入回执。

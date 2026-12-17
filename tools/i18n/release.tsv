@@ -4,6 +4,8 @@
 只写回当前账号，不会发布分享。	Saves to this account only. Nothing will be published.	このアカウントだけに保存し、共有は公開しません。	현재 계정에만 저장하며 공유를 게시하지 않습니다.
 复制链接	Copy link	リンクをコピー	링크 복사
 确认分享内容和可见范围	Review the content and visibility	共有内容と公開範囲を確認	공유 내용과 공개 범위 확인
+首次分享后会将分享 ID 写回账号中的动作，供后续更新使用。	After you first share this action, its share ID will be saved to the action in your account for future updates.	初回共有後、今後の更新に使う共有 ID をアカウント内のアクションに保存します。	처음 공유한 후에는 다음 업데이트를 위해 계정의 동작에 공유 ID를 저장합니다.
+分享已生成，账号绑定未确认。请保留链接并用 first-share 补绑，勿重新发布。	The share was created, but the account link is unconfirmed. Keep the URL and use first-share to finish linking. Do not publish again.	共有リンクは作成されましたが、アカウントへの紐付けを確認できません。リンクを保管し、first-share で紐付けを完了してください。再公開はしないでください。	공유 링크가 생성되었지만 계정 연결은 확인되지 않았습니다. 링크를 보관하고 first-share로 연결을 완료하세요. 다시 게시하지 마세요.
 公开	Public	公開	공개
 仅链接	Unlisted	リンク限定	링크 전용
 暂无说明	No description	説明なし	설명 없음

@@ -1,40 +1,59 @@
 import { t } from './i18n.js';
-import { element as el, icon } from './icons.js';
+import { createElement as h, Fragment, useState } from 'react';
+import { element as el } from './icons.js';
+import { Icon, renderInto } from './ui.js';
+import { Tool } from './editor-ui.js';
 import { kinds, pageSize, pageTitle, slotId, string } from './model.js';
 import { occupiedPositions, pageLimit } from './page-management.js';
-import { pageSaveButton } from './page-save.js';
-import { control, dialog, select, textInput, tool } from './studio-fields.js';
+import { PageSaveButton } from './page-save.js';
+import { dialog, renderDialog, tool } from './studio-fields.js';
 
 const label = (title) => string(title).trim().replaceAll('\\n', '\n') || t('未命名动作');
 const position = (i) => t('第 {0} 行 · 第 {1} 列', Math.floor(i / 4) + 1, i % 4 + 1);
 const actionsById = (items) => new Map(items.filter((item) => item.type === 1).map((item) => [slotId(item.id), item]));
 
-function tile(cell, action, id) {
-  cell.classList.toggle('occupied', Boolean(id));
-  cell.classList.toggle('missing', Boolean(id && !action));
-  if (id) {
-    cell.append(icon(action?.icon, action ? kinds[1].icon : 'fa:Solid_QuestionCircle'),
-      el('span', 'page-label', action ? label(action.title) : t('未同步')));
-  } else cell.append(icon('fa:Solid_Plus', '', 'ui-icon'));
+function Tile({ action, id, as = 'button', ...props }) {
+  const className = 'page-cell' + (id ? ' occupied' : '') + (id && !action ? ' missing' : '');
+  return h(as, { className, type: as === 'button' ? 'button' : undefined, ...props },
+    id ? h(Icon, { spec: action?.icon, fallback: action ? kinds[1].icon : 'fa:Solid_QuestionCircle' })
+      : h(Icon, { spec: 'fa:Solid_Plus', className: 'ui-icon' }),
+    id && h('span', { className: 'page-label' }, action ? label(action.title) : t('未同步')));
 }
 
-export function previewPage(panel, model, items, open) {
+export function PagePreview({ model, items, open }) {
   const actions = actionsById(items);
-  const grid = el('div', 'page-grid');
   const count = Math.min(pageLimit, pageSize(model));
-  for (let i = 0; i < count; i++) {
+  return h('div', { className: 'page-grid' }, Array.from({ length: count }, (_, i) => {
     const id = slotId(model.slots[i]);
-    const item = actions.get(id);
-    const cell = el(item ? 'button' : 'div', 'page-cell');
-    cell.title = item ? label(item.title) : id || position(i);
-    if (item) {
-      cell.type = 'button';
-      cell.onclick = () => open(item.key);
-    }
-    tile(cell, item, id);
-    grid.append(cell);
+    const action = actions.get(id);
+    return h(Tile, { key: i, as: action ? 'button' : 'div', action, id,
+      title: action ? label(action.title) : id || position(i),
+      onClick: action ? () => open(action.key) : undefined });
+  }));
+}
+
+function ActionPicker({ actions, current, choose }) {
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(80);
+  const matches = actions.filter((item) => !query || [item.title, item.description, item.id, ...(item.tags ?? [])]
+    .some((text) => text?.toLowerCase().includes(query)));
+  function keydown(event) {
+    if (event.nativeEvent.isComposing || !['Enter', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const first = event.currentTarget.nextElementSibling.querySelector('button');
+    if (event.key === 'Enter') first?.click();
+    else first?.focus();
   }
-  panel.append(grid);
+  return h(Fragment, null,
+    h('input', { type: 'search', autoFocus: true, 'aria-label': t('搜索可用动作'), placeholder: t('搜索名称、说明、标签或 ID'),
+      onKeyDown: keydown, onInput(event) { setQuery(event.currentTarget.value.toLowerCase().trim()); setLimit(80); } }),
+    h('div', { className: 'page-picker' }, matches.slice(0, limit).map((item) =>
+      h('button', { className: 'st-tool', type: 'button', key: item.id, onClick: () => choose(item.id),
+        title: [label(item.title), item.description].filter(Boolean).join('\n'), 'aria-label': label(item.title) },
+      h(Icon, { spec: item.icon, fallback: kinds[1].icon }), h('span', null, label(item.title)),
+      item.id === current && h(Icon, { spec: 'fa:Solid_Check', className: 'ui-icon' }))),
+    matches.length > limit && h(Tool, { label: t('显示更多'), glyph: 'ChevronDown', className: 'st-link', onClick: () => setLimit(limit + 80) }),
+    !matches.length && h('p', { className: 'st-empty' }, actions.length ? t('没有匹配的动作。') : t('当前目录中没有可用动作。'))));
 }
 
 export function createPageEditor({ state, selectIndex, write, openRelated, canvas, showPane, notify, onSaved }) {
@@ -48,17 +67,12 @@ export function createPageEditor({ state, selectIndex, write, openRelated, canva
     : t('仅修改当前动作页副本，不会删除动作本身。');
 
   function choose(index, focusCell = false) {
-    const cells = canvas.querySelectorAll('.page-cell');
-    if (!cells[index]) return;
-    for (const [i, cell] of cells.entries()) {
-      cell.setAttribute('aria-pressed', String(selection ? selection.has(i) : i === index));
-      cell.tabIndex = i === index ? 0 : -1;
-    }
+    if (index < 0 || index >= count()) return;
     selectIndex(index);
-    updateBar();
+    render();
     if (focusCell) {
       focus();
-      cells[index].scrollIntoView({ block: 'nearest' });
+      canvas.querySelectorAll('.page-cell')[index]?.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -118,38 +132,33 @@ export function createPageEditor({ state, selectIndex, write, openRelated, canva
     body.closest('form').querySelector('.dialog-footer button').focus();
   }
 
-  function updateBar() {
-    const { index, model, items } = state();
-    const frame = canvas.querySelector('.page-frame');
-    frame.classList.toggle('selecting', Boolean(selection));
-    const bar = frame.querySelector('.page-edit-bar');
+  function editBar({ index, model, items }) {
     const id = slotId(model.slots[index]);
     const selected = selection ? selection.size : Number(Boolean(id));
-    const removeButton = tool(selection ? t('移除 {0} 项', selected) : t('移除'), 'TrashAlt', remove, 'st-tool page-remove');
-    removeButton.disabled = !selected;
-    removeButton.title += ' (Delete) · ' + scopeHint();
-    const toggle = tool(selection ? t('完成') : t('多选'), selection ? 'Check' : 'CheckSquare',
-      () => selectGroup('toggle'), 'st-tool page-manage');
-    toggle.setAttribute('aria-pressed', String(Boolean(selection)));
-    bar.replaceChildren(toggle);
-    if (selection) {
-      bar.append(tool(t('全选'), '', () => selectGroup('all')), tool(t('反选'), '', () => selectGroup('invert')));
-    } else {
-      if (id && items.some((item) => item.type === 1 && slotId(item.id) === id)) {
-        bar.append(tool(t('打开'), 'ExternalLinkAlt', () => open(index)));
-      }
-      bar.append(tool(id ? t('替换') : t('添加'), id ? 'ExchangeAlt' : 'Plus', () => pick(index)));
-      if (model.positioned) {
-        const compact = tool(t('整理空位'), 'Broom', () => change(index, { compact: true }));
-        const last = model.slots.findLastIndex(slotId);
-        compact.disabled = last < model.count || last >= pageLimit;
-        compact.title = t('按原顺序向前挪动动作，将空位集中到末尾。');
-        bar.append(compact);
-      }
-    }
-    bar.append(el('span', 'st-spacer'), removeButton);
-    const hint = frame.querySelector('.page-help');
-    hint.textContent = selection ? t('Shift 连选 · Delete 移除 · Esc 退出多选') : t('双击打开动作或选择空位，拖动可交换位置。');
+    const last = model.slots.findLastIndex(slotId);
+    const removeLabel = selection ? t('移除 {0} 项', selected) : t('移除');
+    return h('div', {
+      className: 'page-edit-bar', role: 'group', 'aria-label': t('管理动作位置'),
+      onKeyDown(event) {
+        if (['Escape', 'Delete'].includes(event.key) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a')) {
+          keydown(event, index);
+        }
+      },
+    },
+    h(Tool, { label: selection ? t('完成') : t('多选'), glyph: selection ? 'Check' : 'CheckSquare',
+      onClick: () => selectGroup('toggle'), className: 'st-tool page-manage', 'aria-pressed': Boolean(selection) }),
+    selection ? h(Fragment, null,
+      h(Tool, { label: t('全选'), onClick: () => selectGroup('all') }),
+      h(Tool, { label: t('反选'), onClick: () => selectGroup('invert') }))
+      : h(Fragment, null,
+        id && items.some((item) => item.type === 1 && slotId(item.id) === id)
+          && h(Tool, { label: t('打开'), glyph: 'ExternalLinkAlt', onClick: () => open(index) }),
+        h(Tool, { label: id ? t('替换') : t('添加'), glyph: id ? 'ExchangeAlt' : 'Plus', onClick: () => pick(index) }),
+        model.positioned && h(Tool, { label: t('整理空位'), glyph: 'Broom', onClick: () => change(index, { compact: true }),
+          disabled: last < model.count || last >= pageLimit, title: t('按原顺序向前挪动动作，将空位集中到末尾。') })),
+    h('span', { className: 'st-spacer' }),
+    h(Tool, { label: removeLabel, glyph: 'TrashAlt', onClick: remove, className: 'st-tool page-remove',
+      disabled: !selected, title: removeLabel + ' (Delete) · ' + scopeHint() }));
   }
 
   function pick(index) {
@@ -157,49 +166,10 @@ export function createPageEditor({ state, selectIndex, write, openRelated, canva
     const current = slotId(model.slots[index]);
     const body = dialog((current ? t('替换动作') : t('添加动作')) + ' · ' + position(index));
     const modal = body.closest('dialog');
-    const search = textInput(t('搜索可用动作'), '', fill);
-    search.type = 'search';
-    search.placeholder = t('搜索名称、说明、标签或 ID');
-    const results = el('div', 'page-picker');
-    const actions = items.filter((item) => item.type === 1);
-    function fill() {
-      const query = search.value.toLowerCase().trim();
-      results.replaceChildren();
-      const matches = actions.filter((item) => !query || [item.title, item.description, item.id, ...(item.tags ?? [])]
-        .some((text) => text?.toLowerCase().includes(query)));
-      let limit = 0;
-      function next() {
-        for (const item of matches.slice(limit, limit + 80)) {
-          const row = tool(label(item.title), '', () => {
-            modal.close();
-            change(index, { id: item.id });
-          }, 'st-tool');
-          row.prepend(icon(item.icon, kinds[1].icon));
-          if (item.id === current) row.append(icon('fa:Solid_Check', '', 'ui-icon'));
-          row.title = [label(item.title), item.description].filter(Boolean).join('\n');
-          results.append(row);
-        }
-        limit += 80;
-        if (matches.length > limit) {
-          const more = tool(t('显示更多'), 'ChevronDown', () => { more.remove(); next(); }, 'st-link');
-          results.append(more);
-        }
-      }
-      next();
-      if (!matches.length) results.append(el('p', 'st-empty', actions.length ? t('没有匹配的动作。') : t('当前目录中没有可用动作。')));
-    }
-    search.onkeydown = (event) => {
-      if (event.isComposing) return;
-      if (event.key === 'Enter' || event.key === 'ArrowDown') {
-        event.preventDefault();
-        const first = results.querySelector('button');
-        if (event.key === 'Enter') first?.click();
-        else first?.focus();
-      }
-    };
-    body.append(search, results);
-    fill();
-    search.focus();
+    renderDialog(body, h(ActionPicker, {
+      actions: items.filter((item) => item.type === 1), current,
+      choose(id) { modal.close(); change(index, { id }); },
+    }));
   }
 
   function open(index) {
@@ -211,7 +181,7 @@ export function createPageEditor({ state, selectIndex, write, openRelated, canva
   }
 
   function keydown(event, index) {
-    if (event.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
     const key = event.key;
     const delta = { ArrowUp: -4, ArrowDown: 4, ArrowLeft: -1, ArrowRight: 1 }[key];
     const { model } = state();
@@ -288,147 +258,128 @@ export function createPageEditor({ state, selectIndex, write, openRelated, canva
     menu.firstElementChild.focus();
   }
 
-  function link(container) {
+  function link() {
     const { model, items, doc } = state();
     const page = items.find((item) => item.type === 11 && slotId(item.id) === model.alias && item.id !== doc.item?.id);
-    if (page) container.append(tool(t('打开引用页 · {0}', pageTitle(page.title)), 'ExternalLinkAlt',
-      () => openRelated(page.key), 'st-tool st-tint'));
-    else container.append(el('p', 'st-hint', t('目录中未找到被引用的动作页。')));
+    return page
+      ? h(Tool, { label: t('打开引用页 · {0}', pageTitle(page.title)), glyph: 'ExternalLinkAlt',
+        onClick: () => openRelated(page.key), className: 'st-tool st-tint' })
+      : h('p', { className: 'st-hint' }, t('目录中未找到被引用的动作页。'));
   }
 
   function render() {
-    const { model, items, index, doc } = state();
+    const snapshot = state();
+    const { model, items, index, doc } = snapshot;
     if (selectionDoc !== doc) selection = null;
     selectionDoc = doc;
-    const shell = el('section', 'page-frame');
-    if (model.alias) {
-      shell.append(el('h3', '', t('此页引用其他动作页')));
-      link(shell);
-      canvas.append(shell);
-      return;
-    }
+    if (model.alias) return renderInto(canvas, h('section', { className: 'page-frame' },
+      h('h3', null, t('此页引用其他动作页')), link()));
     const actions = actionsById(items);
-    const grid = el('div', 'page-grid');
-    grid.setAttribute('role', 'group');
-    grid.setAttribute('aria-label', t('动作位置'));
-    const size = count();
-    for (let i = 0; i < size; i++) {
+    const cells = Array.from({ length: count() }, (_, i) => {
       const id = slotId(model.slots[i]);
       const item = actions.get(id);
       const title = item ? label(item.title) : id ? t('未同步的动作') : t('空位');
-      const cell = tool(position(i) + ' · ' + title, '', (event) => selectCell(i, event), 'page-cell', true);
-      cell.title = [title, item?.description || (!item && id), item ? t('双击打开动作') : t('双击选择动作')]
-        .filter(Boolean).join('\n');
-      cell.setAttribute('aria-pressed', String(selection ? selection.has(i) : index === i));
-      cell.tabIndex = i === index ? 0 : -1;
-      tile(cell, item, id);
-      cell.ondblclick = () => { if (!selection) open(i); };
-      cell.onkeydown = (event) => keydown(event, i);
-      cell.oncontextmenu = (event) => contextMenu(event, i, item, id);
-      cell.draggable = Boolean(id);
-      cell.ondragstart = (event) => {
-        if (selection) return event.preventDefault();
-        drag = { from: i };
-        event.dataTransfer.setData('text/plain', title);
-        event.dataTransfer.effectAllowed = 'move';
-      };
-      cell.ondragend = () => {
-        drag = null;
-        grid.querySelector('.drop-target')?.classList.remove('drop-target');
-      };
-      cell.ondragover = (event) => {
-        if (!drag) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = drag.id ? 'copy' : 'move';
-        if (drag.from !== i) cell.classList.add('drop-target');
-      };
-      cell.ondragleave = () => cell.classList.remove('drop-target');
-      cell.ondrop = (event) => {
-        if (!drag) return;
-        event.preventDefault();
-        cell.classList.remove('drop-target');
-        const value = drag;
-        drag = null;
-        if (value.from !== i) change(i, value);
-      };
-      grid.append(cell);
-    }
-    const bar = el('div', 'page-edit-bar');
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', t('管理动作位置'));
-    bar.onkeydown = (event) => {
-      if (['Escape', 'Delete'].includes(event.key) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a')) {
-        keydown(event, state().index);
-      }
-    };
-    shell.append(bar, grid, el('p', 'page-help'), el('p', 'page-scope', scopeHint()));
-    const mobile = el('div', 'page-mobile');
-    mobile.append(tool(t('调整位置'), 'SlidersH', () => showPane('inspector')));
-    shell.append(mobile);
-    canvas.append(shell);
-    updateBar();
+      return h(Tile, {
+        key: i, action: item, id, 'aria-label': position(i) + ' · ' + title,
+        title: [title, item?.description || (!item && id), item ? t('双击打开动作') : t('双击选择动作')].filter(Boolean).join('\n'),
+        'aria-pressed': selection ? selection.has(i) : index === i, tabIndex: i === index ? 0 : -1,
+        onClick: (event) => selectCell(i, event),
+        onDoubleClick() { if (!selection) open(i); },
+        onKeyDown: (event) => keydown(event, i),
+        onContextMenu: (event) => contextMenu(event, i, item, id),
+        draggable: Boolean(id),
+        onDragStart(event) {
+          if (selection) return event.preventDefault();
+          drag = { from: i };
+          event.dataTransfer.setData('text/plain', title);
+          event.dataTransfer.effectAllowed = 'move';
+        },
+        onDragEnd() {
+          drag = null;
+          canvas.querySelector('.drop-target')?.classList.remove('drop-target');
+        },
+        onDragOver(event) {
+          if (!drag) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = drag.id ? 'copy' : 'move';
+          if (drag.from !== i) event.currentTarget.classList.add('drop-target');
+        },
+        onDragLeave(event) { event.currentTarget.classList.remove('drop-target'); },
+        onDrop(event) {
+          if (!drag) return;
+          event.preventDefault();
+          event.currentTarget.classList.remove('drop-target');
+          const value = drag;
+          drag = null;
+          if (value.from !== i) change(i, value);
+        },
+      });
+    });
+    renderInto(canvas, h('section', { className: selection ? 'page-frame selecting' : 'page-frame' },
+      editBar(snapshot),
+      h('div', { className: 'page-grid', role: 'group', 'aria-label': t('动作位置') }, cells),
+      h('p', { className: 'page-help' }, selection ? t('Shift 连选 · Delete 移除 · Esc 退出多选') : t('双击打开动作或选择空位，拖动可交换位置。')),
+      h('p', { className: 'page-scope' }, scopeHint()),
+      h('div', { className: 'page-mobile' }, h(Tool, { label: t('调整位置'), glyph: 'SlidersH', onClick: () => showPane('inspector') }))));
   }
 
   function toolbar(bar) {
-    const { model } = state();
-    const info = el('span', 'page-info');
-    info.append(icon('fa:Solid_' + (model.exe === '_global' ? 'Globe' : 'Desktop'), '', 'ui-icon'),
-      el('strong', '', model.exe === '_global' ? t('全局面板') : model.exe === 'common' ? t('通用面板') : model.group || t('未指定程序')),
-        el('span', '', model.positioned ? t('固定位置') : t('跟随排列')));
-    bar.append(info, el('span', 'st-spacer'));
-    if (!model.alias) {
-      bar.append(el('span', 'page-count', t('{0} 个动作', model.count)));
-      if (model.positioned) bar.append(tool(t('加一行'), 'Plus', () => {
-        if (count() >= pageLimit) return notify(t('已达到网页编辑上限。'));
-        const start = count();
-        capacity = start + 4;
-        selection = null;
-        canvas.replaceChildren();
-        render();
-        choose(start, true);
-        canvas.scrollTop = canvas.scrollHeight;
-      }, 'st-link'));
-      const save = pageSaveButton({ ...state(), onSaved, notify });
-      if (save) bar.append(save);
-    }
+    const snapshot = state();
+    const { model } = snapshot;
+    const addRow = () => {
+      if (count() >= pageLimit) return notify(t('已达到网页编辑上限。'));
+      const start = count();
+      capacity = start + 4;
+      selection = null;
+      choose(start, true);
+      canvas.scrollTop = canvas.scrollHeight;
+    };
+    renderInto(bar, h(Fragment, null,
+      h('span', { className: 'page-info' },
+        h(Icon, { spec: 'fa:Solid_' + (model.exe === '_global' ? 'Globe' : 'Desktop'), className: 'ui-icon' }),
+        h('strong', null, model.exe === '_global' ? t('全局面板') : model.exe === 'common' ? t('通用面板') : model.group || t('未指定程序')),
+        h('span', null, model.positioned ? t('固定位置') : t('跟随排列'))),
+      h('span', { className: 'st-spacer' }),
+      !model.alias && h(Fragment, null,
+        h('span', { className: 'page-count' }, t('{0} 个动作', model.count)),
+        model.positioned && h(Tool, { label: t('加一行'), glyph: 'Plus', className: 'st-link', onClick: addRow }),
+        h(PageSaveButton, { ...snapshot, onSaved, notify }))));
   }
 
-  function inspector(panel) {
+  function inspector() {
     const { index, model, items } = state();
-    if (model.alias) return link(panel);
+    if (model.alias) return link();
     const id = slotId(model.slots[index]);
     const actions = actionsById(items);
     const action = actions.get(id);
-    const block = el('div', 'page-selection');
     if (selection) {
-      block.append(el('h3', '', t('已选 {0} 项', selection.size)), el('p', 'st-hint', scopeHint()));
       const missing = [...selection].filter((i) => !actions.has(slotId(model.slots[i]))).length;
-      if (missing) block.append(el('p', 'page-warning', t('其中有 {0} 个未同步的动作。', missing)));
-      const clear = tool(t('移除 {0} 项', selection.size), 'TrashAlt', remove, 'st-tool page-remove');
-      clear.disabled = !selection.size;
-      block.append(clear, tool(t('退出多选'), 'Times', () => selectGroup('toggle')));
-      panel.append(block);
-      return;
+      return h('div', { className: 'page-selection' },
+        h('h3', null, t('已选 {0} 项', selection.size)), h('p', { className: 'st-hint' }, scopeHint()),
+        missing > 0 && h('p', { className: 'page-warning' }, t('其中有 {0} 个未同步的动作。', missing)),
+        h(Tool, { label: t('移除 {0} 项', selection.size), glyph: 'TrashAlt', onClick: remove,
+          className: 'st-tool page-remove', disabled: !selection.size }),
+        h(Tool, { label: t('退出多选'), glyph: 'Times', onClick: () => selectGroup('toggle') }));
     }
-    const summary = el('div', 'page-action-name');
-    summary.append(icon(action?.icon, id ? kinds[1].icon : 'fa:Solid_Plus'),
-      el('strong', '', action ? label(action.title) : id ? t('未同步的动作') : t('空位')));
-    block.append(el('h3', '', position(index)), summary);
-    if (action?.description) block.append(el('p', 'st-hint', action.description));
-    if (id && !action) block.append(el('code', 'st-hint', id));
-    if (action) block.append(tool(t('打开动作设计器'), 'ExternalLinkAlt', () => open(index), 'st-tool st-tint'));
-    block.append(tool(id ? t('替换动作') : t('选择动作'), 'Plus', () => pick(index), 'st-tool page-choose'));
-    if (id) {
-      const options = Array.from({ length: model.positioned ? count() : model.slots.length }, (_, i) => {
-        const value = slotId(model.slots[i]);
-        const name = actions.get(value)?.title || (value ? t('未同步') : t('空位'));
-        return [i, (i + 1) + ' · ' + name];
-      });
-      block.append(control(t('与其他位置交换'), select(t('交换位置'), options, index, (value) => change(Number(value), { from: index }))),
-        tool(t('清空位置'), 'TrashAlt', remove, 'st-tool page-remove'));
-    }
-    if (!model.positioned) block.append(el('p', 'st-hint', t('跟随排列会跳过空位，新动作自动排在末尾。')));
-    panel.append(block);
+    const options = id && Array.from({ length: model.positioned ? count() : model.slots.length }, (_, i) => {
+      const value = slotId(model.slots[i]);
+      const name = actions.get(value)?.title || (value ? t('未同步') : t('空位'));
+      return h('option', { key: i, value: i }, (i + 1) + ' · ' + name);
+    });
+    return h('div', { className: 'page-selection' },
+      h('h3', null, position(index)),
+      h('div', { className: 'page-action-name' },
+        h(Icon, { spec: action?.icon, fallback: id ? kinds[1].icon : 'fa:Solid_Plus' }),
+        h('strong', null, action ? label(action.title) : id ? t('未同步的动作') : t('空位'))),
+      action?.description && h('p', { className: 'st-hint' }, action.description),
+      id && !action && h('code', { className: 'st-hint' }, id),
+      action && h(Tool, { label: t('打开动作设计器'), glyph: 'ExternalLinkAlt', onClick: () => open(index), className: 'st-tool st-tint' }),
+      h(Tool, { label: id ? t('替换动作') : t('选择动作'), glyph: 'Plus', onClick: () => pick(index), className: 'st-tool page-choose' }),
+      id && h(Fragment, null,
+        h('label', { className: 'st-field' }, h('span', null, t('与其他位置交换')),
+          h('select', { 'aria-label': t('交换位置'), value: index, onChange: (e) => change(Number(e.target.value), { from: index }) }, options)),
+        h(Tool, { label: t('清空位置'), glyph: 'TrashAlt', onClick: remove, className: 'st-tool page-remove' })),
+      !model.positioned && h('p', { className: 'st-hint' }, t('跟随排列会跳过空位，新动作自动排在末尾。')));
   }
 
   // 动作页直接接受资源树中的动作，不需要单独挂载一个动作工具箱。

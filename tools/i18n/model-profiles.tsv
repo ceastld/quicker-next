@@ -1,0 +1,44 @@
+账号配置	Account profiles	アカウントのプロファイル	계정 프로필
+新增配置	Add profile	プロファイルを追加	프로필 추가
+编辑配置	Edit profile	プロファイルを編集	프로필 편집
+管理模型配置	Manage model profiles	モデルのプロファイルを管理	모델 프로필 관리
+当前配置	Current profile	現在のプロファイル	현재 프로필
+使用中	In use	使用中	사용 중
+切换到「{0}」	Switch to “{0}”	「{0}」に切り替える	“{0}” 프로필로 전환
+编辑「{0}」	Edit “{0}”	「{0}」を編集	“{0}” 편집
+接口协议	API protocol	API プロトコル	API 프로토콜
+切换服务地址或协议会清空本页对话。密钥由 Alinko 加密保存。	Changing the URL or protocol clears chats in this tab. Alinko stores keys encrypted.	アドレスまたはプロトコルを切り替えると、このタブの会話は消去されます。キーは Alinko が暗号化して保存します。	주소나 프로토콜을 변경하면 이 탭의 대화가 지워집니다. Alinko가 키를 암호화하여 저장합니다.
+OpenAI 兼容	OpenAI compatible	OpenAI 互換	OpenAI 호환
+关联后，动作助手可以使用 Alinko 账号里的模型配置。	Link your Alinko account to use its model profiles in the action assistant.	連携すると、アクションアシスタントで Alinko アカウントのモデル設定を使用できます。	연결하면 액션 도우미에서 Alinko 계정의 모델 설정을 사용할 수 있습니다.
+按服务商要求保留 /v1 等路径。对话和相关动作内容会发送给所选模型服务。	Include any path your provider requires, such as /v1. Conversations and relevant action content are sent to the selected model provider.	サービスが指定する /v1 などのパスを含めてください。会話と関連するアクションの内容は選択したモデルの提供元に送信されます。	서비스에 필요한 /v1 등의 경로를 포함하세요. 대화와 관련 동작 내용은 선택한 모델 서비스로 전송됩니다.
+地址或协议已更改。若新服务需要密钥，请重新填写。	The URL or protocol changed. Enter a key if the new service requires one.	アドレスまたはプロトコルが変わりました。必要な場合はキーを再入力してください。	주소 또는 프로토콜이 변경되었습니다. 필요한 경우 키를 다시 입력하세요.
+请填写有效的公网 HTTPS 服务地址，并核对接口协议。	Enter a public HTTPS URL and check the API protocol.	公開 HTTPS アドレスを入力し、API プロトコルを確認してください。	공개 HTTPS 주소를 입력하고 API 프로토콜을 확인하세요.
+请检查模型 ID 和 API 密钥。	Check the model ID and API key.	モデル ID と API キーを確認してください。	모델 ID와 API 키를 확인하세요.
+无法获取模型列表，请检查地址、协议和密钥，也可手动填写模型 ID。	Could not load models. Check the URL, protocol and key, or enter a model ID manually.	モデル一覧を取得できません。アドレス、プロトコル、キーを確認するか、モデル ID を手入力してください。	모델을 불러오지 못했습니다. 주소, 프로토콜과 키를 확인하거나 모델 ID를 직접 입력하세요.
+密钥来源	API key source	API キーの取得元	API 키 출처
+填写新密钥	Enter a new key	新しいキーを入力	새 키 입력
+沿用「{0}」的密钥	Use the key from “{0}”	「{0}」のキーを使用	“{0}”의 키 사용
+留空保留原密钥	Leave blank to keep the current key	空欄のままで現在のキーを使用	비워 두면 기존 키 사용
+保存并使用	Save and use	保存して使用	저장 후 사용
+删除配置	Delete profile	プロファイルを削除	프로필 삭제
+确认删除	Confirm deletion	削除を確定	삭제 확인
+删除「{0}」后无法恢复。	Once deleted, “{0}” can’t be restored.	「{0}」を削除すると元に戻せません。	“{0}” 프로필을 삭제하면 복구할 수 없습니다.
+删除后将使用「{0}」。	“{0}” will be used after deletion.	削除後は「{0}」に切り替わります。	삭제 후에는 “{0}” 프로필을 사용합니다.
+点击配置即可切换，密钥由 Alinko 加密保存。	Select a profile to switch. Alinko encrypts and stores your keys.	プロファイルを選ぶと切り替わります。キーは Alinko が暗号化して保存します。	프로필을 선택하면 바로 전환됩니다. Alinko가 키를 암호화하여 저장합니다.
+请填写配置名称。	Enter a profile name.	プロファイル名を入力してください。	프로필 이름을 입력하세요.
+该配置名称已存在。	This profile name is already in use.	このプロファイル名はすでに使用されています。	이미 사용 중인 프로필 이름입니다.
+每个账号最多保存 20 个模型配置。	Each account can save up to 20 model profiles.	1 つのアカウントに保存できるモデルのプロファイルは 20 件までです。	계정당 모델 프로필을 최대 20개까지 저장할 수 있습니다.
+请检查 PingStream 密钥和 Claude 模型名称。	Check the PingStream key and Claude model ID.	PingStream キーと Claude モデル ID を確認してください。	PingStream 키와 Claude 모델 ID를 확인하세요.
+模型配置已更改，请重新打开设置。	The model profile has changed. Reopen settings.	モデルのプロファイルが変更されました。設定を開き直してください。	모델 프로필이 변경되었습니다. 설정을 다시 여세요.
+当前模型配置已切换，请重新打开设置。	A different model profile is now active. Reopen settings.	使用中のモデルのプロファイルが切り替わりました。設定を開き直してください。	사용 중인 모델 프로필이 전환되었습니다. 설정을 다시 여세요.
+无法更新配置，请稍后重试。	Could not update the profile. Try again later.	プロファイルを更新できませんでした。後でもう一度お試しください。	프로필을 업데이트할 수 없습니다. 나중에 다시 시도하세요.
+请填写 1 至 40 个字符的配置名称。	Enter a profile name between 1 and 40 characters.	プロファイル名は 1～40 文字で入力してください。	프로필 이름을 1~40자로 입력하세요.
+模型配置 ID 无效。	Invalid model profile ID.	モデルのプロファイル ID が無効です。	모델 프로필 ID가 유효하지 않습니다.
+只可在新建配置时选择一种密钥来源。	Choose only one key source when creating a profile.	プロファイルの作成時に選べるキーの取得元は 1 つだけです。	새 프로필을 만들 때 키 출처를 하나만 선택하세요.
+正在切换配置…	Switching profiles…	プロファイルを切り替えています…	프로필 전환 중…
+正在删除配置…	Deleting profile…	プロファイルを削除しています…	프로필 삭제 중…
+还没有保存模型配置。	No model profiles saved yet.	保存済みのモデルのプロファイルはありません。	저장된 모델 프로필이 없습니다.
+{0} 个配置	Profiles ({0})	プロファイル {0} 件	프로필 {0}개
+关联 Alinko 账号	Link Alinko account	Alinko アカウントを連携	Alinko 계정 연결
+保存并切换	Save and switch	保存して切り替え	저장 후 전환
+新密钥仅用于获取模型列表，保存后才会替换原密钥。	Until you save, the new key is only used to fetch the model list. Saving replaces the current key.	保存するまでは、新しいキーはモデル一覧の取得にのみ使われます。保存すると現在のキーが置き換わります。	저장하기 전에는 새 키를 모델 목록을 가져올 때만 사용합니다. 저장하면 기존 키가 새 키로 교체됩니다.

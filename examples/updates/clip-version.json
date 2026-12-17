@@ -1,0 +1,10 @@
+{
+  "release": "1.1.0",
+  "build": 0,
+  "packageName": "cea.cliphost.rust",
+  "version": "1.1.0.0",
+  "launcherVersion": "0.31.7.0",
+  "CeaQuicker": "0.31.7.0",
+  "zipFileName": "ClipHostRust.1.1.0.0.zip",
+  "ClipHostRust": "1.1.0.0"
+}

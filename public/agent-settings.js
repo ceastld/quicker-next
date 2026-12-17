@@ -1,11 +1,11 @@
-import { element as el, icon } from './icons.js';
 import { sourceLabel, t } from './i18n.js';
 
 const preferences = 'quicker.agent.endpoint.v1';
 const tabSettings = 'quicker.agent.session.v1';
+const pingStream = 'https://api.pingstream.online';
 
 // 模型请求的 Worker 也使用此校验。前缀由服务提供方决定，不自动补 /v1。
-export function normalizeBaseURL(input) {
+export function normalizeBaseURL(input, provider) {
   const value = typeof input === 'string' ? input.trim() : '';
   const authority = /^https?:\/\/([^/]+)/i.exec(value)?.[1];
   if (!authority || /[\s\\\x00-\x1f\x7f]/.test(value)) throw new TypeError(t('请填写完整的 API 地址。'));
@@ -21,7 +21,9 @@ export function normalizeBaseURL(input) {
   if (url.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(authority)) {
     throw new TypeError(t('请使用 HTTPS。仅本机 localhost、127.0.0.1 和 [::1] 可使用 HTTP。'));
   }
-  const path = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/+$/, '');
+  const suffix = provider === 'anthropic' ? /\/messages$/i : /\/chat\/completions$/i;
+  const path = url.pathname.replace(/\/+$/, '').replace(suffix, '').replace(/\/+$/, '');
+  if (suffix.test(path)) throw new TypeError(t('API 地址格式不正确。'));
   return url.origin + path;
 }
 
@@ -43,299 +45,319 @@ function clearSession() {
   try { sessionStorage.removeItem(tabSettings); } catch { /* 禁用浏览器存储时仍可使用内存设置。 */ }
 }
 
-export function createAgentSettings({ listModels, changed, saveAccountModel }) {
+// 仅试用新输入的密钥。已存密钥始终按配置 ID 在服务端选择，不发回浏览器。
+async function previewModels({ sessionTag, provider, baseURL }, apiKey, signal) {
+  const ping = provider === 'pingstream';
+  const response = await fetch(ping ? '/api/agent/pingstream/preview-models' : '/api/agent/custom/preview-models', {
+    method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    headers: { 'Content-Type': 'application/json', 'X-Quicker-Session': sessionTag },
+    body: JSON.stringify(ping ? { apiKey } : { provider, baseURL, apiKey }),
+  });
+  if (!response.ok) throw new Error();
+  return (await response.json()).data.map((row) => row.id).sort();
+}
+
+export function createAgentSettings({ listModels, changed, saveAccountModel, loadAccount, linkAccount, render }) {
   let local = readSettings(true);
-  let account = null;
+  let account = null, profiles = null;
   let useAccount = false;
   let dismiss, translateDialog;
 
-  function open() {
+  function publicProfiles(config) {
+    return Array.isArray(config?.profiles) ? config.profiles.map(({ id, model, provider, baseURL }) => ({
+      id, model, provider: provider ?? 'pingstream', baseURL: baseURL ?? pingStream,
+    })) : null;
+  }
+
+  function readAccount(config) {
+    profiles = publicProfiles(config);
+    const active = profiles?.find((p) => p.id === config.profileId) ?? config;
+    account = config ? {
+      provider: active.provider, baseURL: active.baseURL, model: active.model, sessionTag: config.sessionTag,
+      ...(config.profileId && { profileId: config.profileId }),
+    } : null;
+  }
+
+  function open({ manage = false, create = false } = {}) {
     if (dismiss) return;
-    const labels = [];
-    function localize(render) {
-      labels.push(render);
-      render();
-    }
-    function button(label, onClick, style = 'secondary', glyph = '') {
-      const node = el('button', 'button ' + style);
-      node.type = 'button';
-      node.onclick = onClick;
-      const mark = glyph && icon('fa:Solid_' + glyph, '', 'ui-icon');
-      localize(() => node.replaceChildren(...(mark ? [mark] : []), t(label)));
-      return node;
-    }
-    function field(label, name, type, placeholder) {
-      const input = el('input');
-      input.id = 'agent-' + name;
-      input.type = type;
-      input.spellcheck = false;
-      input.autocapitalize = 'off';
-      input.autocomplete = 'off';
-      const caption = el('label');
-      caption.htmlFor = input.id;
-      localize(() => {
-        caption.textContent = t(label);
-        if (placeholder) input.placeholder = type === 'url' ? placeholder : t(placeholder);
-      });
-      return { input, caption };
-    }
-    const modal = el('dialog', 'agent-settings');
-    modal.setAttribute('aria-labelledby', 'agent-settings-title');
-    const form = el('form');
-    form.noValidate = true;
-    form.autocomplete = 'off';
-    const header = el('div', 'dialog-header');
-    const heading = el('h2');
-    heading.id = 'agent-settings-title';
-    const close = button('', cancel, 'text-button', 'Times');
-    localize(() => {
-      heading.textContent = t('模型设置');
-      close.setAttribute('aria-label', t('关闭模型设置'));
-    });
-    header.append(heading, close);
-    const body = el('div', 'agent-settings-body');
-    const intro = el('p', 'agent-settings-info');
     const saved = local ?? readSettings(false);
-    let editingAccount = useAccount;
-    const { input: address, caption: urlLabel } = field('服务地址 (Base URL)', 'base-url', 'url', 'https://api.openai.com/v1');
-    address.value = saved?.baseURL ?? '';
-    address.required = true;
-    const urlGroup = el('div', 'agent-settings-field');
-    const hint = el('small');
-    localize(() => {
-      intro.textContent = t('浏览器直连兼容 OpenAI 的服务，服务需允许跨域请求。发送时会提供对话和相关动作内容，不携带 Quicker 登录信息。');
-      hint.textContent = t('按服务商要求保留 /v1 等路径，无需填写 /chat/completions。');
-    });
-    urlGroup.append(urlLabel, address, hint);
-
-    const keyGroup = el('div', 'agent-settings-field');
-    const { input: key, caption: keyLabel } = field('API 密钥', 'api-key', 'password');
-    let retained = local?.apiKey ?? '';
-    let boundAddress = address.value;
-    const remember = el('input');
-    remember.type = 'checkbox';
-    remember.checked = Boolean(retained && readSettings(true)?.apiKey === retained);
-    const checkbox = el('label', 'checkbox');
-    checkbox.append(remember);
-    const rememberLabel = el('span');
-    localize(() => { rememberLabel.textContent = t('刷新后在此标签页保留密钥'); });
-    checkbox.append(rememberLabel);
-    const forget = button('忘记密钥', () => {
-      invalidate();
-      clearSession();
-      local = null;
-      clearKey();
-      changed();
-      report('已清除密钥。无需密钥时可以直接保存。');
-      key.focus();
-    }, 'text-button');
-    const keyRow = el('div', 'agent-settings-row');
-    keyRow.append(keyLabel, forget);
-    keyGroup.append(keyRow, key, checkbox);
-
-    const modelGroup = el('div', 'agent-settings-field');
-    const { input: model, caption: modelLabel } = field('模型 ID', 'model', 'text', '手动填写或从列表选择');
-    model.value = editingAccount ? account.model : saved?.model ?? '';
-    model.required = true;
-    const row = el('div', 'agent-settings-row');
-    const fetchModels = button('拉取模型', query, 'secondary', 'SyncAlt');
-    const choices = el('select');
-    choices.id = 'agent-model-choices';
-    localize(() => choices.setAttribute('aria-label', t('选择可用模型')));
-    choices.hidden = true;
-    choices.onchange = () => {
-      if (choices.value) model.value = choices.value;
-      model.focus();
+    const values = {
+      'base-url': saved?.baseURL ?? '', 'api-key': '', 'profile-url': '', 'profile-key': '',
+      'profile-protocol': 'openai', 'key-source': '', model: '', remember: false,
     };
-    row.append(model, fetchModels);
-    modelGroup.append(modelLabel, row, choices);
-    const notice = el('p', 'agent-settings-notice');
-    notice.setAttribute('role', 'status');
-    const connectionFields = el('div', 'agent-settings-connection');
-    const provider = el('select');
-    if (account) {
-      const group = el('div', 'agent-settings-field');
-      provider.id = 'agent-provider';
-      const label = el('label');
-      label.htmlFor = provider.id;
-      const remote = el('option');
-      remote.value = 'pingstream';
-      const direct = el('option');
-      direct.value = 'local';
-      provider.append(remote, direct);
-      provider.value = editingAccount ? remote.value : direct.value;
-      group.append(label, provider);
-      body.append(group);
+    let retained = local?.apiKey ?? '';
+    values.remember = Boolean(retained && readSettings(true)?.apiKey === retained);
+    let editingAccount = Boolean(account && (manage || useAccount || (!local && !account.model)));
+    let localModel = saved?.model ?? '', accountModel = account?.model ?? '';
+    values.model = editingAccount ? accountModel : localModel;
+    let request, choices = [], focus;
+    let edit, deleting = false, saving = false, modified = false;
+    let notice = '', error = false;
 
-      const info = el('p', 'agent-settings-info');
-      const fixed = el('div', 'agent-settings-field');
-      const endpoint = field('服务地址 (Base URL)', 'account-url', 'url');
-      endpoint.input.value = account.baseURL;
-      endpoint.input.readOnly = true;
-      fixed.append(endpoint.caption, endpoint.input);
-      localize(() => {
-        label.textContent = t('模型服务');
-        remote.textContent = t('Alinko · PingStream（Anthropic）');
-        direct.textContent = t('OpenAI 兼容服务（本机配置）');
-        info.textContent = t('配置保存在已关联的 Alinko 账号下。服务器加密保存密钥，并将对话和相关动作内容转发给 PingStream。');
-      });
-
-      let localModel = saved?.model ?? '';
-      let accountModel = account.model;
-      function showConnection() {
-        if (editingAccount) connectionFields.replaceChildren(info, fixed);
-        else connectionFields.replaceChildren(intro, urlGroup, keyGroup);
-      }
-      provider.onchange = () => {
-        invalidate();
-        if (editingAccount) accountModel = model.value;
-        else localModel = model.value;
-        editingAccount = provider.value === remote.value;
-        model.value = editingAccount ? accountModel : localModel;
-        showConnection();
-      };
-      showConnection();
-    } else {
-      connectionFields.append(intro, urlGroup, keyGroup);
+    // 只在编辑时显示地址。同名模型按协议和列表顺序区分，实际切换仍使用配置 ID。
+    const protocolName = (item) => item.provider === 'openai' ? 'OpenAI' : 'Anthropic';
+    function qualifier(item) {
+      const same = profiles.filter((p) => p.model === item.model);
+      if (same.length < 2) return '';
+      const protocol = protocolName(item);
+      const identical = same.filter((p) => protocolName(p) === protocol);
+      return identical.length > 1 ? protocol + ' #' + (identical.indexOf(item) + 1) : protocol;
     }
-    body.append(connectionFields, modelGroup, notice);
-    const footer = el('div', 'dialog-footer');
-    const save = el('button', 'button primary');
-    localize(() => { save.textContent = t('保存设置'); });
-    save.type = 'submit';
-    footer.append(button('取消', cancel, 'secondary'), save);
-    form.append(header, body, footer);
-    modal.append(form);
+    const profileLabel = (item) => [item.model, qualifier(item)].filter(Boolean).join(' · ');
 
-    let request, noticeKey, modelHint;
-    function report(text, error = false) {
-      noticeKey = text;
-      notice.textContent = t(text);
-      notice.classList.toggle('error', error);
+    const matches = (item, target) => item?.baseURL === target?.baseURL && item?.provider === target?.provider;
+    function serviceInfo() {
+      const baseURL = normalizeBaseURL(values['profile-url'], values['profile-protocol']);
+      if (!baseURL.startsWith('https://')) throw new TypeError(t('请填写有效的公网 HTTPS 服务地址，并核对接口协议。'));
+      const protocol = values['profile-protocol'];
+      const provider = protocol === 'anthropic' && baseURL === pingStream ? 'pingstream' : protocol;
+      return { baseURL, provider };
+    }
+    function keyOptions() {
+      let target;
+      try { target = serviceInfo(); } catch { /* 地址可在提交时再检查 */ }
+      const eligible = !target || !edit || edit.id ? [] : profiles.filter((item) => matches(item, target));
+      const hint = edit?.id && matches(edit, target) ? t('留空保留原密钥')
+        : target?.provider === 'pingstream' ? t('请填写 PingStream API 密钥。') : t('无需密钥的服务可留空');
+      return { hint, options: eligible.map((item) => ({ id: item.id, label: profileLabel(item) })) };
+    }
+
+    // 只给视图本页需要的信息，留存的密钥和其他服务地址不进入配置列表。
+    function update(target, select = false) {
+      if (dismiss !== cancel) return;
+      if (target) focus = { id: 'agent-' + target, select };
+      const multi = editingAccount && Boolean(profiles);
+      const overview = multi && !edit;
+      const fallback = deleting && edit.id === account.profileId && profiles.find((p) => p.id !== edit.id);
+      const mode = !editingAccount ? 'direct' : !multi ? 'account' : overview ? 'list' : deleting ? 'delete' : 'edit';
+      const fields = { model: values.model };
+      if (mode === 'direct') Object.assign(fields, {
+        'base-url': values['base-url'], 'api-key': values['api-key'], remember: values.remember,
+      });
+      if (mode === 'edit') {
+        for (const name of ['profile-url', 'profile-protocol', 'profile-key', 'key-source']) fields[name] = values[name];
+      }
+      render({
+        actions, mode, fields, focus, choices, loading: Boolean(request), saving,
+        notice: t(notice), error, linked: Boolean(account), profiles: Boolean(profiles),
+        hideProvider: Boolean(multi && edit && profiles.length), link: Boolean(linkAccount),
+        editing: Boolean(edit?.id), showForget: Boolean(local?.apiKey || values['api-key']),
+        retain: Boolean(retained), keys: mode === 'edit' && keyOptions(),
+        rows: overview && profiles.map((item) => ({
+          id: item.id, label: profileLabel(item), model: item.model, detail: qualifier(item),
+          active: useAccount && item.id === account.profileId,
+        })),
+        switchesService: overview && profiles.some((p) => !matches(p, account)),
+        deleting: deleting && profileLabel(edit), fallback: fallback && profileLabel(fallback),
+      });
     }
 
     function invalidate() {
       request?.abort();
       request = null;
-      fetchModels.disabled = false;
-      choices.hidden = true;
-      choices.replaceChildren();
-      modelHint = null;
-      report('');
+      choices = [];
+      notice = '';
+      error = false;
     }
-
-    function updateKey() {
-      key.placeholder = retained ? t('已设置，留空沿用当前密钥') : t('无需密钥的服务可留空');
-      forget.hidden = !local?.apiKey && !key.value;
+    function report(text, isError = false, target) {
+      notice = text;
+      error = isError;
+      update(target);
     }
-
     function clearKey() {
-      retained = key.value = '';
-      remember.checked = false;
-      updateKey();
+      retained = values['api-key'] = '';
+      values.remember = false;
+    }
+    function change(name, value) {
+      if (saving || dismiss !== cancel || values[name] === value) return;
+      if (name === 'base-url') {
+        invalidate();
+        if (local?.apiKey || values['api-key']) notice = '地址已更改。若新服务需要密钥，请重新填写。';
+        clearKey();
+      } else if (name === 'api-key') {
+        invalidate();
+        retained = '';
+      } else if (name === 'profile-protocol' || name === 'profile-url') {
+        invalidate();
+        if (edit?.id || values['key-source'] || values['profile-key']) notice = '地址或协议已更改。若新服务需要密钥，请重新填写。';
+        values['profile-key'] = values['key-source'] = '';
+      } else if (name === 'key-source' || name === 'profile-key') {
+        invalidate();
+        if (name === 'key-source') values['profile-key'] = '';
+      }
+      values[name] = value;
+      update();
+    }
+    function provider(value) {
+      if (saving || dismiss !== cancel) return;
+      invalidate();
+      if (editingAccount) accountModel = values.model;
+      else localModel = values.model;
+      editingAccount = value === 'pingstream';
+      if (!editingAccount && edit) {
+        values['profile-key'] = '';
+        edit = null;
+        deleting = false;
+      }
+      values.model = editingAccount ? accountModel : localModel;
+      if (editingAccount && profiles && !profiles.length) beginEdit();
+      else update();
     }
 
-    function checkAddress() {
-      if (boundAddress === address.value) return;
+    function beginEdit(id) {
+      if (saving || dismiss !== cancel) return;
+      modified = true;
+      const item = profiles.find((p) => p.id === id);
+      if (!item && profiles.length >= 20) return report('每个账号最多保存 20 个模型配置。', true);
       invalidate();
-      const hadKey = local?.apiKey || key.value;
-      boundAddress = address.value;
-      clearKey();
-      if (hadKey) report('地址已更改。若新服务需要密钥，请重新填写。');
+      edit = item ?? {};
+      deleting = false;
+      const initial = item ?? profiles.find((p) => p.id === account.profileId);
+      values['profile-url'] = initial?.baseURL ?? '';
+      values['profile-protocol'] = !initial || initial.provider === 'openai' ? 'openai' : 'anthropic';
+      values['profile-key'] = '';
+      values.model = item?.model ?? '';
+      values['key-source'] = !item && keyOptions().options.some((p) => p.id === account.profileId) ? account.profileId : '';
+      update('profile-url', !item);
     }
-    address.oninput = address.onchange = checkAddress;
-    key.oninput = () => {
-      invalidate();
-      retained = '';
-      updateKey();
-    };
-    localize(updateKey);
-    translateDialog = () => {
-      for (const render of labels) render();
-      modelHint?.();
-      if (noticeKey) notice.textContent = t(noticeKey);
-    };
 
-    function connection() {
-      if (editingAccount) return { ...account };
-      checkAddress();
+    function showProfiles() {
+      invalidate();
+      edit = null;
+      values['profile-key'] = '';
+      deleting = false;
+      if (!profiles.length) return beginEdit();
+      update('profile-add');
+    }
+
+    async function commitProfile(action, input) {
+      if (saving || dismiss !== cancel) return;
+      modified = true;
+      invalidate();
+      saving = true;
+      report(action === 'profile-select' ? '正在切换配置…' : action === 'profile-delete' ? '正在删除配置…' : '正在保存账号模型…');
       try {
-        return { baseURL: normalizeBaseURL(address.value), apiKey: key.value.trim() || retained };
+        const result = await saveAccountModel({ action, input, sessionTag: account.sessionTag });
+        if (dismiss !== cancel) return;
+        if (!result?.linked || !Array.isArray(result.profiles)) throw new Error();
+        readAccount({ ...result, sessionTag: account.sessionTag });
+        if (action !== 'profile-delete') useAccount = true;
+        saving = false;
+        if (action === 'profile-delete') showProfiles();
+        else cancel();
+        changed();
       } catch (error) {
-        report(sourceLabel(error.message), true);
-        address.focus();
+        if (dismiss !== cancel) return;
+        saving = false;
+        const message = sourceLabel(error?.message ?? '');
+        report(['每个账号最多保存 20 个模型配置。', '请检查 PingStream 密钥和 Claude 模型名称。',
+          '请检查模型 ID 和 API 密钥。', '请填写有效的公网 HTTPS 服务地址，并核对接口协议。', '模型配置已更改，请重新打开设置。'].includes(message)
+          ? message : '无法更新配置，请稍后重试。', true);
+      }
+    }
+    function connection() {
+      if (editingAccount && profiles) {
+        if (!edit) return null;
+        let target;
+        try {
+          target = serviceInfo();
+        } catch (error) {
+          report(sourceLabel(error.message), true, 'profile-url');
+          return null;
+        }
+        const value = values['profile-key'].trim();
+        const profileId = matches(edit, target) ? edit.id : profiles.find((p) => p.id === values['key-source'] && matches(p, target))?.id;
+        if (target.provider === 'pingstream' && !profileId && !value) {
+          report('请填写 PingStream API 密钥。', true, 'profile-key');
+          return null;
+        }
+        if (target.provider === 'pingstream' && value && !/^[a-zA-Z0-9._~+/-]{12,4096}={0,2}$/.test(value)) {
+          report('请检查 PingStream 密钥和 Claude 模型名称。', true, 'profile-key');
+          return null;
+        }
+        return { ...account, ...target, profileId };
+      }
+      if (editingAccount) return { ...account };
+      try {
+        return { baseURL: normalizeBaseURL(values['base-url']), apiKey: values['api-key'].trim() || retained };
+      } catch (error) {
+        report(sourceLabel(error.message), true, 'base-url');
         return null;
       }
     }
 
     async function query() {
-      if (save.disabled || dismiss !== cancel) return;
+      if (saving || request || dismiss !== cancel) return;
       const config = connection();
       if (!config) return;
       invalidate();
       const controller = new AbortController();
       request = controller;
-      fetchModels.disabled = true;
       report('正在获取模型列表…');
       try {
-        const result = await listModels(config, controller.signal);
+        const inputKey = editingAccount && profiles && values['profile-key'].trim();
+        const result = editingAccount && profiles && (inputKey || !config.profileId)
+          ? await previewModels(config, inputKey, controller.signal)
+          : await listModels(config, controller.signal);
         if (controller.signal.aborted) return;
         const names = [...new Set(result.filter((name) => typeof name === 'string' && name.trim()))];
         if (!names.length) return report('服务未返回可用模型，请手动填写模型 ID。');
-        const prompt = el('option');
-        modelHint = () => { prompt.textContent = t('从 {0} 个模型中选择', names.length); };
-        modelHint();
-        prompt.value = '';
-        choices.append(prompt);
-        for (const name of names) choices.append(el('option', '', name));
-        choices.hidden = false;
-        report('');
-        choices.focus();
+        choices = names;
+        report('', false, 'model-choices');
       } catch (error) {
         if (controller.signal.aborted) return;
         // 上游异常可能包含密钥或服务端响应，界面只展示可控提示。
-        if (editingAccount) return report('无法获取 PingStream 模型列表，请稍后重试或手动填写模型 ID。', true);
+        if (editingAccount) return report('无法获取模型列表，请检查地址、协议和密钥，也可手动填写模型 ID。', true);
         const denied = error?.status === 401 || error?.status === 403;
         report(denied ? '服务拒绝访问，请检查密钥和模型权限。也可手动填写模型 ID。'
           : '拉取失败，请检查地址、密钥和服务的跨域设置。也可手动填写模型 ID。', true);
       } finally {
         if (request === controller) {
           request = null;
-          fetchModels.disabled = false;
+          update();
         }
       }
     }
 
     function cancel() {
+      if (dismiss !== cancel) return;
       invalidate();
       clearKey();
-      modal.onclose = null;
-      if (modal.open) modal.close();
-      modal.remove();
+      values['profile-key'] = '';
       dismiss = translateDialog = null;
+      render(null);
     }
-
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      if (save.disabled || dismiss !== cancel) return;
+    async function submit() {
+      if (saving || dismiss !== cancel) return;
+      if (editingAccount && profiles) {
+        if (!edit) return;
+        if (deleting) return commitProfile('profile-delete', { id: edit.id });
+      }
       const config = connection();
       if (!config) return;
-      if (!model.value.trim()) {
-        report('请填写模型 ID。', true);
-        model.focus();
+      if (!values.model.trim()) {
+        report('请填写模型 ID。', true, 'model');
         return;
       }
-      const next = { ...config, model: model.value.trim() };
+      const next = { ...config, model: values.model.trim() };
       invalidate();
       if (editingAccount) {
+        if (profiles) {
+          const data = { provider: next.provider, baseURL: next.baseURL, model: next.model };
+          if (edit.id) data.id = edit.id;
+          if (!edit.id && next.profileId) data.copyFrom = next.profileId;
+          else if (!next.profileId || values['profile-key'].trim()) data.apiKey = values['profile-key'].trim();
+          return commitProfile('profile-save', data);
+        }
         if (next.model !== account.model) {
-          provider.disabled = model.disabled = fetchModels.disabled = save.disabled = true;
+          saving = true;
           report('正在保存账号模型…');
           try {
             await saveAccountModel({ ...next });
           } catch {
             if (dismiss !== cancel) return;
-            provider.disabled = model.disabled = fetchModels.disabled = save.disabled = false;
+            saving = false;
             report('未能保存账号模型，请稍后重试。', true);
             return;
           }
@@ -349,11 +371,11 @@ export function createAgentSettings({ listModels, changed, saveAccountModel }) {
         return;
       }
       clearSession();
-      if (remember.checked || !next.apiKey) {
+      if (values.remember || !next.apiKey) {
         try {
           sessionStorage.setItem(tabSettings, JSON.stringify(next));
         } catch {
-          if (remember.checked && next.apiKey) {
+          if (values.remember && next.apiKey) {
             report('浏览器禁止保存密钥。取消勾选后仍可在当前页面使用。', true);
             return;
           }
@@ -366,37 +388,93 @@ export function createAgentSettings({ listModels, changed, saveAccountModel }) {
       useAccount = false;
       cancel();
       changed();
-    };
+    }
 
-    modal.onclose = dismiss = cancel;
-    document.body.append(modal);
-    modal.showModal();
-    (editingAccount ? model : address.value ? key : address).focus();
+    const actions = {
+      cancel, submit, change, provider, query, beginEdit,
+      back() {
+        if (deleting) {
+          deleting = false;
+          update();
+        } else if (editingAccount && edit && profiles?.length) showProfiles();
+        else cancel();
+      },
+      remove() {
+        invalidate();
+        deleting = true;
+        update('settings-back');
+      },
+      select(id) {
+        if (useAccount && id === account.profileId) return cancel();
+        return commitProfile('profile-select', { id });
+      },
+      forget() {
+        invalidate();
+        clearSession();
+        local = null;
+        clearKey();
+        changed();
+        report('已清除密钥。无需密钥时可以直接保存。', false, 'api-key');
+      },
+      selectModel(id) {
+        if (id) values.model = id;
+        update('model');
+      },
+      link() { cancel(); linkAccount(); },
+    };
+    dismiss = cancel;
+    translateDialog = () => update();
+    if (editingAccount && profiles && (create || !profiles.length)) beginEdit();
+    else update(editingAccount ? (profiles ? 'provider' : 'model') : values['base-url'] ? 'api-key' : 'base-url');
+    // 别的标签页也可能切换了配置。只更新未进入编辑状态的列表，保留正在填写的内容。
+    if (profiles && !modified && !manage && loadAccount) {
+      loadAccount(account.sessionTag).then((status) => {
+        if (dismiss !== cancel || modified) return;
+        if (status?.linked === false) {
+          cancel();
+          readAccount(null);
+          if (useAccount) {
+            local = null;
+            clearSession();
+          }
+          useAccount = false;
+          changed();
+          return;
+        }
+        if (!status?.linked || !Array.isArray(status.profiles) ||
+          (status.profileId === account.profileId && JSON.stringify(profiles) === JSON.stringify(publicProfiles(status)))) return;
+        readAccount({ ...status, sessionTag: account.sessionTag });
+        if (editingAccount) {
+          if (profiles.length) update();
+          else beginEdit();
+        }
+        changed();
+      }).catch(() => { /* 本次打开仍可使用已有列表，写入和调用时由服务端重新核验。 */ });
+    }
   }
 
   return {
     open,
     get() {
       const current = useAccount ? account : local;
-      return current && { ...current };
+      return current?.model ? { ...current } : null;
     },
-    setAccount(config) {
+    setAccount(config, preserveLocal = false) {
       dismiss?.();
+      const direct = preserveLocal && !useAccount && local;
       if (account && account.sessionTag !== config?.sessionTag) {
         local = null;
         clearSession();
       }
       // 仅接受账号连接所需的公开字段，独立于可在本机存储的直连设置。
-      account = config ? {
-        provider: config.provider, baseURL: config.baseURL, model: config.model, sessionTag: config.sessionTag,
-      } : null;
-      useAccount = Boolean(account);
+      readAccount(config);
+      useAccount = !direct && Boolean(account?.model);
       changed();
     },
     refreshLanguage: () => translateDialog?.(),
     reset() {
       dismiss?.();
-      account = local = null;
+      account = local = profiles = null;
       useAccount = false;
       clearSession();
       changed();

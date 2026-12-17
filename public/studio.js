@@ -1,20 +1,25 @@
-import { locale, t } from './i18n.js';
-import { element as el, icon } from './icons.js';
+import { subprogramTarget } from './subprogram-target.js';
+import { createElement as h, Fragment } from 'react';
+import { renderInto, unmountFrom } from './ui.js';
+import { Dropdown, Field, NativeField, Toggle, Tool } from './editor-ui.js';
+import { ScopeTabs, FlowCanvas, FlowToolbar, OperationPreview, Variables, Drafts, Programs } from './studio-view.jsx';
+import { listDrafts as readDrafts } from './drafts.js';
+import { t } from './i18n.js';
+import { element as el } from './icons.js';
 import { array, displayPath, field, flattenSteps, kinds, operationLabel, rawVariableTypes, record, resolveStepTarget, resourceInfo, string } from './model.js';
 import {
-  branches, duplicateStep, newCommand, newPage, list, moveStep, newAction, newProgram, newStep, openDocument, put, readJson, setParam,
+  branches, canCreateAccountAction, duplicateStep, newCommand, newPage, list, moveStep, newAction, newProgram, newStep,
+  openDocument, put, readJson, restoreDocument, setParam,
 } from './studio-model.js';
-import { appearance, check, control, dialog, editStep, editVariable, select, settings, stepFields, textInput, tool } from './studio-fields.js';
+import { Appearance, dialog, editStep, editVariable, renderDialog, Settings, StepFields, textInput } from './studio-fields.js';
 import { createPageEditor } from './panels.js';
 import { applyPageEdit, pageLayoutKey } from './page-management.js';
-import { renderOperationForm } from './operation-form.js';
-import { keyOperationPreview } from './key-editor.js';
-import { stepInputPreview } from './field-editors.js';
+import { operationFields } from './operation-form.js';
 import { processPicker } from './process-picker.js';
-import { renderCommandForm, renderCommandPreview } from './command-form.js';
+import { CommandForm, CommandPreview } from './command-form.js';
 import { createStepCommands } from './step-commands.js';
 import { captureInsertion, insertionCurrent, insertionLabel, insertAt } from './step-target.js';
-import { highlight, parameterLanguage, syntaxEditor } from './syntax.js';
+import { syntaxEditor } from './syntax.js';
 
 const byId = (id) => document.getElementById('st-' + id);
 const modal = document.getElementById('studio-dialog');
@@ -71,38 +76,13 @@ function selectedContext(entry) {
 }
 
 function tabs(element, entries, selected, change) {
-  element.replaceChildren();
-  for (const [value, label, glyph] of entries) {
-    const button = tool(label, glyph, () => change(value), 'st-tab');
-    button.setAttribute('aria-pressed', String(value === selected));
-    element.append(button);
-  }
-}
-
-function summary(step, scope, model, items) {
-  const target = resolveStepTarget(step, scope, model, items);
-  const output = step.outputs.map((p) => p.variable).filter(Boolean).join(locale() === 'zh-CN' || locale() === 'ja' ? '、' : ', ');
-  const value = (param) => param.variable ? '{' + param.variable + '}' : string(param.value) || String(param.value ?? '');
-  const primary = step.inputs.find((param) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(param.key))
-    ?? step.inputs.find((param) => value(param) && !/^(stopIfFail|skipDebugOutput|summary)$/i.test(param.key));
-  const preview = stepInputPreview(step);
-  const parts = [target?.title || preview || (primary && value(primary)), output && '→ ' + output].filter(Boolean);
-  const text = step.note || parts.join('  ') || step.runner?.description || step.key;
-  if (step.note || target || preview || !primary) return { text };
-  const definition = step.runner?.inputDefinitions?.find((def) => def.key.toLowerCase() === primary.key.toLowerCase());
-  const language = primary.variable ? 'binding' : parameterLanguage(step, definition ?? primary);
-  return { text, language };
-}
-
-function buttonIcon(label, glyph, action, disabled = false) {
-  const button = tool(label, glyph, action, 'st-tool', true);
-  button.disabled = disabled;
-  return button;
+  renderInto(element, entries.map(([value, label, glyph]) =>
+    h(Tool, { key: value, label, glyph, className: 'st-tab', 'aria-pressed': value === selected, onClick: () => change(value) })));
 }
 
 export function createStudio(host, options) {
   const agentTargets = new WeakMap();
-  let documentSession, cloudBaseline;
+  let documentSession, sourceSession, cloudBaseline;
   let doc, model, scope, selected, selectedList, baseline, saved, storageKey, storageValue;
   let inspector, find, drag, slotIndex, lastInput, timeout;
   const undo = [];
@@ -193,6 +173,7 @@ export function createStudio(host, options) {
     canvas.setAttribute('aria-label', doc.type === 11 ? t('动作面板') : doc.composite ? t('步骤列表') : t('操作预览'));
     options.changed({ title: title(), icon: field(model.presentation, 'icon') || doc.item?.icon,
       type: doc.type, dirty: isDirty(), stored: Boolean(storageValue), storageKey,
+      accountCreatable: canCreateAccountAction(doc, sourceSession, items()),
       cloudPending: cloudBaseline != null && cloudBaseline !== baseline,
       info: doc.type === 11 || doc.type === 3 ? resourceInfo(doc.type, doc.root) : undefined,
       outline: model.scopes?.slice(1).map(({ path, name, level, icon }) => ({ path, name, level, icon })) ?? [] });
@@ -219,10 +200,10 @@ export function createStudio(host, options) {
     }
   }
 
-  function restore(snapshot) {
-    doc = openDocument(snapshot.content, doc.item, options.catalog());
+  function restore(snapshot, opened) {
+    doc = opened ?? restoreDocument(snapshot.content, doc, options.catalog());
     model = doc.model(options.catalog());
-    baseline = snapshot.content;
+    baseline = doc.serialize();
     slotIndex = snapshot.slotIndex;
     scope = model.scopes?.find((entry) => entry.path === snapshot.scope) ?? model.scopes?.[0];
     selected = scope && flattenSteps(scope.steps).find((entry) => entry.path === snapshot.path)?.data;
@@ -280,13 +261,8 @@ export function createStudio(host, options) {
     locate();
     options.selectionChanged?.();
     inspector = 'step';
-    const path = step()?.path;
-    for (const row of canvas.querySelectorAll('.st-node')) {
-      row.setAttribute('aria-pressed', String(row.dataset.path === path));
-    }
-    if (!doc.composite) renderCanvas();
+    renderCanvas();
     renderToolbar();
-    updateMatchCount();
     renderInspector();
     if (focus && compact()) {
       if (doc.composite) editCurrent();
@@ -340,37 +316,17 @@ export function createStudio(host, options) {
   // 子程序的管理保留在程序页签，插入调用统一走步骤补全。
   function managePrograms() {
     const body = dialog(t('内嵌子程序'));
-    const filter = textInput(t('按名称搜索…'), '', fill);
-    filter.type = 'search';
-    filter.placeholder = t('按名称搜索…');
-    const result = el('div', 'st-program-list');
-    function fill() {
-      const query = filter.value.trim().toLowerCase();
-      result.replaceChildren();
-      for (const entry of model.scopes.slice(1)) {
-        if (!entry.name.toLowerCase().includes(query)) continue;
-        const row = el('div', 'st-sub-row');
-        const open = tool(entry.name, 'Cubes', () => { modal.close(); goScope(entry.path); }, 'st-tool');
-        const call = buttonIcon(t('插入调用 · {0}', entry.name), 'Plus', () => {
-          modal.close();
-          insertCall(entry.id || entry.name);
-        });
-        row.append(open, call, buttonIcon(t('删除 · {0}', entry.name), 'TrashAlt', () => {
-          modal.close();
-          removeSub(entry);
-        }));
-        result.append(row);
-      }
-      if (!result.childElementCount) result.append(el('p', 'st-hint', t('没有匹配条目。')));
-    }
-    body.append(filter, result, tool(t('新建内嵌子程序'), 'Plus', () => { modal.close(); createSub(); }));
-    fill();
-    filter.focus();
+    renderDialog(body, h(Programs, {
+      scopes: model.scopes,
+      open(path) { modal.close(); goScope(path); },
+      call(id) { modal.close(); insertCall(id); },
+      remove(entry) { modal.close(); removeSub(entry); },
+      create() { modal.close(); createSub(); },
+    }));
   }
 
   function createSub() {
-    const input = textInput(t('子程序名称'), t('新子程序'), () => {});
-    input.required = true;
+    let input;
     const body = dialog(t('新建内嵌子程序'), () => {
       const name = input.value.trim();
       if (!name || model.scopes.some((entry) => entry.parent === scope.path && entry.name === name)) {
@@ -380,7 +336,9 @@ export function createStudio(host, options) {
       commit(() => list(scope.data, 'subPrograms').push(data));
       goScope(model.scopes.find((entry) => entry.data === data).path);
     }, t('创建并编辑'));
-    body.append(control(t('子程序名称'), input, t('所属程序 · {0}', scope.name)));
+    renderDialog(body, h(Field, { label: t('子程序名称'), value: t('新子程序'), required: true, autoFocus: true,
+      hint: t('所属程序 · {0}', scope.name) }));
+    input = body.querySelector('input');
     input.select();
   }
 
@@ -420,36 +378,21 @@ export function createStudio(host, options) {
   }
 
   function renderScopes() {
-    nav.replaceChildren();
-    if (!doc.composite) {
-      nav.append(icon(doc.item?.icon, kinds[doc.type].icon, 'ui-icon'), el('strong', 'st-only-title', title()));
-      return;
-    }
-    const main = tool(doc.type === 2 ? t('子程序主体') : t('主程序'), doc.type === 2 ? 'Cubes' : 'Bolt', () => goScope('main'), 'st-scope');
-    main.setAttribute('aria-pressed', String(!scope.parent && !metaOpen));
-    const meta = tool(t('属性'), 'SlidersH', () => {
-      metaOpen = true;
-      renderScopes();
-      renderInspector();
-      pane('flow');
-    }, 'st-scope');
-    meta.setAttribute('aria-pressed', String(metaOpen));
-    nav.append(main, meta);
-    for (const entry of model.scopes.slice(1)) {
-      if (entry !== scope && !scopePositions.has(entry.path)) continue;
-      const group = el('div', 'st-scope-group');
-      const button = tool(entry.name, 'Cubes', () => goScope(entry.path), 'st-scope');
-      button.setAttribute('aria-pressed', String(entry === scope && !metaOpen));
-      const close = buttonIcon(t('关闭标签 {0}', entry.name), 'Times', () => {
+    renderInto(nav, h(ScopeTabs, {
+      doc, title: title(), scope, scopes: model.scopes, positions: scopePositions, metaOpen, goScope,
+      manage: managePrograms, create: createSub,
+      meta() {
+        metaOpen = true;
+        renderScopes();
+        renderInspector();
+        pane('flow');
+      },
+      close(entry) {
         if (entry === scope) goScope('main');
         scopePositions.delete(entry.path);
         renderScopes();
-      });
-      group.append(button, close);
-      nav.append(group);
-    }
-    if (model.scopes.length > 1) nav.append(buttonIcon(t('内嵌子程序'), 'List', managePrograms));
-    nav.append(buttonIcon(t('新建内嵌子程序'), 'Plus', createSub));
+      },
+    }));
     nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
@@ -627,7 +570,7 @@ export function createStudio(host, options) {
 
   function showHelp() {
     const body = dialog(t('设计器快捷键'));
-    for (const [keys, label] of [
+    const shortcuts = [
       [t('双击步骤'), t('打开参数编辑窗口')], ['A / B', t('在步骤前面或后面插入')], ['Enter', t('在步骤后面插入')],
       ['/ · Ctrl + Space', t('添加步骤')], ['Ctrl + Enter', t('交给 Agent')],
       ['Enter / Tab', t('插入选中的补全项')], ['↑ / ↓', t('选择上一步或下一步')], ['Alt + ↑ / ↓', t('移动步骤')],
@@ -635,20 +578,9 @@ export function createStudio(host, options) {
       ['Ctrl + G / I', t('放入步骤组或条件分支')], ['Ctrl + Alt + R', t('放入重复')],
       ['Enter / Shift + Enter', t('查找框内跳到下一处或上一处')], ['Alt + S', t('应用步骤修改')],
       ['Ctrl + S', t('保存本机草稿')], ['Ctrl + Z / Y', t('撤销或重做')],
-    ]) {
-      const row = el('div', 'st-help-row');
-      row.append(el('span', '', label), el('kbd', '', keys));
-      body.append(row);
-    }
-  }
-
-  function updateMatchCount() {
-    const counter = canvas.querySelector('.st-find-count');
-    if (!counter) return;
-    const rows = [...canvas.querySelectorAll('.st-match')];
-    const current = rows.findIndex((row) => row.getAttribute('aria-pressed') === 'true');
-    counter.textContent = !rows.length ? t('无匹配') : current < 0 ? t('匹配数 {0}', rows.length) : (current + 1) + ' / ' + rows.length;
-    for (const button of canvas.querySelectorAll('.st-find-nav')) button.disabled = !rows.length;
+    ];
+    renderDialog(body, shortcuts.map(([keys, label]) => h('div', { className: 'st-help-row', key: keys },
+      h('span', null, label), h('kbd', null, keys))));
   }
 
   function jumpToMatch(delta, input) {
@@ -669,53 +601,21 @@ export function createStudio(host, options) {
 
   function renderToolbar() {
     const toolbar = byId('toolbar');
-    toolbar.replaceChildren();
-    if (!doc.composite) {
-      if (doc.type === 11) page.toolbar(toolbar);
-      else toolbar.append(el('strong', '', operationLabel(model.operationType) || t('操作参数')));
-      return;
-    }
-
-    const searchBox = textInput(t('搜索流程'), find, (value, input) => {
-      if (input.composing) return;
-      find = value;
-      renderCanvas();
-      canvas.querySelector('.st-match')?.scrollIntoView({ block: 'nearest' });
-    });
-    searchBox.type = 'search';
-    searchBox.placeholder = t('查找步骤…');
-    searchBox.title = t('Enter 下一处，Shift+Enter 上一处');
-    searchBox.onkeydown = (event) => {
-      if (event.key !== 'Enter' || event.isComposing || searchBox.composing) return;
-      event.preventDefault();
-      jumpToMatch(event.shiftKey ? -1 : 1, searchBox);
-    };
-    searchBox.oncompositionstart = () => { searchBox.composing = true; };
-    searchBox.oncompositionend = () => {
-      searchBox.composing = false;
-      searchBox.dispatchEvent(new Event('input'));
-    };
-    searchBox.ondblclick = () => {
-      searchBox.value = '';
-      searchBox.dispatchEvent(new Event('input'));
-    };
-    const index = selectedList?.indexOf(selected) ?? -1;
-    const disabled = step()?.disabled;
-    const add = tool(t('添加步骤'), 'Plus', () => completions(), 'st-tool st-append');
-    const ask = tool(t('交给 Agent'), 'CommentDots', askEdit, 'st-tool st-agent-edit');
-    ask.title = (selected ? t('让 Agent 修改此步骤') : t('让 Agent 编写步骤')) + ' (Ctrl+Enter)';
-    ask.hidden = !agentAvailable('append');
+    if (doc.type === 11) return page.toolbar(toolbar);
+    if (!doc.composite) return renderInto(toolbar, h('strong', null, operationLabel(model.operationType) || t('操作参数')));
     const branchSteps = flattenSteps(scope.steps).filter((entry) => branches(entry).length);
     const expand = branchSteps.some((entry) => folded.has(entry.data));
-    add.title = t('快速插入步骤（A 在前，B 在后）');
-    toolbar.append(ask, add, searchBox, el('span', 'st-spacer'),
-      buttonIcon(t('编辑步骤'), 'Pen', editCurrent, !selected),
-      buttonIcon(t('上移步骤'), 'ArrowUp', () => moveCurrent(-1), index <= 0),
-      buttonIcon(t('下移步骤'), 'ArrowDown', () => moveCurrent(1), index < 0 || index >= selectedList.length - 1),
-      buttonIcon(t('复制为新步骤'), 'Copy', () => insert(duplicateStep(selected), null), !selected),
-      buttonIcon(disabled ? t('启用步骤') : t('禁用步骤'), disabled ? 'Play' : 'Ban', toggleDisabled, !selected),
-      buttonIcon(t('删除步骤'), 'TrashAlt', removeCurrent, !selected),
-      buttonIcon(expand ? t('展开全部') : t('折叠全部'), expand ? 'ExpandAlt' : 'CompressAlt', () => {
+    renderInto(toolbar, h(FlowToolbar, {
+      selected, index: selectedList?.indexOf(selected) ?? -1, length: selectedList?.length ?? 0, disabled: step()?.disabled,
+      canAsk: agentAvailable('append'), ask: askEdit, append: () => completions(), find, jump: jumpToMatch,
+      edit: editCurrent, move: moveCurrent, duplicate: () => insert(duplicateStep(selected), null),
+      toggle: toggleDisabled, remove: removeCurrent, expand, canFold: branchSteps.length > 0, help: showHelp,
+      search(value) {
+        find = value;
+        renderCanvas();
+        canvas.querySelector('.st-match')?.scrollIntoView({ block: 'nearest' });
+      },
+      foldAll() {
         find = '';
         for (const { data } of branchSteps) {
           if (expand) folded.delete(data);
@@ -723,124 +623,64 @@ export function createStudio(host, options) {
         }
         renderToolbar();
         renderCanvas();
-      }, !branchSteps.length), buttonIcon(t('快捷键说明'), 'QuestionCircle', showHelp));
+      },
+    }));
   }
 
-  function dropZone(parent, key, index, full = false) {
-    const target = { parent, key, index };
-    const label = key === 'elseSteps' ? t('添加到否则分支') : key === 'ifSteps' ? t('添加到子步骤') : t('添加步骤');
-    const zone = tool(label, 'Plus', () => completions(false, target, zone, label), 'st-drop' + (full ? ' st-add' : ''), !full);
-    zone.ondragover = (event) => {
-      if (!drag) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      zone.classList.add('st-over');
-    };
-    zone.ondragleave = () => zone.classList.remove('st-over');
-    zone.ondrop = (event) => {
-      event.preventDefault();
-      zone.classList.remove('st-over');
-      if (drag) commit(() => {
-        moveStep(drag.from, drag.data, list(parent, key), index);
-        selected = drag.data;
-      });
-      drag = null;
-    };
-    return zone;
-  }
-
-  function drawSteps(parent, key, lookup, depth = 0) {
-    const block = el('div', 'st-steps');
-    const data = array(field(parent, key));
-    for (const [index, raw] of data.entries()) {
-      const entry = lookup.get(raw);
-      if (!entry) continue;
-      block.append(dropZone(parent, key, index));
-      const row = el('div', 'st-node-row');
-      const line = tool(entry.name + ' · ' + displayPath(entry.path), '', (event) => {
-        chooseStep(raw, !event.altKey);
-        if (event.altKey) toggleDisabled();
-      }, 'st-node', true);
-      line.ondblclick = (event) => { if (!compact() && !event.altKey) editCurrent(); };
-      line.oncontextmenu = (event) => {
-        chooseStep(raw);
-        stepCommands.menu(event);
+  const flowActions = {
+    jump: jumpToMatch,
+    reset() {
+      find = '';
+      renderToolbar();
+      renderCanvas();
+    },
+    select(data, alt) {
+      chooseStep(data, !alt);
+      if (alt) toggleDisabled();
+    },
+    doubleClick() { if (!compact()) editCurrent(); },
+    menu(data, event) {
+      chooseStep(data);
+      stepCommands.menu(event);
+    },
+    edit(data) { chooseStep(data); editCurrent(); },
+    fold(data) {
+      if (find) folded.delete(data);
+      foldStep(data);
+    },
+    follow(target) {
+      if (target.scope) goScope(target.scope);
+      else options.openRelated(target.key);
+    },
+    append: (at, anchor, label) => completions(false, at, anchor, label),
+    startDrag(event, entry, rows) {
+      event.dataTransfer.setData('text/plain', entry.name);
+      event.dataTransfer.effectAllowed = 'move';
+      drag = { data: entry.data, from: rows };
+    },
+    dropEvents({ parent, key, index }) {
+      // 在整行上拖动时仍高亮行前的插入位置。
+      const zone = (node) => node.matches('.st-node') ? node.parentElement.previousElementSibling : node;
+      return {
+        onDragOver(event) {
+          if (!drag) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          zone(event.currentTarget).classList.add('st-over');
+        },
+        onDragLeave(event) { zone(event.currentTarget).classList.remove('st-over'); },
+        onDrop(event) {
+          event.preventDefault();
+          zone(event.currentTarget).classList.remove('st-over');
+          if (drag) commit(() => {
+            moveStep(drag.from, drag.data, list(parent, key), index);
+            selected = drag.data;
+          });
+          drag = null;
+        },
       };
-      line.dataset.path = entry.path;
-      line.setAttribute('aria-pressed', String(raw === selected));
-      line.classList.toggle('st-disabled', entry.disabled);
-      const badge = el('span', 'st-number', String(index + 1));
-      const text = el('div', 'st-step-text');
-      const { text: detail, language } = summary(entry, scope, model, items());
-      const hint = el('span');
-      if (language && (language !== 'auto' || /^\$[=$]/.test(detail))) {
-        highlight(hint, detail.slice(0, 350), language, scope);
-      } else hint.textContent = detail;
-      text.append(el('strong', '', entry.name), hint);
-      line.title = detail + '\n' + t('双击编辑参数 · 右键更多操作');
-      if (find && (entry.name + entry.key + JSON.stringify(raw, (key, value) =>
-        /^(if|else)steps$/i.test(key) ? undefined : value)).toLowerCase().includes(find.toLowerCase())) {
-        line.classList.add('st-match');
-      }
-      const parts = branches(entry);
-      line.dataset.kind = parts.length ? 'branch' : entry.key === 'sys:subprogram' ? 'sub' : 'step';
-      line.append(badge, icon(entry.icon, 'fa:Solid_Cube'), text);
-      if (entry.disabled) line.append(el('span', 'st-disabled-note', t('禁用')));
-      if (entry.delay) line.append(el('small', 'st-delay', entry.delay + ' ms'));
-      row.append(line);
-      const target = resolveStepTarget(entry, scope, model, items());
-      if (target) {
-        const open = tool(t('打开'), 'ExternalLinkAlt', () => {
-          if (target.scope) goScope(target.scope);
-          else options.openRelated(target.key);
-        }, 'st-link st-follow');
-        open.title = t('打开 {0}', target.title);
-        row.append(open);
-      }
-      const edit = buttonIcon(t('编辑 {0} · {1}', entry.name, displayPath(entry.path)), 'Pen', () => {
-        chooseStep(raw);
-        editCurrent();
-      });
-      edit.classList.add('st-row-edit');
-      row.append(edit);
-      if (parts.length) {
-        const closed = folded.has(raw) && !find;
-        const toggle = buttonIcon(closed ? t('展开分支') : t('折叠分支'), closed ? 'ChevronRight' : 'ChevronDown', () => {
-          if (find) folded.delete(raw);
-          foldStep(raw);
-        });
-        toggle.classList.add('st-fold');
-        row.prepend(toggle);
-      }
-      line.draggable = true;
-      line.ondragstart = (event) => {
-        event.dataTransfer.setData('text/plain', entry.name);
-        event.dataTransfer.effectAllowed = 'move';
-        drag = { data: raw, from: data };
-      };
-      const before = block.lastElementChild;
-      line.ondragover = before.ondragover;
-      line.ondragleave = before.ondragleave;
-      line.ondrop = before.ondrop;
-      block.append(row);
-      if (folded.has(raw) && !find) continue;
-      for (const [branchKey, label] of parts) {
-        const branch = el('div', 'st-branch' + (depth > 3 ? ' st-deep' : ''));
-        const heading = el('div', 'st-branch-title');
-        const children = drawSteps(raw, branchKey, lookup, depth + 1);
-        heading.append(el('strong', '', label), el('small', '', array(field(raw, branchKey)).length));
-        if (array(field(raw, branchKey)).length) {
-          heading.append(buttonIcon(t('在「{0}」末尾添加步骤', label), 'Plus', (event) =>
-            completions(false, { parent: raw, key: branchKey, index: array(field(raw, branchKey)).length },
-              event.currentTarget, t('在「{0}」末尾添加步骤', label))));
-        }
-        branch.append(heading, children);
-        block.append(branch);
-      }
-    }
-    block.append(dropZone(parent, key, data.length, !data.length || depth === 0));
-    return block;
-  }
+    },
+  };
 
   function showInspector(panel) {
     inspector = panel;
@@ -849,38 +689,19 @@ export function createStudio(host, options) {
     else properties.querySelector('input, textarea, select')?.focus();
   }
 
+  const lookups = new WeakMap();
   function renderCanvas() {
     const pos = canvas.scrollTop;
-    canvas.replaceChildren();
     if (doc.type === 11) {
       page.render();
     } else if (doc.type === 3 && !doc.composite) {
-      renderCommandPreview(canvas, { doc, model, items: items(), openRelated: options.openRelated,
-        editTrigger: () => showInspector('trigger'), editOperation: () => showInspector('step') });
+      renderInto(canvas, h(CommandPreview, { doc, model, items: items(), openRelated: options.openRelated,
+        editTrigger: () => showInspector('trigger'), editOperation: () => showInspector('step') }));
     } else if (doc.composite) {
-      const lookup = new Map(flattenSteps(scope.steps).map((entry) => [entry.data, entry]));
-      const sheet = el('div', 'st-sheet');
-      const label = el('div', 'st-flow-caption');
-      label.append(icon('fa:Solid_Sitemap', '', 'ui-icon'), el('strong', '', t('执行流程')), el('small', '', t('步骤数 {0}', lookup.size)));
-      if (find) {
-        const counter = el('small', 'st-find-count');
-        counter.setAttribute('aria-live', 'polite');
-        label.append(counter);
-        for (const [delta, name, glyph] of [[-1, t('上一处'), 'ChevronUp'], [1, t('下一处'), 'ChevronDown']]) {
-          const button = buttonIcon(name, glyph, () => jumpToMatch(delta));
-          button.classList.add('st-find-nav');
-          label.append(button);
-        }
-        const reset = tool(t('清除查找'), 'Times', () => {
-          find = '';
-          renderToolbar();
-          renderCanvas();
-        }, 'st-link');
-        label.append(reset);
-      }
-      sheet.append(label, drawSteps(scope.data, 'steps', lookup));
-      canvas.append(sheet);
-      updateMatchCount();
+      // 选择变化不重建步骤索引。提交修改后新生成的作用域自然使用新的索引。
+      if (!lookups.has(scope)) lookups.set(scope, new Map(flattenSteps(scope.steps).map((entry) => [entry.data, entry])));
+      const lookup = lookups.get(scope);
+      renderInto(canvas, h(FlowCanvas, { scope, model, items: items(), lookup, selected, folded, find, actions: flowActions }));
       // 折叠分支后，让工具栏和参数栏指向仍可见的父步骤。
       if (selected && !canvas.querySelector('.st-node[aria-pressed=true]')) {
         const path = lookup.get(selected)?.path;
@@ -889,37 +710,10 @@ export function createStudio(host, options) {
         if (ancestor) chooseStep(ancestor.data);
       }
     } else {
-      const card = el('div', 'st-operation');
-      card.append(icon(field(model.presentation, 'icon') || doc.item?.icon, kinds[1].icon, 'large'),
-        el('h2', '', title()));
-      if (scope.steps.length > 1 || /multistep/i.test(model.operationType)) {
-        for (const [index, entry] of scope.steps.entries()) {
-          const row = tool((index + 1) + ' · ' + entry.name, 'Bolt', () => chooseStep(entry.data, true), 'st-module');
-          row.setAttribute('aria-pressed', String(entry.data === selected));
-          card.append(row);
-        }
-      } else {
-        const detail = string(field(model.presentation, 'description'));
-        if (detail) card.append(el('p', 'muted', detail));
-        const label = operationLabel(model.operationType) || t('操作参数');
-        const first = keyOperationPreview(model.operationType, doc.payload)
-          || ['content', 'text', 'url', 'fileName', 'path', 'keys', 'command', 'entrySource', 'data']
-          .map((name) => field(doc.payload, name)).find((value) => typeof value === 'string' && value);
-        const actionId = string(field(doc.payload, 'actionId') ?? field(doc.payload, 'data')).toLowerCase();
-        const target = /^(quicker\.(run|link)action)$/i.test(model.operationType) &&
-          items().find((item) => item.type === 1 && item.id.toLowerCase() === actionId);
-        const header = el('header', 'op-preview-title');
-        header.append(el('strong', '', label), tool(t('编辑参数'), 'Pen', () => showInspector('step'), 'st-link'));
-        card.append(header);
-        if (target) card.append(tool(target.title, 'ExternalLinkAlt', () => options.openRelated(target.key), 'st-link'));
-        else if (first) card.append(highlight(el('pre', 'op-content'), first.slice(0, 8000),
-          first === field(doc.payload, 'entrySource') ? 'csharp' : 'auto', scope));
-        else if (field(doc.payload, 'delayMs') != null) card.append(el('p', '', t('{0} 毫秒', field(doc.payload, 'delayMs'))));
-        const details = el('details', 'op-source');
-        details.append(el('summary', '', t('查看操作 JSON')), highlight(el('pre'), JSON.stringify(doc.payload, null, 2)?.slice(0, 8000) ?? '', 'json'));
-        card.append(details);
-      }
-      canvas.append(card);
+      renderInto(canvas, h(OperationPreview, {
+        doc, model, scope, selected, title: title(), items: items(), choose: chooseStep,
+        edit: () => showInspector('step'), follow: options.openRelated,
+      }));
     }
     canvas.scrollTop = pos;
   }
@@ -933,76 +727,39 @@ export function createStudio(host, options) {
     const dock = byId('variables');
     const side = sideVariables && !compact();
     host.classList.toggle('st-side-vars', side);
-    if (side) byId('properties-tabs').before(dock);
-    else canvas.parentElement.append(dock);
-    const previousScroll = dock.querySelector('.st-var-table')?.scrollTop ?? 0;
-    dock.replaceChildren();
+    if (side && dock.nextElementSibling !== byId('properties-tabs')) byId('properties-tabs').before(dock);
+    if (!side && dock.parentElement !== canvas.parentElement) canvas.parentElement.append(dock);
     dock.hidden = !doc.composite;
-    if (!doc.composite) return;
-    const heading = el('div', 'st-dock-title');
-    const table = el('div', 'st-var-table');
-    const placement = buttonIcon(side ? t('移到底部') : t('移到右侧'), side ? 'ArrowDown' : 'ArrowRight', () => {
-      sideVariables = !sideVariables;
-      try { localStorage.setItem('quicker.layout.variables', sideVariables ? 'side' : 'bottom'); } catch { /* 仅当前页面生效 */ }
-      renderVariables();
-    });
-    placement.classList.add('st-var-placement');
-    const filter = textInput(t('搜索变量'), variableQuery, (value, input) => {
-      if (input.composing) return;
-      variableQuery = value;
-      fill();
-    });
-    filter.type = 'search';
-    filter.placeholder = t('搜索变量…');
-    filter.oncompositionstart = () => { filter.composing = true; };
-    filter.oncompositionend = () => {
-      filter.composing = false;
-      filter.dispatchEvent(new Event('input'));
-    };
-    filter.ondblclick = () => {
-      filter.value = variableQuery = '';
-      fill();
-    };
-    heading.append(icon('fa:Solid_LayerGroup', '', 'ui-icon'), el('strong', '', t('变量')),
-      el('small', '', scope.variables.length), filter, el('span', 'st-spacer'), tool(t('新建变量'), 'Plus', addVariable, 'st-link'), placement);
-    function fill() {
-      table.replaceChildren();
-      for (const entry of scope.variables) {
-        const alias = string(field(entry.data, 'paramName'));
-        if (![entry.name, alias, entry.description, entry.type, entry.group].some((part) =>
-          part.toLowerCase().includes(variableQuery.toLowerCase()))) continue;
-        const row = el('div', 'st-var-row');
-        const edit = tool(t('编辑变量 {0}', entry.name), '', () => editVariable(scope, entry, commit, model), 'st-var-edit', true);
-        edit.title = [entry.name, alias, entry.type, entry.description, entry.group, entry.defaultValue].filter(Boolean).join(' · ');
-        edit.append(icon(entry.icon, 'fa:Solid_Cube'), el('strong', '', entry.name), el('span', '', entry.type),
-          el('span', '', alias || entry.description || entry.defaultValue), el('small', '', entry.flags.join(' · ')));
-        const locate = buttonIcon(t('查找变量引用 {0}', entry.name), 'Search', () => {
-          find = entry.name;
-          metaOpen = false;
-          pane('flow');
-          renderScopes();
-          renderInspector();
-          renderToolbar();
-          renderCanvas();
-          const first = canvas.querySelector('.st-match');
-          if (first) first.scrollIntoView({ block: 'nearest' });
-          else notify(t('当前程序没有匹配的步骤。'));
-        });
-        const remove = buttonIcon(t('删除变量 {0}', entry.name), 'TrashAlt', () => {
-          const body = dialog(t('删除变量'), () => commit(() => {
-            const variables = list(scope.data, 'variables');
-            variables.splice(variables.indexOf(entry.data), 1);
-          }), t('删除'));
-          body.append(el('p', '', t('删除变量「{0}」？步骤中已有的引用需要手动调整。', entry.name)));
-        });
-        row.append(edit, locate, remove);
-        table.append(row);
-      }
-      if (!table.children.length) table.append(el('p', 'st-empty', variableQuery ? t('没有匹配变量。') : t('此作用域暂无变量。')));
-    }
-    fill();
-    dock.append(heading, table);
-    table.scrollTop = previousScroll;
+    if (!doc.composite) return unmountFrom(dock);
+    renderInto(dock, h(Variables, {
+      variables: scope.variables, query: variableQuery, side, add: addVariable,
+      filter(value) { variableQuery = value; renderVariables(); },
+      toggle() {
+        sideVariables = !sideVariables;
+        try { localStorage.setItem('quicker.layout.variables', sideVariables ? 'side' : 'bottom'); } catch { /* 仅当前页面生效 */ }
+        renderVariables();
+      },
+      edit: (entry) => editVariable(scope, entry, commit, model),
+      locate(entry) {
+        find = entry.name;
+        metaOpen = false;
+        pane('flow');
+        renderScopes();
+        renderInspector();
+        renderToolbar();
+        renderCanvas();
+        const first = canvas.querySelector('.st-match');
+        if (first) first.scrollIntoView({ block: 'nearest' });
+        else notify(t('当前程序没有匹配的步骤。'));
+      },
+      remove(entry) {
+        const body = dialog(t('删除变量'), () => commit(() => {
+          const variables = list(scope.data, 'variables');
+          variables.splice(variables.indexOf(entry.data), 1);
+        }), t('删除'));
+        body.append(el('p', '', t('删除变量「{0}」？步骤中已有的引用需要手动调整。', entry.name)));
+      },
+    }));
   }
 
   function editJson(target, apply, title) {
@@ -1033,42 +790,45 @@ export function createStudio(host, options) {
     const multi = Array.isArray(field(doc.payload, 'steps'));
     const data = multi && selected ? field(selected, 'operationPayload') : doc.payload;
     const target = multi && selected ? selected : doc.operation;
-    properties.append(el('h3', '', step()?.name ?? operationLabel(model.operationType)));
-    if (record(data)) {
+    const header = h('h3', null, step()?.name ?? operationLabel(model.operationType));
+    const fields = () => {
+      if (typeof data === 'string') {
+        return h(Field, { label: t('操作内容'), value: data, rows: 12,
+          onEdit: (next, input) => commit(() => put(target, 'operationPayload', next), input) });
+      }
+      if (!record(data)) return h('p', { className: 'st-empty' }, t('该操作没有可编辑的载荷。'));
       const operationType = multi ? string(field(target, 'operationType')) : model.operationType;
-      const specialized = (!multi || selected) && renderOperationForm(properties, {
+      const specialized = (!multi || selected) && operationFields({
         payload: data, operationType, commit, items: items(), scenes: scenes(), openRelated: options.openRelated,
       });
-      for (const [key, value] of specialized ? [] : Object.entries(data)) {
-        if (key.toLowerCase() === 'payloadtype') continue;
+      const edit = () => editJson(data, (value) => commit(() => {
+        for (const key of Object.keys(data)) delete data[key];
+        for (const [key, entry] of Object.entries(value)) put(data, key, entry);
+      }), t('编辑载荷 JSON'));
+      return h(Fragment, null, specialized || Object.entries(data).map(([key, value]) => {
+        if (key.toLowerCase() === 'payloadtype') return null;
         if (typeof value === 'boolean') {
-          properties.append(check(key, value, (next) => commit(() => put(data, key, next))));
-        } else if (typeof value === 'string' || typeof value === 'number') {
-          const label = ({ entrysource: t('脚本源码'), text: t('文本'), url: t('网址'), path: t('路径'), arguments: t('参数'),
-            content: t('内容'), delayms: t('等待毫秒数'), hotkey: t('快捷键') })[key.toLowerCase()] || key;
-          const input = textInput(label, value, (next, input) => {
-            if (typeof value === 'number' && (!next || !Number.isFinite(Number(next)))) return;
-            commit(() => put(data, key, typeof value === 'number' ? Number(next) : next), input);
-          }, typeof value === 'string' ? (key.toLowerCase() === 'entrysource' ? 16 : 3) : 0);
-          if (typeof value === 'number') input.type = 'number';
-          properties.append(control(label, typeof value === 'number' ? input
-            : syntaxEditor(input, key.toLowerCase() === 'entrysource' ? 'csharp' : 'auto', scope)));
+          return h(Toggle, { key, label: key, value, onEdit: (next) => commit(() => put(data, key, next)) });
         }
-      }
-      properties.append(tool(t('编辑载荷 JSON'), 'Code', () => editJson(data, (value) =>
-        commit(() => {
-          for (const key of Object.keys(data)) delete data[key];
-          for (const [key, entry] of Object.entries(value)) put(data, key, entry);
-        }), t('编辑载荷 JSON')), 'st-tool st-tint'));
-    } else if (typeof data === 'string') {
-      properties.append(control(t('操作内容'), textInput(t('操作内容'), data, (next, input) =>
-        commit(() => put(target, 'operationPayload', next), input), 12)));
-    } else {
-      properties.append(el('p', 'st-empty', t('该操作没有可编辑的载荷。')));
-    }
+        if (typeof value !== 'number' && typeof value !== 'string') return null;
+        const label = ({ entrysource: t('脚本源码'), text: t('文本'), url: t('网址'), path: t('路径'), arguments: t('参数'),
+          content: t('内容'), delayms: t('等待毫秒数'), hotkey: t('快捷键') })[key.toLowerCase()] || key;
+        const onEdit = (next, input) => {
+          if (typeof value === 'number' && (!next || !Number.isFinite(Number(next)))) return;
+          commit(() => put(data, key, typeof value === 'number' ? Number(next) : next), input);
+        };
+        if (typeof value === 'number') return h(Field, { key, label, value, type: 'number', onEdit });
+        const code = key.toLowerCase() === 'entrysource';
+        return h(NativeField, { key, label,
+          create: () => syntaxEditor(textInput(label, value, onEdit, code ? 16 : 3), code ? 'csharp' : 'auto', scope) });
+      }), h(Tool, { label: t('编辑载荷 JSON'), glyph: 'Code', onClick: edit, className: 'st-tool st-tint' }));
+    };
+    return h(Fragment, { key: inspectorVersion }, header, fields());
   }
 
+  let inspectorVersion = 0;
   function renderInspector() {
+    inspectorVersion++;
     const context = {
       step: step(), doc, model, scope, title: scope?.parent ? scope.name : title(), items: items(),
       scenes: scenes(), loadSubprogram: options.loadSubprogram, commit, addVariable, goScope, toggleDisabled, editStepJson,
@@ -1077,14 +837,10 @@ export function createStudio(host, options) {
     meta.hidden = !metaOpen;
     canvas.hidden = byId('toolbar').hidden = metaOpen;
     host.classList.toggle('st-meta-open', metaOpen);
-    meta.replaceChildren();
     if (metaOpen) {
-      const info = el('section');
-      const config = el('section');
-      appearance(info, context);
-      settings(config, context);
-      meta.append(info, config);
-    }
+      renderInto(meta, [h('section', { key: 'look' }, h(Appearance, { ...context, key: inspectorVersion })),
+        h('section', { key: 'options' }, h(Settings, { ...context, key: inspectorVersion }))]);
+    } else unmountFrom(meta);
     const entries = [['step', doc.type === 11 ? t('位置') : doc.composite ? t('步骤参数') : t('操作参数'), 'SlidersH']];
     if (doc.type === 3) entries.unshift(['trigger', t('触发设置'), 'Terminal']);
     if (doc.type !== 11 && doc.type !== 3) entries.push(['appearance', t('外观'), 'Palette']);
@@ -1093,15 +849,17 @@ export function createStudio(host, options) {
       inspector = key;
       renderInspector();
     });
-    properties.replaceChildren();
-    if (inspector === 'trigger') renderCommandForm(properties, context);
-    else if (inspector === 'appearance') appearance(properties, context);
-    else if (inspector === 'options') settings(properties, context);
-    else if (doc.type === 11) page.inspector(properties);
+    const props = { key: inspectorVersion, ...context };
+    let view;
+    if (inspector === 'trigger') view = h(CommandForm, props);
+    else if (inspector === 'appearance') view = h(Appearance, props);
+    else if (inspector === 'options') view = h(Settings, props);
+    else if (doc.type === 11) view = page.inspector();
     else if (doc.composite) {
-      stepFields(properties, context);
-      if (selected) properties.querySelector('.st-step-heading')?.append(buttonIcon(t('弹窗编辑步骤'), 'ExpandAlt', editCurrent));
-    } else renderOperation();
+      if (context.step) context.target = subprogramTarget(context);
+      view = h(StepFields, { key: inspectorVersion, context, edit: editCurrent });
+    } else view = renderOperation();
+    renderInto(properties, view);
     properties.scrollTop = 0;
   }
 
@@ -1145,6 +903,7 @@ export function createStudio(host, options) {
 
   function load(opened, session) {
     documentSession = Symbol();
+    sourceSession = session;
     doc = opened;
     model = doc.model(options.catalog());
     scopePositions.clear();
@@ -1197,7 +956,8 @@ export function createStudio(host, options) {
         notify(t('此草稿已在其他页面更改，请导出当前版本。'));
         return;
       }
-      const value = JSON.stringify({ title: title(), type: doc.type, item: doc.item, content: baseline, time: Date.now() });
+      const value = JSON.stringify({ title: title(), type: doc.type, item: doc.item, content: baseline, time: Date.now(),
+        ...(sourceSession.imported && { imported: true }) });
       localStorage.setItem(storageKey, value);
       storageValue = value;
       saved = baseline;
@@ -1363,14 +1123,11 @@ export function createStudio(host, options) {
     }
     const isPage = type === 11;
     const label = isPage ? t('动作页名称') : t('缩写词');
-    const name = textInput(label, isPage ? t('新动作页') : '', () => {});
-    name.maxLength = isPage ? 100 : 350;
-    name.required = true;
-    name.placeholder = isPage ? t('例如 常用工具') : t('例如 /sign');
-    let exe = 'common';
-    const operation = select(t('执行操作'), [['Input.SendText', t('发送文本')], ['Quicker.RunAction', t('运行动作')],
+    const operations = [['Input.SendText', t('发送文本')], ['Quicker.RunAction', t('运行动作')],
       ['Input.KeyInput', t('键盘输入')], ['Input.Hotkey', t('发送快捷键')], ['Input.SendKeys', t('模拟按键 B')],
-      ['Basic.Open.Url', t('打开网址')]], 'Input.SendText', () => {});
+      ['Basic.Open.Url', t('打开网址')]];
+    let exe = 'common';
+    let name;
     const body = dialog(isPage ? t('新建动作页') : t('新建文本指令'), () => {
       const title = name.value.trim();
       if (!title) throw new Error(t('请填写{0}。', label));
@@ -1381,7 +1138,7 @@ export function createStudio(host, options) {
       } else {
         const data = newCommand();
         data.CmdText = title;
-        const kind = operation.value;
+        const kind = body.querySelector('select').value;
         if (kind !== data.Operation.OperationType) {
           data.Operation = { OperationType: kind, OperationPayload: { PayloadType: kind } };
         }
@@ -1389,66 +1146,36 @@ export function createStudio(host, options) {
         showInspector('step');
       }
     }, t('创建'));
-    body.append(control(label, name), isPage
-      ? control(t('关联程序'), processPicker({
-        label: t('关联程序'), kind: 'exe', value: exe, items: items(), scenes: scenes(), onChange: (value) => { exe = value; },
-      }), t('common 表示通用面板，_global 表示全局面板，也可填写程序名。'))
-      : control(t('执行操作'), operation));
+    renderDialog(body, h(Fragment, null,
+      h(Field, { label, value: isPage ? t('新动作页') : '', maxLength: isPage ? 100 : 350, required: true,
+        autoFocus: true, placeholder: isPage ? t('例如 常用工具') : t('例如 /sign') }),
+      isPage ? h(NativeField, {
+        label: t('关联程序'), hint: t('common 表示通用面板，_global 表示全局面板，也可填写程序名。'),
+        create: () => processPicker({
+          label: t('关联程序'), kind: 'exe', value: exe, items: items(), scenes: scenes(), onChange: (value) => { exe = value; },
+        }),
+      }) : h(Dropdown, { label: t('执行操作'), options: operations, value: 'Input.SendText' })));
+    name = body.querySelector('input');
     name.select();
-    name.focus();
   }
 
-  function listDrafts() {
-    const drafts = [];
-    let failed = false;
-    try {
-      const prefix = options.prefix();
-      for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith(prefix)) continue;
-        try {
-          const value = localStorage.getItem(key);
-          const data = JSON.parse(value);
-          if (typeof data?.content === 'string') drafts.push({ key, value, data });
-        } catch { failed = true; }
-      }
-    } catch { failed = true; }
-    return { drafts: drafts.sort((a, b) => b.data.time - a.data.time), failed };
-  }
+  const listDrafts = () => readDrafts(options.prefix());
 
   function openDraft(key) {
     if (!key.startsWith(options.prefix())) return;
     const value = localStorage.getItem(key);
     if (!value) throw new Error(t('草稿已在其他页面删除。'));
     const data = JSON.parse(value);
-    options.openFile(data.content, data.item, key, value);
+    options.openFile(data.content, data.item, key, value, data.imported === true);
   }
 
   function files() {
     const body = dialog(t('本机草稿'));
-    const error = el('p', 'notice error');
-    error.hidden = true;
-    body.append(error);
-    const { drafts, failed } = listDrafts();
-    if (failed) body.append(el('p', 'muted', t('部分本机草稿无法读取。')));
-    if (!drafts.length) body.append(el('p', 'muted', t('还没有草稿。编辑时按 Ctrl+S 保存到此浏览器。')));
-    for (const { key, value, data } of drafts) {
-      const row = el('div', 'st-draft');
-      const open = tool(data.title, '', () => {
-        try {
-          openDraft(key);
-          modal.close();
-        } catch (reason) {
-          error.hidden = false;
-          error.textContent = reason.message;
-        }
-      });
-      open.prepend(icon(data.item?.icon, kinds[data.type ?? data.item?.type]?.icon || 'fa:Solid_FileAlt', 'ui-icon'));
-      const remove = buttonIcon(t('删除草稿 {0}', data.title), 'TrashAlt', () => {
-        if (!window.confirm(t('从此浏览器删除草稿「{0}」？', data.title))) return;
-        if (localStorage.getItem(key) !== value) {
-          files();
-          return;
-        }
+    renderDialog(body, h(Drafts, {
+      read: listDrafts,
+      open(key) { openDraft(key); modal.close(); },
+      remove(key, value) {
+        if (localStorage.getItem(key) !== value) return;
         localStorage.removeItem(key);
         options.removed(key);
         if (doc && key === storageKey) {
@@ -1456,11 +1183,8 @@ export function createStudio(host, options) {
           updateHeader();
         }
         options.draftsChanged();
-        files();
-      });
-      row.append(open, el('small', 'muted', new Date(data.time).toLocaleString(locale())), remove);
-      body.append(row);
-    }
+      },
+    }));
   }
 
   function suspend() {
@@ -1478,16 +1202,18 @@ export function createStudio(host, options) {
     const data = { content: baseline, position, storageValue };
     host.hidden = true;
     doc = model = scope = selected = selectedList = lastInput = drag = null;
-    saved = storageValue = baseline = cloudBaseline = null;
+    saved = storageValue = baseline = cloudBaseline = sourceSession = null;
     folded.clear();
     clearTimeout(timeout);
     byId('message').hidden = true;
     for (const node of [canvas, nav, properties, byId('meta'), byId('variables'), byId('toolbar'),
-      byId('properties-tabs')]) node.replaceChildren();
+      byId('properties-tabs')]) {
+      unmountFrom(node);
+      node.replaceChildren();
+    }
     return data;
   }
 
-  byId('files').onclick = files;
   byId('export').onclick = download;
   byId('save').onclick = save;
   byId('undo').onclick = () => history(undo, redo);
@@ -1531,11 +1257,14 @@ export function createStudio(host, options) {
     content: () => baseline,
     acceptCloud(entry, content) {
       const opened = openDocument(content, entry, options.catalog());
-      const next = opened.serialize();
-      doc.item = entry;
-      saved = cloudBaseline = next;
-      restore({ ...snapshot(), content: next });
-      return next;
+      if (cloudBaseline == null && !doc.item && storageValue) {
+        // 首次绑定后保留独立的原稿。以后 Ctrl+S 保存的是账号动作的本地副本。
+        storageKey = options.prefix() + crypto.randomUUID();
+        storageValue = null;
+      }
+      saved = cloudBaseline = opened.serialize();
+      restore(snapshot(), opened);
+      return cloudBaseline;
     },
     refreshLanguage,
     goScope,
@@ -1551,6 +1280,7 @@ export function createStudio(host, options) {
     refreshedScope,
     applyAgent,
     newResource,
+    files,
     listDrafts,
     openDraft,
     clearClipboard() { copiedStep = undefined; },

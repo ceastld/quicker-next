@@ -1,6 +1,7 @@
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { Problem } from './quicker.mjs';
 
+const issuer = 'https://account.alinko.cc';
 const lifetime = 5 * 60_000;
 const random = () => randomBytes(32).toString('base64url');
 const digest = (text) => createHash('sha256').update(text, 'ascii').digest();
@@ -39,7 +40,7 @@ function decode(value) {
 }
 
 // 仅使用固定发行方发布的 RSA 签名公钥，不接受 JWT 中提供的密钥或地址。
-async function verifyIdentity(tokens, code, flow, clientId, issuer, request) {
+async function verifyIdentity(tokens, code, flow, clientId, request) {
   const { id_token: jwt, access_token: access } = tokens;
   if (typeof jwt !== 'string' || typeof access !== 'string' || !/^[a-zA-Z0-9._~+/-]+=*$/.test(access)
       || tokens.token_type?.toLowerCase() !== 'bearer') throw invalid();
@@ -78,11 +79,9 @@ async function verifyIdentity(tokens, code, flow, clientId, issuer, request) {
   return { sub: claims.sub, name: display.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 100) };
 }
 
-export function createAlinkoOidc({ clientId, clientSecret, origin, issuer, fetcher = fetch }) {
+export function createAlinkoOidc({ clientId, clientSecret, origin, fetcher = fetch }) {
   const site = URL.parse(origin);
-  const provider = URL.parse(issuer);
   if (!printable(clientId) || typeof clientSecret !== 'string' || !clientSecret.trim()
-      || provider?.protocol !== 'https:' || provider.origin !== issuer
       || !site || site.origin !== origin || (site.protocol !== 'https:'
         && !(site.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(site.hostname)))) {
     throw new Error('Alinko 登录配置无效。');
@@ -135,7 +134,7 @@ export function createAlinkoOidc({ clientId, clientSecret, origin, issuer, fetch
           redirect_uri: redirect, code, code_verifier: flow.verifier,
         }),
       });
-      const identity = await verifyIdentity(tokens, code, flow, clientId, issuer, request);
+      const identity = await verifyIdentity(tokens, code, flow, clientId, request);
       signal.throwIfAborted();
       if (Date.now() - flow.started >= lifetime) throw invalid();
       return identity;
@@ -147,5 +146,5 @@ export function createAlinkoOidc({ clientId, clientSecret, origin, issuer, fetch
     }
   }
 
-  return { issuer, start, finish, cancel };
+  return { start, finish, cancel };
 }

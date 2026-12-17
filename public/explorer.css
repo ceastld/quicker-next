@@ -23,7 +23,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px 4px;
+  padding: 2px 12px 6px;
 }
 .explorer-search {
   display: flex;
@@ -32,7 +32,7 @@
   gap: 6px;
   min-width: 0;
   padding: 0 4px 0 8px;
-  height: 30px;
+  height: 32px;
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
@@ -113,11 +113,10 @@
   display: grid;
   grid-template-columns: .84fr 1fr 1fr 1.22fr;
   gap: 2px;
-  padding: 2px;
-  margin: 0 8px 6px;
-  border-radius: 6px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 3px;
+  margin: 0 12px 7px;
+  border-radius: 9px;
+  background: var(--hover);
 }
 html:not(:lang(zh)) .explorer-segments {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -142,14 +141,14 @@ html:not(:lang(zh)) .explorer-segments .explorer-segment {
 .explorer-segment:hover { color: var(--ink); }
 .explorer-segment[aria-pressed=true] {
   background: var(--paper);
-  color: var(--ink);
+  color: var(--accent-ink);
   box-shadow: 0 0 0 1px var(--line), 0 1px 3px var(--shadow-soft);
 }
 .explorer-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 6px;
+  padding: 0 6px 6px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
@@ -160,8 +159,8 @@ html:not(:lang(zh)) .explorer-segments .explorer-segment {
   align-items: center;
   gap: 5px;
   padding-right: 9px;
-  min-height: 30px;
-  border-radius: 0;
+  min-height: 32px;
+  border-radius: 7px;
   text-align: left;
   user-select: none;
 }
@@ -180,7 +179,7 @@ html:not(:lang(zh)) .explorer-segments .explorer-segment {
 .explorer-row[aria-selected=true] {
   background: var(--accent-soft);
   color: var(--accent-ink);
-  box-shadow: inset 2px 0 var(--accent);
+  font-weight: 550;
 }
 .explorer-row .icon-frame:not(.ui-icon) {
   width: 16px;

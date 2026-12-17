@@ -4,9 +4,9 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 const folder = new URL('./i18n/', import.meta.url);
 const files = (await readdir(folder)).filter((file) => file.endsWith('.tsv'));
 const order = ['catalog', 'modules', 'help', 'errors', 'resources', 'studio', 'agent', 'workspace', 'core',
-  'alinko', 'ping-settings', 'account-models', 'appearance-fields', 'process-picker', 'key-editor', 'parameter-menu',
+  'alinko', 'ping-settings', 'account-models', 'model-profiles', 'appearance-fields', 'process-picker', 'key-editor', 'parameter-menu',
   'page-management', 'panel-manager', 'panel-errors', 'page-save', 'action-deletion', 'action-manager',
-  'agent-home', 'agent-picker', 'step-completion', 'agent-workspace', 'agent-design'];
+  'agent-home', 'agent-picker', 'step-completion', 'agent-workspace', 'agent-design', 'agent-live', 'agent-chat', 'program-save'];
 const byPriority = (file) => order.indexOf(file.slice(0, -4));
 const dictionaries = ['en', 'ja', 'ko'].map(() => Object.create(null));
 const params = (s) => JSON.stringify(s.match(/\{\d+\}/g)?.sort() ?? []);

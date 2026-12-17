@@ -1,0 +1,86 @@
+#copy-request[hidden] + #manifest-open,
+#publish-form:has([name="changeLog"]:disabled) #manifest-open,
+#manifest-dialog [hidden] { display: none; }
+#publish-dialog #manifest-open { display: flex; margin-top: 4px; }
+body:has(#manifest-dialog[open]) #publish-dialog { visibility: hidden; }
+body:has(#manifest-dialog[open]) #publish-dialog::backdrop { background: transparent; }
+#manifest-dialog {
+  padding: 0;
+  width: min(890px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  font-size: 14px;
+}
+#manifest-dialog[open], #manifest-form { display: flex; flex-direction: column; }
+#manifest-dialog .release-head, #manifest-dialog footer { flex: none; }
+#manifest-dialog footer { flex-wrap: wrap; gap: 10px; }
+#manifest-dialog footer > button { margin-left: 0; white-space: normal; }
+#manifest-status { margin-right: auto; }
+#manifest-dialog #manifest-download { color: var(--accent-ink); background: var(--accent-subtle); }
+#manifest-form { min-height: 0; }
+#manifest-fields, #manifest-file { border: none; min-inline-size: 0; margin: 0; }
+#manifest-dialog #manifest-file-log { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+#manifest-file-plan { display: block; margin-top: 8px; font-size: 12px; overflow-wrap: anywhere; color: var(--muted); user-select: all; }
+#manifest-file-versions strong { color: var(--accent-ink); display: block; }
+#manifest-file-versions p + strong { margin-top: 12px; }
+#manifest-fields section, #manifest-file-versions {
+  padding: 14px;
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+}
+#manifest-dialog p { font-size: 13px; line-height: 1.5; margin: 6px 0; }
+#manifest-dialog p:not(.notice) { color: var(--muted); }
+#manifest-fields input[type="file"] { font-size: 13px; padding: 4px 0; border: 0; background: none; }
+#manifest-fields input::file-selector-button {
+  color: var(--accent-ink);
+  background: var(--paper);
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  font: inherit;
+  padding: 6px 8px;
+  cursor: pointer;
+  margin-right: 9px;
+}
+#manifest-fields textarea, #manifest-fields .checkbox { margin-top: 8px; }
+#manifest-dialog .text-button { padding: 3px 6px; min-height: 30px; font-size: 13px; }
+#manifest-toolbar { flex-wrap: wrap; gap: 4px; align-items: center; }
+#manifest-toolbar strong { margin-right: auto; }
+#manifest-targets > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+}
+#manifest-targets select { text-overflow: ellipsis; font-size: 13px; width: 100%; }
+#manifest-targets select:disabled { color: var(--ink-secondary); background: var(--surface); opacity: 1; }
+#manifest-targets button.text-button { font-size: 19px; border: 0; }
+#manifest-dialog #manifest-empty { padding: 22px 12px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 10px; margin-top: 16px; }
+#manifest-count { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+#manifest-result section { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); padding: 12px 14px; margin: 12px 0; }
+#manifest-result code { font-size: 11px; user-select: all; color: var(--muted); }
+#manifest-result b { font-weight: 550; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+#manifest-result section b { margin-top: 8px; display: block; }
+#manifest-review, #manifest-result { overflow-wrap: anywhere; }
+#manifest-review > div:empty { display: none; }
+#manifest-stage { color: var(--accent-ink); font-size: 16px; outline: none; }
+#manifest-dialog #manifest-log { color: var(--ink); white-space: pre-wrap; }
+#manifest-receipts a { display: block; color: var(--accent-ink); font-size: 12px; margin-top: 10px; }
+#manifest-receipts code { user-select: all; }
+#manifest-consent { border: 1px solid var(--accent-line); background: var(--accent-subtle); border-radius: 10px; padding: 14px; line-height: 1.6; }
+#manifest-report { justify-self: start; }
+#manifest-result > p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+#manifest-dialog #manifest-scope { font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px; }
+#manifest-dialog #manifest-notice { flex: none; margin: 10px 20px; max-height: 18vh; overflow: auto; }
+@media (max-width: 765px) {
+  #manifest-dialog .release-grid { grid-template-columns: 1fr; }
+  #manifest-dialog .release-preview { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 480px) {
+  #manifest-targets > div { grid-template-columns: minmax(0, 1fr) 32px; }
+  #manifest-targets select:first-child { grid-column: 1 / -1; }
+  #manifest-dialog footer { gap: 5px; }
+  #manifest-dialog #manifest-status { overflow-wrap: anywhere; flex-basis: 100%; }
+  #manifest-dialog footer > button { flex: 1; min-width: 0; padding-inline: 5px; font-size: 13px; }
+}

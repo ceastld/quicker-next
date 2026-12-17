@@ -1,0 +1,70 @@
+#program-save-dialog {
+  width: min(462px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#program-save-dialog[open] { display: flex; flex-direction: column; }
+#program-save-dialog header, #program-save-dialog footer, .save-account, #program-save-dialog li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+#program-save-dialog header { padding: 18px 20px 0; }
+#program-save-dialog .save-cloud-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-size: 17px;
+}
+#program-save-title { flex: 1; font-size: 17px; line-height: 1.35; }
+#program-save-dialog header button { min-height: 30px; width: 30px; padding: 0; color: var(--muted); }
+#program-save-dialog .save-body { padding: 18px 20px; overflow: auto; }
+#program-save-dialog .save-account { align-items: baseline; margin-bottom: 12px; font-size: 13px; }
+.save-account > span { color: var(--muted); flex: none; }
+.save-account strong { text-align: end; font-weight: 600; }
+.save-account strong span { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.save-document {
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.save-document h3 { font-size: 16px; line-height: 1.45; }
+.save-document code, .save-document p { font-size: 12px; color: var(--muted); }
+.save-document code { display: block; margin-top: 4px; font-family: var(--mono); user-select: all; }
+.save-document p { margin-top: 8px; font-variant-numeric: tabular-nums; }
+#program-save-dialog #save-changes {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  max-height: none;
+  overflow: visible;
+}
+#program-save-dialog #save-changes:empty { display: none; }
+#program-save-dialog #save-changes li { border-top: 1px solid var(--line); padding: 7px 0; font-size: 13px; }
+#program-save-dialog #save-changes li:last-child { padding-bottom: 0; }
+#program-save-dialog li span:last-child {
+  max-width: 56%;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+#program-save-dialog .save-hint { margin-top: 12px; color: var(--ink-secondary); font-size: 13px; }
+#program-save-dialog .checkbox { margin-top: 10px; cursor: pointer; font-size: 13px; }
+#program-save-dialog .checkbox input { margin: 0; flex: none; }
+#program-save-notice { margin: 0 20px 16px; max-height: 20dvh; overflow: auto; font-size: 13px; }
+#program-save-dialog footer { justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); }
+#program-save-dialog footer .button { min-height: 36px; padding: 6px 16px; font-size: 13px; white-space: normal; }
+@media (max-width: 400px) {
+  #program-save-dialog header, #program-save-dialog footer, #program-save-dialog .save-body { padding-inline: 14px; }
+  #program-save-dialog .save-account { flex-wrap: wrap; gap: 2px 10px; }
+  #program-save-dialog .save-document { padding-inline: 12px; }
+}

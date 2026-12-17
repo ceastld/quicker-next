@@ -1,0 +1,123 @@
+复制地址	Copy URL	URL をコピー	URL 복사
+已复制	Copied	コピーしました	복사됨
+复制失败，请检查剪贴板权限。	Copy failed. Check clipboard permissions.	コピーできません。クリップボードの権限を確認してください。	복사하지 못했습니다. 클립보드 권한을 확인하세요.
+暂无草稿。连接后请让 Agent 编写一个动作。	No drafts yet. Ask your connected agent to write an action.	下書きがありません。接続後にアクションの作成を依頼してください。	초안이 없습니다. 연결된 에이전트에 액션 작성을 요청하세요.
+打开草稿	Open draft	下書きを開く	초안 열기
+删除这个 MCP 草稿？	Delete this MCP draft?	この MCP 下書きを削除しますか？	이 MCP 초안을 삭제할까요?
+{0} 到期	Expires {0}	有効期限 {0}	만료일 {0}
+撤销密钥会同时删除它的全部草稿。确定继续吗？	Revoking this key deletes all of its drafts. Continue?	キーを取り消すと関連する下書きもすべて削除されます。続けますか？	키를 취소하면 해당 초안도 모두 삭제됩니다. 계속할까요?
+密钥名称，例如 Codex	Key name, e.g. Codex	キー名（例 Codex）	키 이름 (예 Codex)
+创建密钥	Create key	キーを作成	키 만들기
+撤销密钥	Revoke key	キーを取り消す	키 취소
+新密钥	New key	新しいキー	새 키
+复制密钥	Copy key	キーをコピー	키 복사
+密钥只显示一次，请立即复制并妥善保存。	This key is shown once. Copy it now and store it securely.	表示は一度限りです。コピーして安全に保管してください。	키는 한 번만 표시됩니다. 지금 복사해 안전하게 보관하세요.
+每把密钥可存 30 个草稿，90 天后连同草稿一起过期。	Each key holds up to 30 drafts. Keys and drafts expire after 90 days.	キーごとに下書きは30件まで。90日後にキーと下書きが失効します。	키당 초안 30개까지 저장하며 90일 후 키와 초안이 함께 만료됩니다.
+已有密钥	Existing key	既存のキー	기존 키
+读取草稿	Load drafts	下書きを読み込む	초안 불러오기
+使用已有密钥打开草稿	Open drafts with an existing key	既存のキーで下書きを開く	기존 키로 초안 열기
+无法读取草稿，请检查密钥和链接。	Cannot read the draft. Check the key and link.	下書きを読めません。キーとリンクを確認してください。	초안을 읽을 수 없습니다. 키와 링크를 확인하세요.
+已打开 MCP 草稿副本，请检查后再保存。	Opened a copy of your MCP draft. Review it before saving.	MCP 下書きのコピーを開きました。保存前に確認してください。	MCP 초안 복사본을 열었습니다. 확인 후 저장하세요.
+找不到这个 MCP 草稿，请核对账号或密钥。	MCP draft not found. Check your account or key.	MCP 下書きがありません。アカウントまたはキーを確認してください。	MCP 초안이 없습니다. 계정 또는 키를 확인하세요.
+请重新登录后管理 MCP 密钥。	Sign in again to manage MCP keys.	MCP キーを管理するには再ログインしてください。	MCP 키를 관리하려면 다시 로그인하세요.
+请填写 1 到 48 个字符的密钥名称。	Enter a key name of 1–48 characters.	1～48文字でキー名を入力してください。	키 이름을 1~48자로 입력하세요.
+最多保留 5 个 MCP 密钥。	You can have up to 5 MCP keys.	MCP キーは5件までです。	MCP 키는 5개까지 만들 수 있습니다.
+草稿已更新，请重新打开 MCP 面板。	The draft changed. Reopen the MCP panel.	下書きが更新されました。MCP パネルを開き直してください。	초안이 변경되었습니다. MCP 패널을 다시 여세요.
+MCP 工作台	MCP workspace	MCP ワークスペース	MCP 작업 공간
+概览	Overview	概要	개요
+连接你的 Agent，编写、校验和编辑 Quicker 动作。	Connect your agent to write, validate and edit Quicker actions.	エージェントを接続して Quicker アクションを作成、検証、編集できます。	에이전트를 연결해 Quicker 액션을 작성하고 검증하고 편집하세요.
+每把密钥都有独立的草稿空间。请为不同客户端分别创建密钥。	Each key has its own drafts. Create a separate key for each client.	キーごとに下書きが分かれます。クライアントごとにキーを作成してください。	키마다 초안이 별도로 보관됩니다. 클라이언트마다 키를 만드세요.
+动作草稿	Action drafts	アクションの下書き	액션 초안
+在编辑器中打开副本，检查步骤后再保存到账号。	Open a copy in the editor and review the steps before saving to your account.	コピーをエディターで開き、手順を確認してからアカウントに保存してください。	편집기에서 복사본을 열고 단계를 검토한 후 계정에 저장하세요.
+工具目录	Tools	ツール一覧	도구 목록
+复制配置	Copy config	設定をコピー	설정 복사
+将密钥设置为环境变量 QUICKER_NEXT_MCP_KEY，再启动 Codex。	Set QUICKER_NEXT_MCP_KEY to your key before starting Codex.	Codex の起動前に環境変数 QUICKER_NEXT_MCP_KEY にキーを設定します。	Codex를 시작하기 전에 QUICKER_NEXT_MCP_KEY 환경 변수에 키를 설정하세요.
+在客户端用实际密钥替换 <API_KEY>，不要发到对话中。	Replace <API_KEY> in your client. Keep your key out of chat.	クライアントで <API_KEY> を置き換えます。チャットには送信しないでください。	클라이언트에서 <API_KEY>를 바꾸세요. 키를 채팅에 보내지 마세요.
+客户端接入	Client setup	クライアント接続	클라이언트 연결
+可用工具	Tools	利用可能	사용 가능
+工具权限	Tool permissions	ツールの権限	도구 권한
+查看全部	View all	すべて表示	모두 보기
+只读工具	Read-only	読み取り専用	읽기 전용
+写入草稿	Write drafts	下書きに書き込み	초안 작성
+有效密钥	Active keys	有効なキー	활성 키
+密钥上限	Key limit	キーの上限	키 한도
+每账号	per account	アカウントごと	계정당
+草稿容量	Draft limit	下書きの上限	초안 한도
+每把密钥	per key	キーごと	키당
+调用上限	Rate limit	呼び出し上限	호출 한도
+次 / 分钟	req / min	回 / 分	회 / 분
+密钥有效期	Key lifetime	キーの有効期間	키 유효 기간
+天	days	日	일
+创建或使用已有密钥	Create or use a key	キーを用意	키 생성 또는 사용
+复制客户端配置	Copy client config	接続設定をコピー	연결 설정 복사
+在对话中编写动作	Ask your agent to write an action	エージェントに作成を依頼	에이전트에 액션 작성 요청
+快速开始	Quick start	クイックスタート	빠른 시작
+试着对 Agent 说	Try this prompt	プロンプトの例	프롬프트 예시
+复制指令	Copy prompt	指示をコピー	프롬프트 복사
+确认	Confirm	確認	확인
+登录 Quicker 后即可创建、查看和撤销密钥。	Sign in to Quicker to create, manage and revoke keys.	Quicker にログインしてキーを管理できます。	Quicker에 로그인해 키를 만들고 관리하고 취소할 수 있습니다.
+登录并创建密钥	Sign in to create a key	ログインしてキーを作成	로그인하고 키 만들기
+密钥名称	Key name	キー名	키 이름
+显示	Show	表示	표시
+已保存，隐藏密钥	Saved, hide key	保存済み、キーを隠す	저장 완료, 키 숨기기
+我的密钥	My keys	マイキー	내 키
+正在加载…	Loading…	読み込み中…	불러오는 중…
+还没有密钥。	No keys yet.	まだキーはありません。	아직 키가 없습니다.
+{0} 个草稿	Drafts · {0}	下書き {0} 件	초안 {0}개
+已连接。离开 MCP 工作台后会清除此处输入的密钥。	Connected. This key will be cleared when you leave the MCP workspace.	接続しました。MCP ワークスペースを離れると入力したキーは消去されます。	연결했습니다. MCP 작업 공간을 나가면 입력한 키가 지워집니다.
+断开连接	Disconnect	接続を解除	연결 해제
+请登录创建此草稿的账号，或使用对应的密钥。	Sign in with the account that created this draft or use its key.	下書きを作成したアカウントでログインするか、対応するキーを入力してください。	초안을 작성한 계정으로 로그인하거나 해당 키를 사용하세요.
+密钥只在本页使用，不会写入浏览器存储。	The key stays in memory on this page only.	キーはこのページのメモリ内でのみ使用されます。	키는 이 페이지의 메모리에서만 사용됩니다.
+最近草稿	Recent drafts	最近の下書き	최근 초안
+草稿列表	Drafts	下書き一覧	초안 목록
+没有匹配的草稿。	No matching drafts.	一致する下書きがありません。	일치하는 초안이 없습니다.
+按密钥筛选	Filter by key	キーで絞り込む	키로 필터링
+全部密钥	All keys	すべてのキー	모든 키
+搜索草稿	Search drafts	下書きを検索	초안 검색
+只读	Read-only	読み取り専用	읽기 전용
+参数示例	Sample arguments	引数の例	매개변수 예시
+复制参数	Copy arguments	引数をコピー	매개변수 복사
+使用已有密钥	Use existing key	既存のキーを使用	기존 키 사용
+管理密钥	Manage keys	キーを管理	키 관리
+返回草稿列表	Back to drafts	下書きに戻る	초안으로 돌아가기
+搜索动作可用的步骤模块。	Find step modules for an action.	アクションのステップを検索します。	액션에 사용할 단계 모듈을 검색합니다.
+查看模块参数、选项和输出变量。	Inspect parameters, options and outputs.	パラメーター、選択肢、出力変数を確認します。	모듈 매개변수, 옵션 및 출력을 확인합니다.
+检查变量和步骤，返回风险提示。	Validate variables and steps and list possible risks.	変数と手順を検証し、リスクを表示します。	변수와 단계를 검증하고 위험을 표시합니다.
+新建草稿，或带上 ID 和版本号更新已有草稿。	Create a draft or update it with its ID and revision.	新規作成、または ID とバージョンで下書きを更新します。	초안을 만들거나 ID와 버전으로 업데이트합니다.
+列出当前密钥的草稿和编辑链接。	List drafts and editor links for this key.	このキーの下書きと編集リンクを一覧表示します。	현재 키의 초안과 편집 링크를 나열합니다.
+读取草稿的最新版本与原生 JSON。	Read the latest draft and native JSON.	最新の下書きとネイティブ JSON を取得します。	최신 초안과 원본 JSON을 읽습니다.
+接入配置	Connection	接続設定	연결 설정
+检查账号权限、有效期和授权入口。	Check account access, expiry and where to grant access.	アカウント権限、期限と設定先を確認します。	계정 권한, 만료일 및 승인 경로를 확인합니다.
+按名称或 ID 查找账号动作。	Find account actions by name or ID.	名前または ID でアカウントのアクションを検索します。	이름 또는 ID로 계정 동작을 찾습니다.
+读取账号动作的原生 JSON 和版本标识。	Read native JSON and the version tag for an account action.	アカウントのアクションの元の JSON とバージョン識別子を取得します。	계정 동작의 원본 JSON과 버전 태그를 읽습니다.
+预览保存。更新已有动作时加上 actionId 和 etag。	Preview a save. Include actionId and etag for an update.	保存をプレビューします。更新時は actionId と etag を指定します。	저장 전 미리 봅니다. 업데이트 시 actionId와 etag를 추가하세요.
+确认预览后写入账号并回读，不会发布。	Save to the account and verify after confirmation. This does not publish.	確認後に保存し、再取得して検証します。公開はしません。	확인 후 계정에 저장하고 다시 읽어 검증합니다. 게시하지 않습니다.
+查询当前分享版本、范围和依赖。	Check the shared version, visibility and dependencies.	現在の共有バージョン、公開範囲、依存関係を確認します。	현재 공유 버전, 공개 범위 및 종속성을 확인합니다.
+预览分享。首发版本填 0，更新时填当前分享版本和 changeLog。	Preview a release. Use 0 for the first release, or the current revision and changeLog for updates.	共有をプレビューします。初回は 0、更新時は現在のバージョンと changeLog を指定します。	게시를 미리 봅니다. 첫 게시에는 0, 업데이트에는 현재 공유 버전과 changeLog를 입력하세요.
+单独确认可见范围和依赖后，首次发布或更新原分享。	Publish or update a release after separate confirmation of visibility and dependencies.	公開範囲と依存関係を別途確認してから、新規共有または更新を行います。	공개 범위와 종속성을 별도로 확인한 후 게시하거나 공유를 업데이트합니다.
+发布分享	Publish	共有を公開	공유 게시
+默认仅能编辑草稿。要保存到账号或发布分享，请在「API 密钥」中授权。	Keys start with drafts only. Grant account access or publishing under API keys.	初期設定では下書きのみ使えます。保存や公開は「API キー」で許可してください。	기본 권한은 초안 편집입니다. 저장 또는 게시하려면 API 키에서 권한을 부여하세요.
+写一个动作，去掉选中文字首尾的空白并复制到剪贴板。先给我看保存预览，等我确认后保存到账号。	Create an action that trims the selected text and copies it to the clipboard. Show the save preview and wait for my confirmation before saving to my account.	選択した文字列の前後の空白を削除してクリップボードにコピーするアクションを作成してください。保存前にプレビューを表示し、私の確認後にアカウントへ保存してください。	선택한 텍스트의 앞뒤 공백을 제거하고 클립보드에 복사하는 동작을 만들어 주세요. 미리 보기를 보여 주고 제가 확인한 후 계정에 저장하세요.
+{0} 的账号权限	Account access for {0}	{0} のアカウント権限	{0} 계정 권한
+仅草稿	Drafts only	下書きのみ	초안 전용
+账号读写	Read and save	読み書き	계정 읽기 및 저장
+账号读写与发布	Read, save and publish	読み書きと公開	읽기, 저장 및 게시
+确认授权	Grant access	許可する	권한 부여
+权限已更新	Access updated	権限を更新しました	권한이 업데이트되었습니다
+账号权限至 {0}	Account access until {0}	権限の期限は {0} です	계정 권한 만료일 {0}
+允许持有密钥的 Agent 读取、修改账号动作，发布新分享或更新已有分享。	Agents with this key can read and change account actions, publish new releases and update existing ones.	このキーを持つエージェントがアクションの読み書き、新規公開、共有の更新を行えるようにします。	이 키가 있는 에이전트가 계정 동작을 읽고 수정하며 새 공유를 게시하거나 기존 공유를 업데이트할 수 있습니다.
+允许持有密钥的 Agent 读取和修改账号动作。	Agents with this key can read and change account actions.	このキーを持つエージェントがアクションを読み書きできるようにします。	이 키가 있는 에이전트가 계정 동작을 읽고 수정할 수 있습니다.
+取消后保留草稿，未提交的预览会失效。	Removing access keeps drafts and invalidates pending previews.	解除後も下書きは残ります。未送信のプレビューは無効になります。	권한을 취소하면 초안은 유지되고 미제출 미리 보기는 무효화됩니다.
+模块与草稿	Modules and drafts	モジュールと下書き	모듈 및 초안
+发布与更新	Publishing and updates	公開と更新	게시 및 업데이트
+请核对动作 ID、版本和预览参数。	Check the action ID, version and preview parameters.	アクション ID、バージョン、プレビューの引数を確認してください。	동작 ID, 버전 및 미리 보기 매개변수를 확인하세요.
+请在 MCP 工作台的 API 密钥中授权当前账号密钥。独立密钥仅支持草稿。	Grant access under API keys in the MCP workspace. Standalone keys only support drafts.	MCP ワークスペースの API キーで許可してください。単独キーは下書き専用です。	MCP 작업 공간의 API 키에서 승인하세요. 독립 키는 초안만 지원합니다.
+授权时长	Access duration	許可期間	권한 기간
+随本次登录	This session	今回のログイン中	이번 로그인 동안
+最长 30 天	Up to 30 days	最長 30 日	최대 30일
+最长 90 天	Up to 90 days	最長 90 日	최대 90일
+粘贴这把 MCP 密钥	Paste this MCP key	この MCP キーを貼り付け	이 MCP 키 붙여넣기
+请填写与该授权对应的 MCP 密钥。	Enter the MCP key for this grant.	この許可に対応する MCP キーを入力してください。	이 권한에 해당하는 MCP 키를 입력하세요.
+Quicker 授权已过期，请重新登录。	Your Quicker authorization has expired. Sign in again.	Quicker の認証が切れました。再度ログインしてください。	Quicker 인증이 만료되었습니다. 다시 로그인하세요.
+独立授权在退出网页或服务重启后仍有效，可随时取消。	Independent access survives sign-out and server restarts. You can revoke it at any time.	独立した許可はログアウトやサービス再起動後も有効です。いつでも取り消せます。	독립 권한은 로그아웃 및 서비스 재시작 후에도 유효하며 언제든지 취소할 수 있습니다.
+可随本次登录授权，或独立授权 30 天、90 天。密钥或 Quicker 授权提前到期时需重新授权。	Grant access for this session or independently for 30 or 90 days. Access ends sooner if the key or Quicker authorization expires.	今回のログイン中、または独立して 30 日間、90 日間の許可を選べます。キーや Quicker の認証が先に失効した場合は再度許可してください。	이번 로그인 또는 별도로 30일, 90일 동안 승인할 수 있습니다. 키 또는 Quicker 인증이 먼저 만료되면 다시 승인하세요.

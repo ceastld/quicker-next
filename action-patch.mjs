@@ -1,5 +1,6 @@
 import { field, guid, parseObject, Problem, text } from './quicker.mjs';
 import { requireItem } from './cache.mjs';
+import { higherVersion } from './action-manifest.mjs';
 
 const invalid = (message) => new Problem(422, message);
 const object = (v) => v && typeof v === 'object' && !Array.isArray(v) && !JSON.isRawJSON(v);
@@ -36,19 +37,28 @@ function patchVariables(program, input) {
   if (!Array.isArray(input.variables)) throw invalid('variables 应为变量数组。');
   const keys = new Set(Object.keys(input.defaults ?? {}));
   for (const v of input.variables) {
-    fields(v, ['key', 'defaultValue', 'isLocked', 'desc', 'preserveDefault']);
+    fields(v, ['key', 'defaultValue', 'isLocked', 'desc', 'preserveDefault', 'keepHigherVersion']);
     if (keys.has(v.key) || typeof v.defaultValue !== 'string'
         || (v.preserveDefault !== undefined && typeof v.preserveDefault !== 'boolean')
+        || (v.keepHigherVersion !== undefined && typeof v.keepHigherVersion !== 'boolean')
+        || (v.keepHigherVersion && v.preserveDefault)
         || (v.isLocked !== undefined && typeof v.isLocked !== 'boolean')
         || (v.desc !== undefined && typeof v.desc !== 'string')) throw invalid('变量定义无效或重复。');
     keys.add(v.key);
     let target = variable(program, v.key, true);
+    let next = v.defaultValue;
+    if (v.keepHigherVersion) {
+      // 账号上的依赖可能已从清单单独升级。同步源码时，只补足源码要求的最低版本。
+      const count = next.split('.').length;
+      if (count !== 3 && count !== 4) throw invalid('变量定义无效或重复。');
+      next = higherVersion(target ? field(target, 'defaultValue') : next, next, count);
+    }
     if (!target) {
       target = { key: v.key, type: 0, saveState: false, isInput: false, isOutput: false };
       if (!field(program, 'variables')) set(program, 'variables', []);
       field(program, 'variables').push(target);
     }
-    if (!v.preserveDefault || field(target, 'defaultValue') === undefined) set(target, 'defaultValue', v.defaultValue);
+    if (!v.preserveDefault || field(target, 'defaultValue') === undefined) set(target, 'defaultValue', next);
     if (v.isLocked !== undefined) set(target, 'isLocked', v.isLocked);
     if (v.desc !== undefined) set(target, 'desc', v.desc);
   }
@@ -139,8 +149,19 @@ function version(value) {
   return value.split('.').map(Number);
 }
 
-function patchClip({ named, rootCalls, local }, spec) {
-  fields(spec, ['version', 'minimumLauncherVersion', 'command', 'updateGlobals']);
+// 发布清单和声明只升级的请求共用版本检查。普通手动编辑仍允许回退。
+function checkUpgrade(current, next) {
+  const parts = next.split('.').map(Number);
+  const before = typeof current === 'string' ? current.split('.') : [];
+  if (before.length !== parts.length || before.some((n) => !/^\d+$/.test(n) || Number(n) > 2147483647)
+      || before.map((n, i) => Number(n) - parts[i]).find((delta) => delta !== 0) > 0) {
+    throw invalid('当前依赖版本无法核对或高于所选版本，请检查清单。');
+  }
+}
+
+function patchClip({ named, rootCalls, local }, spec, upgrade) {
+  fields(spec, ['version', 'minimumLauncherVersion', 'command', 'updateGlobals', 'upgradeOnly']);
+  if (spec.upgradeOnly !== undefined && typeof spec.upgradeOnly !== 'boolean') throw invalid('upgradeOnly 必须是布尔值。');
   const core = named.get('ceacore_run'), host = named.get('cliphost');
   const matches = rootCalls.filter(({ target }) => target === core);
   if (!core || !host || matches.length !== 1) throw invalid('无法核实 Clip 的启动入口或宿主子程序。');
@@ -157,13 +178,14 @@ function patchClip({ named, rootCalls, local }, spec) {
   for (const program of [core, host]) {
     const target = variable(program, 'rust_version');
     version(field(target, 'defaultValue'));
+    if (upgrade || spec.upgradeOnly) checkUpgrade(field(target, 'defaultValue'), spec.version);
     if (!local.has(program) && spec.updateGlobals !== true) throw invalid('需要明确允许更新 Clip 公共子程序。');
     set(target, 'defaultValue', spec.version);
   }
   return launcher;
 }
 
-export async function patchAction(action, input, load, sharing) {
+export async function patchAction(action, input, load, sharing, { upgrade = false } = {}) {
   const root = field(action, 'operationPayload');
   if (input.presentation !== undefined) {
     fields(input.presentation, ['title', 'description', 'icon']);
@@ -181,6 +203,9 @@ export async function patchAction(action, input, load, sharing) {
   }
   if (['variables', 'defaults', 'requireVariables', 'steps', 'clipHost'].some((k) => Object.hasOwn(input, k))) {
     if (field(action, 'operationType') !== 'xAction' || !object(root)) throw invalid('目标必须是 V2 复合动作。');
+    if (upgrade && input.defaults?.package_version) {
+      checkUpgrade(field(variable(root, 'package_version'), 'defaultValue'), input.defaults.package_version);
+    }
     patchVariables(root, input);
     if (input.steps !== undefined) {
       if (!Array.isArray(input.steps) || !input.steps.length) throw invalid('不能清空步骤。');
@@ -190,7 +215,7 @@ export async function patchAction(action, input, load, sharing) {
   }
   if (input.clipHost === undefined && !(sharing && JSON.stringify(root)?.includes('%%'))) return {};
   const graph = await dependencies(root, load);
-  const launcher = input.clipHost === undefined ? undefined : patchClip(graph, input.clipHost);
+  const launcher = input.clipHost === undefined ? undefined : patchClip(graph, input.clipHost, upgrade);
   return { globals: graph.globals, launcher };
 }
 

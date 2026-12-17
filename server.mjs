@@ -16,21 +16,37 @@ import { pageCommand } from './page-service.mjs';
 import { actionCommand } from './action-service.mjs';
 import { programCommand } from './program-service.mjs';
 import { updateActions } from './action-update.mjs';
+import { bindRelease, firstShare } from './first-share.mjs';
+import { manifestCommand } from './manifest-session.mjs';
+import { parseManifestText } from './public/workspace-api.js';
 import { openAgentAccounts } from './agent-accounts.mjs';
 import { relayPingStream } from './pingstream.mjs';
+import { mcpStore, openMcpStore } from './mcp-store.mjs';
+import { mcpHandler } from './mcp.mjs';
+import { mcpAccounts } from './mcp-accounts.mjs';
+import { relayCustomModel } from './custom-model-relay.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
+  ['/mcp.css', ['mcp.css', 'text/css; charset=utf-8']],
   ['/workspace-api.js', ['workspace-api.js', 'text/javascript; charset=utf-8']],
   ['/release.js', ['release.js', 'text/javascript; charset=utf-8']],
+  ['/manifest.js', ['manifest.js', 'text/javascript; charset=utf-8']],
+  ['/manifest.css', ['manifest.css', 'text/css; charset=utf-8']],
   ['/release.css', ['release.css', 'text/css; charset=utf-8']],
   ['/i18n.js', ['i18n.js', 'text/javascript; charset=utf-8']],
-  ['/language.js', ['language.js', 'text/javascript; charset=utf-8']],
   ['/alinko.js', ['alinko.js', 'text/javascript; charset=utf-8']],
   ['/alinko.css', ['alinko.css', 'text/css; charset=utf-8']],
   ['/alinko-callback.js', ['alinko-callback.js', 'text/javascript; charset=utf-8']],
   ['/agent.js', ['agent.js', 'text/javascript; charset=utf-8']],
   ['/agent-home.js', ['agent-home.js', 'text/javascript; charset=utf-8']],
+  ['/agent-intent.js', ['agent-intent.js', 'text/javascript; charset=utf-8']],
+  ['/agent-symbols.js', ['agent-symbols.js', 'text/javascript; charset=utf-8']],
+  ['/agent-mentions.js', ['agent-mentions.js', 'text/javascript; charset=utf-8']],
+  ['/agent-completion.js', ['agent-completion.js', 'text/javascript; charset=utf-8']],
+  ['/program-api.js', ['program-api.js', 'text/javascript; charset=utf-8']],
+  ['/program-save.js', ['program-save.js', 'text/javascript; charset=utf-8']],
+  ['/program-save.css', ['program-save.css', 'text/css; charset=utf-8']],
   ['/step-target.js', ['step-target.js', 'text/javascript; charset=utf-8']],
   ['/module-search.js', ['module-search.js', 'text/javascript; charset=utf-8']],
   ['/agent-home.css', ['agent-home.css', 'text/css; charset=utf-8']],
@@ -41,11 +57,13 @@ const assets = new Map([
   ['/agent-contract.js', ['agent-contract.js', 'text/javascript; charset=utf-8']],
   ['/agent-preview.js', ['agent-preview.js', 'text/javascript; charset=utf-8']],
   ['/agent-preview.css', ['agent-preview.css', 'text/css; charset=utf-8']],
+  ['/agent-live.js', ['agent-live.js', 'text/javascript; charset=utf-8']],
+  ['/agent-live.css', ['agent-live.css', 'text/css; charset=utf-8']],
   ['/agent-settings.js', ['agent-settings.js', 'text/javascript; charset=utf-8']],
   ['/agent.css', ['agent.css', 'text/css; charset=utf-8']],
   ['/agent-settings.css', ['agent-settings.css', 'text/css; charset=utf-8']],
   ['/sync.js', ['sync.js', 'text/javascript; charset=utf-8']],
-  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/', ['dist/index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/syntax.js', ['syntax.js', 'text/javascript; charset=utf-8']],
@@ -54,7 +72,6 @@ const assets = new Map([
   ['/panels.js', ['panels.js', 'text/javascript; charset=utf-8']],
   ['/panels.css', ['panels.css', 'text/css; charset=utf-8']],
   ['/page-management.js', ['page-management.js', 'text/javascript; charset=utf-8']],
-  ['/panel-manager.js', ['panel-manager.js', 'text/javascript; charset=utf-8']],
   ['/panel-model.js', ['panel-model.js', 'text/javascript; charset=utf-8']],
   ['/action-manager.js', ['action-manager.js', 'text/javascript; charset=utf-8']],
   ['/page-save.js', ['page-save.js', 'text/javascript; charset=utf-8']],
@@ -91,15 +108,18 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/viewer.css', ['viewer.css', 'text/css; charset=utf-8']],
 ]);
-// 只公开随项目分发的资源。额外放入目录的配置和数据文件不可下载。
-for (const [type, files] of [
-  ['application/json; charset=utf-8', ['fa-glyphs.json', 'step-catalog.json', 'locale-en.json', 'locale-ja.json', 'locale-ko.json']],
-  ['text/plain; charset=utf-8', ['agent-LICENSE.txt', 'fontawesome-LICENSE.txt']],
-  ['font/woff2', ['fa-solid-900.woff2', 'fa-regular-400.woff2', 'fa-brands-400.woff2']],
-]) {
-  for (const file of files) assets.set('/assets/' + file, ['assets/' + file, type]);
-}
+const assetMime = {
+  js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8', png: 'image/png', txt: 'text/plain; charset=utf-8', woff2: 'font/woff2',
+};
 
+function staticAsset(path) {
+  if (assets.has(path)) return assets.get(path);
+  const built = /^\/(dist\/[\w-]+-[a-zA-Z0-9]{8,16}\.(js|css|json|woff2))$/.exec(path);
+  if (built) return [built[1], assetMime[built[2]], true];
+  const match = /^\/(assets\/(?:Steps\/|Var\/)?[\w-]+\.(json|png|txt|woff2))$/.exec(path);
+  return match ? [match[1], assetMime[match[2]]] : null;
+}
 function json(response, status, body) {
   const data = Buffer.from(JSON.stringify(body));
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -125,7 +145,7 @@ function acceptsGzip(request) {
 
 // 无指纹的公开资源每次重验证，旧标签页刷新即可得到新部署。账号接口仍为 no-store。
 async function sendAsset(request, response, asset) {
-  const [file, mime] = asset;
+  const [file, mime, immutable] = asset;
   if (file === 'agent-worker.js') {
     // 仅模型 Worker 可直连用户配置的接口，HTTP 仅用于本机模型。
     response.setHeader('Content-Security-Policy', "default-src 'none'; connect-src https: http:; worker-src 'none'");
@@ -138,7 +158,7 @@ async function sendAsset(request, response, asset) {
     throw error;
   }
   const tag = 'W/"' + createHash('sha256').update(bytes).digest('base64url') + '"';
-  response.setHeader('Cache-Control', 'public, no-cache');
+  response.setHeader('Cache-Control', immutable ? 'public, max-age=31536000, immutable' : 'public, no-cache');
   response.setHeader('ETag', tag);
   response.setHeader('Vary', 'Accept-Encoding');
   if (request.headers['if-none-match']?.split(/,\s*/).includes(tag)) {
@@ -153,7 +173,7 @@ async function sendAsset(request, response, asset) {
   response.end(bytes);
 }
 
-async function readJson(request, maxBytes = 128 * 1024) {
+async function readJson(request, maxBytes = 128 * 1024, manifest = false) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw new Problem(415, '请使用 JSON 请求。');
   }
@@ -168,7 +188,8 @@ async function readJson(request, maxBytes = 128 * 1024) {
     chunks.push(chunk);
   }
   try {
-    const result = JSON.parse(Buffer.concat(chunks));
+    const bytes = Buffer.concat(chunks);
+    const result = manifest ? parseManifestText(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) : JSON.parse(bytes);
     if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error();
     return result;
   } catch {
@@ -176,9 +197,11 @@ async function readJson(request, maxBytes = 128 * 1024) {
   }
 }
 
-export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch, apiOnly = false } = {}) {
+export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch, apiOnly = false, mcp = apiOnly ? null : mcpStore() } = {}) {
   const client = cacheClient(source);
   const store = sessionStore(vault);
+  const accounts = mcp && mcpAccounts(mcp, store, client, origin);
+  const handleMcp = mcp && mcpHandler(mcp, origin, readJson, json, accounts);
   const loginAttempts = [];
   const { host, protocol } = new URL(origin);
   const cookieName = protocol === 'https:' ? '__Host-quicker_session' : 'quicker_session';
@@ -229,6 +252,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
     if (post && path === '/api/logout') {
       agents?.cancel(session);
       if (session) await store.revoke(sessionId);
+      accounts?.logout(sessionId);
       cookie(response, '', 0);
       return {};
     }
@@ -240,6 +264,10 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
       }
       // 重启后先核验上游会话和增量基线，失效的登录不返回缓存正文。
       if (session.restored && session.catalog) await refresh(client, session);
+      if (mcp && post && path.startsWith('/api/mcp/')) {
+        if (!session.tag || request.headers['x-quicker-session'] !== session.tag) throw new Problem(403, '请重新登录后管理 MCP 密钥。');
+        return accounts.manage(sessionId, session, path.slice('/api/mcp/'.length), input);
+      }
       if (path.startsWith('/api/agent/alinko/')) {
         if (!agents) throw new Problem(503, '未启用 Alinko 账号服务。');
         const action = path.slice('/api/agent/alinko/'.length);
@@ -277,6 +305,13 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
           ? content.length : 80_000;
         return { content: content.slice(0, limit), truncated: content.length > limit };
       }
+      const manifest = /^\/api\/publish\/manifest\/(prepare|review|resume|apply|publish|status|recheck)$/.exec(path);
+      if (post && manifest) {
+        if (!session.tag || request.headers['x-quicker-session'] !== session.tag) {
+          throw new Problem(403, '当前浏览器已切换账号，请重新打开工作台。');
+        }
+        return await manifestCommand(client, session, manifest[1], input);
+      }
       if (post && path === '/api/publish/prepare') {
         const item = requireItem(session, input.key, input.etag);
         if (item.type !== 1) throw new Problem(422, '网页版发布目前支持 Quicker 2.x 动作。');
@@ -291,14 +326,18 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         if (draft && draft.preview.draftId === input.draftId && !draft.body) {
           await refresh(client, session);
           requireItem(session, '1:' + draft.originalId, draft.sourceTag);
-            for (const ref of draft.references) requireItem(session, '2:' + ref.id, ref.etag);
+          for (const ref of draft.references) requireItem(session, '2:' + ref.id, ref.etag);
         }
         // 上次回执丢失时仍由发布层校验并重放完全相同的幂等请求。
-        return await publish(client, session, input);
+        const result = await publish(client, session, input);
+        if (input.bindFirstShare !== true || draft.preview.revision !== 0) return result;
+        const binding = await bindRelease(client, session, draft, result.revision, input.isPublic ?? draft.preview.isPublic);
+        return { ...result, ...binding };
       }
       throw new Problem(404, '接口不存在。');
     } catch (error) {
       if (error.status === 401) {
+        accounts?.logout(sessionId);
         await store.revoke(sessionId);
         cookie(response, '', 0);
       } else if (error instanceof SyncStopped) {
@@ -318,16 +357,21 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
 
     try {
       if (request.headers.host !== host) throw new Problem(403, '请使用配置的站点地址打开网页。');
-      if (request.method === 'POST' && request.url === '/api/v1/actions/update') {
+      if (handleMcp && request.url.split('?')[0] === '/mcp') return await handleMcp(request, response);
+      if (request.method === 'POST' && ['/api/v1/actions/update', '/api/v1/actions/first-share'].includes(request.url)) {
         if (['origin', 'cookie', 'x-quicker-session', 'sec-fetch-site'].some((h) => h in request.headers)) {
           throw new Problem(403, '动作自动化接口只接受独立的令牌请求。');
         }
-        const input = await readJson(request, 5 * 1024 * 1024);
-        return json(response, 200, await updateActions(client, request.headers.authorization, input));
+        const input = await readJson(request, 5 * 1024 * 1024, true);
+        const handler = request.url.endsWith('/first-share') ? firstShare : updateActions;
+        return json(response, 200, await handler(client, request.headers.authorization, input));
       }
-      if (apiOnly) throw new Problem(404, '此服务只提供 V2 动作更新接口。');
+      if (apiOnly) throw new Problem(404, '此服务只提供 V2 动作分享和更新接口。');
       if (request.method === 'POST' && request.headers.origin !== origin) {
         throw new Problem(403, '请求必须来自当前网页。');
+      }
+      if (mcp && request.method === 'POST' && request.url === '/api/mcp/self' && !request.headers.cookie) {
+        return json(response, 200, mcp.selfService(request.headers.authorization, await readJson(request, 1024)));
       }
       const url = new URL(request.url, origin);
       if (url.origin !== origin) throw new Problem(400, '请求地址无效。');
@@ -342,13 +386,16 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         response.end();
         return;
       }
-      const asset = assets.get(path);
+      const asset = staticAsset(path);
       if (request.method === 'GET' && asset) return await sendAsset(request, response, asset);
       if (!path.startsWith('/api/')) throw new Problem(404, '页面不存在。');
       const sessionCookie = (request.headers.cookie ?? '').split(';').map((value) => value.trim())
         .find((value) => value.startsWith(cookieName + '='));
       const sessionId = sessionCookie?.slice(cookieName.length + 1);
-      if (path === '/api/agent/pingstream/messages' || path === '/api/agent/pingstream/models') {
+      const custom = path.startsWith('/api/agent/custom/');
+      const prefix = custom ? '/api/agent/custom/' : '/api/agent/pingstream/';
+      const previewModels = path === prefix + 'preview-models';
+      if (previewModels || path === prefix + 'messages' || path === prefix + 'models') {
         if (request.method !== 'POST' || !agents) throw new Problem(403, '请重新登录后使用账号模型。');
         // 仅在读取配置时占用会话队列，推理不阻塞登录、同步与退出。
         const config = await store.run(sessionId, async (session) => {
@@ -356,12 +403,25 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
             throw new Problem(401, '请重新登录后使用账号模型。');
           }
           if (session.restored && session.catalog) await refresh(client, session);
-          return agents.credentials(session);
+          const profile = request.headers['x-quicker-profile'];
+          if (previewModels) {
+            if (profile !== undefined || !agents.summary(session).agent?.linked) throw new Problem(403, '请先关联 Alinko 账号。');
+            return { preview: true };
+          }
+          if (custom && !profile) throw new Problem(400, '请选择模型配置。');
+          const credentials = agents.credentials(session, profile, path === prefix + 'models');
+          if (custom ? !['openai', 'anthropic'].includes(credentials.provider)
+            : (credentials.provider ?? 'pingstream') !== 'pingstream') {
+            throw new Problem(409, '模型配置已更改，请重新打开设置。');
+          }
+          return credentials;
         });
-        return await relayPingStream(request, response, path, origin, config, modelFetch);
+        const relay = custom ? relayCustomModel : relayPingStream;
+        return await relay(request, response, path, origin, config, modelFetch);
       }
-      const limit = path === '/api/program/prepare' ? 5 * 1024 * 1024 : path === '/api/page/prepare' ? 512 * 1024 : undefined;
-      const input = request.method === 'POST' ? await readJson(request, limit) : null;
+      const limit = path === '/api/program/prepare' ? 5 * 1024 * 1024
+        : ['/api/page/prepare', '/api/publish/manifest/prepare'].includes(path) ? 512 * 1024 : undefined;
+      const input = request.method === 'POST' ? await readJson(request, limit, path.startsWith('/api/publish/manifest/')) : null;
       const result = await store.run(sessionId, (session) => dispatch(request, response, url, sessionId, session, input));
       if (typeof result === 'string') return response.end(result);
       return json(response, 200, result);
@@ -382,9 +442,13 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
   }
 
   const server = createServer(handle);
-  const cleanup = setInterval(() => store.prune().catch(() => console.error('清理过期会话失败。')), 60_000).unref();
+  const cleanup = setInterval(() => {
+    accounts?.prune();
+    store.prune().catch(() => console.error('清理过期会话失败。'));
+  }, 60_000).unref();
   server.once('close', () => {
     clearInterval(cleanup);
+    mcp?.close();
     agents?.close();
   });
   return server;
@@ -424,12 +488,13 @@ export async function startWorkspaceServer({ apiOnly = false } = {}) {
   const client = createQuickerClient({ deviceId: await loadDevice(), version: process.env.QUICKER_CLIENT_VERSION });
   if (apiOnly) {
     return createWebServer(client, localOrigin, { apiOnly })
-      .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + localOrigin + '/api/v1/actions/update'));
+      .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + localOrigin + '/api/v1/actions/update · /api/v1/actions/first-share'));
   }
   const viewerStage = process.env.QUICKER_VIEWER_STAGE === '1' ? 1 : 2;
   const vault = await openVault(new URL('./.data/sessions/', import.meta.url), origin.origin);
   const agents = await openAgentAccounts(origin.origin);
-  return createWebServer(client, origin.origin, { vault, agents, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
+  const mcp = await openMcpStore(new URL('./.data/mcp/', import.meta.url), origin.origin);
+  return createWebServer(client, origin.origin, { vault, agents, mcp, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
     .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + origin.origin));
 }
 

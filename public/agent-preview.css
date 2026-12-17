@@ -1,84 +1,130 @@
-/* 同一份提议用于助手、对话主页和独立预览，布局按卡片实际宽度适配。 */
-.agent-card { container: proposal / inline-size; min-width: 0; color: var(--ink); overflow-wrap: anywhere; line-height: 1.55; }
+/* 对话、编辑器侧栏和独立预览共享同一套布局，按卡片宽度适配。 */
+article.agent-card, .proposal-failure {
+  --proposal-pad: 15px;
+  min-width: 0; color: var(--ink); background: var(--paper); overflow-wrap: anywhere; line-height: 1.6;
+  border: 1px solid var(--line); border-radius: 13px;
+}
+article.agent-card, .agent-home article.agent-card { container: proposal / inline-size; padding: 0; }
+.agent-home article.agent-card { --proposal-pad: 19px; }
 .agent-card :is(h3, h4, p, ol, li), .proposal-failure :is(p, summary) { margin: 0; }
 .proposal-header, .proposal-meta, .proposal-status, .proposal-flow, .proposal-step strong,
-.proposal-section h4, .proposal-variables summary, .proposal-modal .agent-link, .agent-card .agent-link, .proposal-failure strong {
-  display: flex; align-items: center; gap: 7px;
+.proposal-section h4, .proposal-variables summary, .proposal-modal .agent-link, .agent-card .agent-link,
+.proposal-failure strong, .proposal-failure summary { display: flex; align-items: center; gap: 7px; }
+
+.proposal-header, .proposal-meta { flex-wrap: wrap; padding-inline: var(--proposal-pad); }
+.proposal-header { padding-top: 13px; gap: 3px 4px; }
+.proposal-header h3 { flex: 1 1 220px; min-width: 0; margin-right: 6px; font-size: 16px; line-height: 1.45; }
+.agent-card .agent-link, .proposal-modal .agent-link {
+  padding: 5px 8px; border-radius: 6px; min-height: 29px; color: var(--muted); font-weight: 500; cursor: pointer;
 }
-.proposal-header, .proposal-meta { flex-wrap: wrap; gap: 4px 14px; }
-.proposal-header h3 { flex: 1 1 auto; font-size: 16px; }
-.proposal-header .agent-link { color: var(--ink-secondary); padding-block: 5px; }
-.agent-card .agent-link, .proposal-modal .agent-link { border-radius: 5px; min-height: 28px; font-weight: 500; cursor: pointer; }
-.agent-card .agent-link:hover, .proposal-modal .agent-link:hover { color: var(--accent-ink); text-decoration: underline; }
-.proposal-meta { margin-top: 3px; font-size: 12px; color: var(--muted); }
-.proposal-status { color: var(--variable-type); }
-.agent-card > .proposal-description { margin: 10px 0 4px; color: var(--ink-secondary); font-size: 14px; }
-.agent-card > .proposal-correction { font: 12px/1.6 var(--mono); color: var(--accent-ink); }
-.proposal-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.proposal-section h4, .proposal-variables summary { color: var(--ink-secondary); font-weight: 600; font-size: 13px; }
-.proposal-section h4 { justify-content: space-between; min-height: 24px; }
-.agent-step summary, .proposal-variables summary { list-style: none; cursor: pointer; }
-.agent-step summary::-webkit-details-marker, .proposal-variables summary::-webkit-details-marker { display: none; }
-.agent-step summary::after, .proposal-variables summary::after {
-  content: ""; width: 6px; height: 6px; margin: 6px 6px 0 auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg); flex: none;
+.agent-card .agent-link:hover, .proposal-modal .agent-link:hover { color: var(--ink); background: var(--hover); text-decoration: none; }
+.proposal-header .agent-link:last-child, .proposal-section h4 .agent-link { margin-right: -7px; }
+.proposal-meta { gap: 4px 14px; margin-top: 5px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.proposal-status { gap: 5px; color: var(--variable-type); }
+.proposal-status .ui-icon { font-size: 11px; }
+.agent-card > p { margin: 7px var(--proposal-pad) 0; }
+.agent-card > .proposal-description { margin-top: 9px; color: var(--ink-secondary); font-size: 14px; }
+.agent-card > .proposal-correction { font-size: 12px; color: var(--muted); }
+.agent-card > .proposal-meta + .proposal-section,
+.agent-card > p + .proposal-section { margin-top: 14px; }
+
+/* 步骤用分隔线分组，只有展开的参数区采用底色。 */
+.proposal-section { border-top: 1px solid var(--line); padding: 11px var(--proposal-pad) 13px; }
+.proposal-section h4, .proposal-variables summary { font-weight: 600; font-size: 13px; }
+.proposal-section h4 { justify-content: space-between; min-height: 23px; }
+.proposal-section:has(> .agent-tree) { padding-block: 7px 4px; }
+.proposal-section > .agent-tree { margin-top: 2px; }
+.agent-step { margin-inline: -8px; padding-inline: 8px; }
+.agent-step + .agent-step, .agent-tree + .agent-step { border-top: 1px solid var(--line-faint); }
+.agent-step summary, .proposal-variables summary, .proposal-failure summary { list-style: none; cursor: pointer; }
+:is(.agent-step, .proposal-variables, .proposal-failure) summary::-webkit-details-marker { display: none; }
+:is(.agent-step, .proposal-variables, .proposal-failure) summary::after {
+  content: ""; width: 6px; height: 6px; flex: none; margin: 0 4px 0 auto;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
 }
-.agent-step[open] summary::after, .proposal-variables[open] summary::after { transform: rotate(45deg); }
-.proposal-variables summary::after { margin-top: 0; }
-.agent-step summary {
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px 5px; margin-inline: -5px;
-  border-radius: 8px; font-size: 14px;
+:is(.agent-step, .proposal-variables, .proposal-failure details)[open] > summary::after { transform: rotate(45deg); }
+.agent-step summary, .proposal-variables summary {
+  margin-inline: -8px; padding: 10px 8px; border-radius: 7px; color: var(--ink);
 }
-.agent-step summary:hover, .agent-step[open] summary { background: var(--hover); }
-.agent-step .icon-frame { width: 18px; height: 18px; background: transparent; border-radius: 0; flex: none; }
-.agent-step .icon-frame img { width: 16px; height: 16px; }
-.proposal-index { font: 12px/21px var(--mono); color: var(--muted); min-width: 18px; max-width: 24%; }
+.agent-step summary:hover, .proposal-variables summary:hover { background: var(--hover); }
+.agent-step summary { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; }
+.agent-step summary::after { margin-top: 7px; }
+.agent-step[open] summary::after { margin-top: 6px; border-color: var(--ink); }
+.proposal-index { font: 12px/22px var(--mono); color: var(--subtle); min-width: 16px; max-width: 24%; }
 .proposal-step { min-width: 0; }
 .proposal-step strong { font-weight: 600; line-height: 1.55; }
-.proposal-purpose { display: block; margin-top: 3px; color: var(--ink-secondary); font-size: 13px; line-height: 1.62; white-space: pre-wrap; }
-.proposal-flow { flex-wrap: wrap; margin-top: 5px; font-size: 12px; gap: 4px 5px; }
+.proposal-step strong .icon-frame { width: 17px; height: 17px; background: transparent; color: var(--muted); border-radius: 0; }
+.proposal-step strong .icon-frame :is(img,svg) { width: 16px; height: 16px; }
+.proposal-purpose { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+.agent-step:not([open]) .proposal-purpose { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.proposal-flow { flex-wrap: wrap; margin-top: 6px; font-size: 12px; gap: 4px 6px; }
 .proposal-flow .ui-icon { font-size: 10px; color: var(--muted); margin-inline: 2px; }
-.proposal-flow small, .proposal-variable small, .proposal-variables summary small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
-.proposal-flow span:not(.ui-icon) { padding: 1px 6px; background: var(--surface); color: var(--variable-type); border-radius: 4px; }
-.agent-tree .agent-tree { border-left: 2px solid var(--accent-line); margin-left: 8px; padding-left: 17px; }
-.agent-branch { padding-top: 4px; color: var(--accent-ink); font-size: 12px; font-weight: 500; }
-.proposal-fields { background: var(--surface); border-radius: 8px; padding: 10px 13px; margin: 4px 0 8px; }
-.proposal-field { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); gap: 5px 12px; align-items: baseline; font-size: 12px; }
-.proposal-field + .proposal-field { padding-top: 7px; }
-.proposal-field-name { color: var(--ink-secondary); }
-.proposal-field-name small, .proposal-key { font: 11px/1.55 var(--mono); color: var(--muted); margin-left: 6px; }
-.proposal-field code, .proposal-variable code, .proposal-failure code { white-space: pre-wrap; font: 12px/1.6 var(--mono); }
-.proposal-key { display: block; margin: 7px 0 0; }
-.proposal-field.is-code { grid-template-columns: 1fr; }
-.proposal-variable { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 8px 0; font-size: 13px; }
+.proposal-flow small, .proposal-variable small, .proposal-variables summary small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.proposal-flow > span:not(.ui-icon), .proposal-variables summary small {
+  padding: 1px 6px; background: var(--surface); border-radius: 5px; font: 12px/1.55 var(--mono);
+}
+.proposal-flow > span:not(.ui-icon) { color: var(--variable-type); }
+.agent-tree .agent-tree { border-left: 1px solid var(--connector); margin: 0 0 6px 6px; padding-left: 16px; }
+.agent-branch { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+.proposal-fields {
+  margin: 0 0 12px 25px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink-secondary); font-size: 12px;
+}
+.proposal-field, .proposal-fields > span, .proposal-key { padding: 7px 11px; }
+.proposal-field { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
+.proposal-field + .proposal-field, .proposal-key { border-top: 1px solid var(--line); }
+.proposal-field-name small, .proposal-key { font: 11.5px/1.55 var(--mono); color: var(--muted); }
+.proposal-field-name small { margin-left: 7px; }
+.proposal-fields > span, .proposal-key { display: block; }
+.proposal-field code, .proposal-variable code, .proposal-failure code {
+  min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.65 var(--mono); color: var(--ink); tab-size: 2;
+}
+.proposal-field.is-code { grid-template-columns: minmax(0, 1fr); }
+.proposal-variables { padding-block: 1px; }
+.proposal-variables[open] { padding-bottom: 8px; }
+.proposal-variable { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding-block: 7px; font-size: 13px; }
+.proposal-variable + .proposal-variable { border-top: 1px solid var(--line-faint); }
 .proposal-variable strong { color: var(--variable-type); font-weight: 550; }
 .proposal-variable span, .proposal-variable code { color: var(--ink-secondary); }
 .proposal-variable code { flex-basis: 100%; }
 .proposal-section p, .proposal-section ol { font-size: 13px; color: var(--ink-secondary); line-height: 1.65; }
 .proposal-section ol { padding-inline-start: 20px; white-space: pre-wrap; }
 .proposal-section li, .proposal-section p { margin-top: 5px; }
-.proposal-section > small { color: var(--muted); display: block; font-size: 12px; padding-top: 6px; }
+.proposal-section li::marker { font: 12px var(--mono); color: var(--muted); }
+.proposal-section > small, .proposal-failure small { display: block; color: var(--muted); font-size: 12px; padding-top: 7px; }
 .proposal-warnings h4 { color: var(--warning); }
-dialog.proposal-modal { width: min(840px, 94vw); max-height: 90dvh; color: var(--ink); overscroll-behavior: contain; }
-.proposal-modal .agent-header { z-index: 2; }
-.proposal-modal .agent-card { border: none; padding: clamp(14px, 3vw, 28px); }
-.proposal-failure {
-  border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; line-height: 1.6; font-size: 14px;
-  background: var(--paper); color: var(--ink); overflow-wrap: anywhere;
+
+dialog.proposal-modal { width: min(840px, 94vw); max-width: calc(100vw - 20px); max-height: 90dvh; color: var(--ink); overscroll-behavior: contain; }
+.proposal-modal .agent-header { z-index: 2; background: var(--paper); }
+dialog.proposal-modal article.agent-card { --proposal-pad: clamp(14px, 3vw, 26px); border: none; border-radius: 0; }
+.proposal-failure { padding: 14px var(--proposal-pad); font-size: 14px; }
+.proposal-failure strong { gap: 9px; font-size: 14px; font-weight: 600; }
+.proposal-failure strong .ui-icon { width: 24px; height: 24px; color: var(--warning); background: var(--warning-soft); border-radius: 7px; font-size: 12px; }
+.proposal-failure p { margin-top: 7px; color: var(--ink-secondary); }
+.proposal-failure details { margin-top: 10px; border-block: 1px solid var(--line); }
+.proposal-failure summary { color: var(--muted); font-size: 12px; padding-block: 9px; }
+.proposal-failure summary:hover, .proposal-failure details[open] summary { color: var(--ink); }
+.proposal-failure code { display: block; margin-bottom: 8px; background: var(--surface); padding: 7px 10px; border-radius: 6px; }
+
+@container proposal (min-width: 481px) {
+  .proposal-step { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; }
+  .proposal-flow { margin-top: 0; }
+  .proposal-purpose { order: 1; flex-basis: 100%; margin-top: 0; }
 }
-.proposal-failure strong { font-size: 14px; font-weight: 600; }
-.proposal-failure strong .ui-icon { color: var(--warning); }
-.proposal-failure p { margin-top: 6px; color: var(--ink-secondary); }
-.proposal-failure summary { cursor: pointer; color: var(--accent-ink); font-size: 12px; padding-block: 8px; }
-.proposal-failure code { display: block; margin-bottom: 7px; background: var(--surface); padding: 6px 9px; border-radius: 5px; }
-.proposal-failure small { color: var(--muted); font-size: 12px; }
-@container proposal (max-width: 445px) {
-  .proposal-header h3 { flex-basis: 100%; font-size: 15px; }
-  .agent-card .proposal-description { font-size: 13px; }
-  .agent-step summary { gap: 5px; }
-  .proposal-field { grid-template-columns: 1fr; gap: 0; }
-  .agent-tree .agent-tree { margin-left: 3px; padding-left: 7px; }
-  .proposal-index { min-width: 14px; }
+@container proposal (max-width: 480px) {
+  .agent-card .proposal-header h3 { flex-basis: 100%; font-size: 15px; }
+  .proposal-header h3 + .agent-link { margin-left: -7px; }
+  .proposal-meta { margin-top: 2px; gap: 3px 10px; }
+  .agent-card > .proposal-description { font-size: 13px; }
+  .agent-step summary { gap: 6px; }
+  .proposal-index { min-width: 13px; }
+  .proposal-fields { margin-left: 0; }
+  .proposal-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .agent-tree .agent-tree { margin-left: 3px; padding-left: 8px; }
+}
+@media (max-width: 520px) {
+  .agent-home article.agent-card { --proposal-pad: 14px; }
 }
 @media (min-width: 880px) {
   .agent-home #action-agent:not(.empty-chat) #agent-prompt { min-height: 56px; padding-top: 12px; }

@@ -178,6 +178,29 @@ test('旧缓存的增量不伪造完整引用索引，整拉同版本动作和�
   assert.deepEqual(item(command).references, [action]);
 });
 
+test('旧动态索引只补拉一次，变量调用不阻断，实际按名称调用的链接仍拦截', async () => {
+  for (const [link, blocked] of [[{ varKey: 'private-var' }, false], [{ value: '示例?private-param' }, true]]) {
+    const { client, session, item, calls } = await fixture(undefined, [
+      rows[0], row(12, settings, { operationType: 'Quicker.LinkAction', operationPayload: { data: link } }),
+    ]);
+    const selection = [{ id: action, etag: item(action).etag }];
+    const stored = structuredClone(snapshot(session));
+    const previous = stored.catalog.referenceIndex.get(settings);
+    delete previous.invalidTarget;
+    Object.assign(previous, { nameHashes: [], dynamic: true });
+    session.catalog = restoredCatalog(session, stored);
+    assert.equal(session.catalog.referenceIndex, undefined);
+    const { ticket, preview } = await actionCommand(client, session, 'prepare', { selection });
+    assert.equal(Boolean(ticket), !blocked);
+    assert.deepEqual(preview.blockers.map((b) => b.ids), blocked ? [[action]] : []);
+    const restored = restoredCatalog(session, structuredClone(snapshot(session)));
+    assert.ok(restored.referenceIndex instanceof Map);
+    assert.doesNotMatch(JSON.stringify([...restored.referenceIndex]), /示例|private-/);
+    assert.equal(calls.filter((call) => call.PageSize).length, 2);
+    assert.ok(calls.every((call) => !call.UpdatedItems?.length));
+  }
+});
+
 test('旧缓存只读可用，首次删除前补拉名称索引并阻止删除热键引用的目标', async () => {
   const { client, session, item, calls } = await fixture(undefined, [
     rows[0], row(12, settings, { ActionHotkeys: [{ Operation: {

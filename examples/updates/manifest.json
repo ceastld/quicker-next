@@ -1,0 +1,11 @@
+{
+  "mode": "manifest",
+  "actions": [
+    { "actionId": "00000000-0000-4000-8000-000000000101", "role": "clipboard" },
+    { "actionId": "00000000-0000-4000-8000-000000000102", "role": "menu" },
+    { "actionId": "00000000-0000-4000-8000-000000000103", "role": "raishot" }
+  ],
+  "allowGlobals": true,
+  "raiseMinimum": true,
+  "changeLog": "更新剪贴板与超级菜单宿主，调整截图动作的最低依赖版本。"
+}

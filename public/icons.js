@@ -1,3 +1,4 @@
+import { asset } from './assets.js';
 const imageHosts = new Set(['files.getquicker.net', 'api.iconify.design', 'img.icons8.com']);
 let glyphs = {};
 
@@ -34,7 +35,7 @@ export const element = (tag, name, text) => {
 
 export async function loadIconAssets() {
   try {
-    const response = await fetch('/assets/fa-glyphs.json');
+    const response = await fetch(asset('fa-glyphs.json'));
     glyphs = response.ok ? await response.json() : {};
   } catch {
     glyphs = {};
@@ -101,8 +102,7 @@ function desktopGlyph(value) {
   return spec ? glyph(spec + color) : null;
 }
 
-export function icon(spec, fallback = '', className = '') {
-  const frame = element('span', ('icon-frame ' + className).trim());
+export function icon(spec, fallback = '', className = '', frame = element('span', ('icon-frame ' + className).trim())) {
   frame.setAttribute('aria-hidden', 'true');
   const substitute = () => frame.replaceChildren(glyph(fallback) ?? element('span', 'fallback-glyph', '◆'));
   const value = typeof spec === 'string' ? spec.trim() : '';

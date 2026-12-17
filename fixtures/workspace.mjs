@@ -18,7 +18,8 @@ export async function mockWorkspace(port, options) {
       ItemMetadata: '{"Title":"' + title + '","Unknown":9007199254740993}', ReferencedItems: '[]' });
   }
   function sync(data) {
-    return Response.json({ IsSuccess: true, Data: { StoreGenerationId: generation, ServerTimestamp: timestamp, ...data } });
+    return Response.json({ IsSuccess: true, Data: { StoreGenerationId: mock.options.generation ?? generation,
+      ServerTimestamp: timestamp, ...data } });
   }
   async function fetcher(url, request) {
     if (!url.includes('/api/Sync/')) return mock.fetcher(url, request);
@@ -32,16 +33,19 @@ export async function mockWorkspace(port, options) {
     if (!input.UpdatedItems.length) {
       return sync({ Server2PcItems: [...rows.values()].filter((row) => row.ServerTimestamp > input.BaselineTimestamp) });
     }
-    if (mock.options.saveConflict || input.UpdatedItems.some((v) => rows.get(v.ItemId)?.BaseRevision !== v.BaseRevision)) {
+    const fresh = (v) => v.ItemType === 1 && v.BaseRevision === 0 && !rows.has(v.ItemId);
+    if (mock.options.saveConflict || input.UpdatedItems.some((v) => !fresh(v) && rows.get(v.ItemId)?.BaseRevision !== v.BaseRevision)) {
       return sync({ HasConflicts: true });
     }
-    return sync({ Pc2ServerResults: input.UpdatedItems.map((change) => {
+    const receipts = input.UpdatedItems.map((change) => {
+      if (fresh(change)) rows.set(change.ItemId, { BaseRevision: 0 });
       const row = rows.get(change.ItemId);
       writes.push(change);
       Object.assign(row, change, { BaseRevision: row.BaseRevision + 1, ServerTimestamp: ++timestamp });
       if (mock.options.mismatch) row.ItemData = '{}';
       return { ItemId: row.ItemId, Revision: row.BaseRevision, SyncResult: 1, ServerTimestamp: timestamp };
-    }) });
+    });
+    return sync({ Pc2ServerResults: mock.options.lostReceipt ? [] : receipts });
   }
   if (!port) {
     const reservation = createServer().listen(0, '127.0.0.1');

@@ -1,0 +1,38 @@
+引用专家和资源	Mention an expert or resource	専門家やリソースを指定	전문가 또는 리소스 멘션
+问点什么，或输入 @ 引用专家和资源…	Ask anything, or type @ for experts and resources…	質問を入力、または @ で専門家やリソースを指定…	무엇이든 물어보거나 @로 전문가와 리소스를 선택하세요…
+专家和上下文	Experts and context	専門家とコンテキスト	전문가와 컨텍스트
+编写或修改 Quicker 动作	Create or edit a Quicker action	Quicker のアクションを作成または編集	Quicker 액션 만들기 또는 수정
+专家	Experts	専門家	전문가
+写动作	action	action	action
+上下文	Context	コンテキスト	컨텍스트
+流程步骤	Workflow steps	フローのステップ	흐름 단계
+动作与子程序	Actions and subprograms	アクションとサブルーチン	액션과 하위 프로그램
+浏览全部资源	Browse all resources	すべてのリソースを表示	모든 리소스 보기
+没有匹配的专家或资源	No matching experts or resources	一致する専門家やリソースはありません	일치하는 전문가 또는 리소스가 없습니다
+步骤	Step	ステップ	단계
+工作过程	Activity	作業内容	작업 과정
+复制回复	Copy response	返信をコピー	답변 복사
+复制代码	Copy code	コードをコピー	코드 복사
+今天想聊点什么？	What’s on your mind?	今日は何を話しましょうか？	오늘은 어떤 이야기를 해 볼까요?
+有什么可以帮你？	How can I help?	何をお手伝いしましょうか？	무엇을 도와드릴까요?
+直接提问，或从「添加」菜单选择写动作专家。也可以输入 @写动作。	Ask a question, or choose Action expert from Add. You can also type @action.	質問を入力するか、「追加」からアクション作成の専門家を選択してください。@action でも呼び出せます。	바로 질문하거나 추가 메뉴에서 액션 작성 전문가를 고르세요. @action을 입력해도 됩니다.
+问点什么，或输入 @写动作 调用专家…	Ask anything, or type @action for the action expert…	質問を入力するか、@action でアクション作成を依頼…	질문을 입력하거나 @action으로 액션 작성 전문가를 호출하세요…
+添加专家或上下文	Add an expert or context	専門家やコンテキストを追加	전문가 또는 컨텍스트 추가
+润色文字	Polish text	文章を推敲	문장 다듬기
+解释代码	Explain code	コードを解説	코드 설명
+写动作专家	Action expert	アクション作成の専門家	액션 작성 전문가
+帮我润色下面这段文字，保留原意，让表达更简洁自然。	Please make the following text clearer and more concise while preserving its meaning.	次の文章を、元の意味を保ったまま簡潔で自然な表現に整えてください。	다음 글을 원래 의미를 유지하면서 간결하고 자연스럽게 다듬어 주세요.
+请解释下面这段代码的用途、执行过程和可能的问题。	Explain what the following code does, how it works, and what could go wrong.	次のコードの目的と処理の流れ、考えられる問題を説明してください。	다음 코드의 목적과 동작 방식, 발생할 수 있는 문제를 설명해 주세요.
+移除专家，本次只对话	Remove for this message	このメッセージでは専門家を使わない	이 메시지에서 전문가 제외
+@写动作 · 仅本次消息使用	@action · This message only	@action · このメッセージのみ	@action · 이 메시지에만 사용
+移除写动作专家	Remove action expert	アクション作成の専門家を外す	액션 작성 전문가 제거
+请先配置模型	Set up a model to start	先にモデルを設定してください	먼저 모델을 설정하세요
+助手启动失败，请刷新网页后重试。	The assistant couldn’t start. Refresh the page and try again.	アシスタントを起動できません。再読み込みしてもう一度お試しください。	도우미를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.
+不支持的助手请求。	Unsupported assistant request.	対応していないリクエストです。	지원하지 않는 요청입니다.
+回复超出长度限制，请让模型分段回答。	The reply was too long. Ask for the answer in parts.	返信が長すぎます。分けて回答するよう依頼してください。	답변이 길이 제한을 초과했습니다. 나눠서 답변하도록 요청하세요.
+连接中断，已保留收到的回复。	Connection interrupted. The partial reply is still here.	接続が途切れました。受信済みの返信は残っています。	연결이 끊겼습니다. 받은 답변은 그대로 남아 있습니다.
+关联后，Agent 可以使用 Alinko 账号里的模型配置。	Link your Alinko account to use its model profiles in Agent.	連携すると、Agent で Alinko アカウントのモデル設定を利用できます。	연결하면 Agent에서 Alinko 계정의 모델 설정을 사용할 수 있습니다.
+今天想完成什么？	What would you like to do?	今日は何をしましょうか？	오늘은 무엇을 해 볼까요?
+让表达更简洁自然	Make your writing clearer	自然で簡潔な表現に	간결하고 자연스러운 표현
+梳理逻辑，找出问题	Follow the logic and spot issues	流れと問題点を確認	로직 분석과 문제 파악
+用自然语言创建动作	Describe an action to build	言葉でアクションを作成	말로 설명해 동작 만들기

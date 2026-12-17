@@ -3,7 +3,7 @@ import { snapshot, restoredCatalog } from './cache.mjs';
 import { Problem } from './quicker.mjs';
 
 const shortTtl = 8 * 60 * 60_000;
-const rememberTtl = 7 * 24 * 60 * 60_000;
+const rememberTtl = 90 * 24 * 60 * 60_000;
 const maximumSessions = 4;
 const tag = (cookie) => createHash('sha256').update('quicker-tab-v1:' + cookie).digest('base64url').slice(0, 22);
 
@@ -85,22 +85,14 @@ export function sessionStore(vault) {
   }
 
   // 不同账号互不等待，同一个浏览器的多标签页共享串行的目录和正文读取。
-  async function run(id, task) {
-    if (!id || (!sessions.has(id) && !vault?.has(id))) return task(null);
+  async function serial(id, task) {
     let queue = queues.get(id);
     if (!queue) {
       queue = { pending: Promise.resolve(), count: 0 };
       queues.set(id, queue);
     }
     if (queue.count >= 16) throw new Problem(429, '正在处理较多请求，请稍后重试。');
-    const next = queue.pending.then(async () => {
-      const session = await get(id);
-      try {
-        return await task(session);
-      } finally {
-        await persist(id, session);
-      }
-    });
+    const next = queue.pending.then(task);
     queue.pending = next.catch(() => {});
     queue.count++;
     try {
@@ -110,6 +102,18 @@ export function sessionStore(vault) {
     }
   }
 
+  async function run(id, task) {
+    if (!id || (!sessions.has(id) && !vault?.has(id))) return task(null);
+    return serial(id, async () => {
+      const session = await get(id);
+      try {
+        return await task(session);
+      } finally {
+        await persist(id, session);
+      }
+    });
+  }
+
   async function prune() {
     const now = Date.now();
     for (const [id, session] of sessions) {
@@ -117,5 +121,5 @@ export function sessionStore(vault) {
     }
     await vault?.prune(now);
   }
-  return { full, login, revoke, run, prune };
+  return { full, login, revoke, run, serial, prune };
 }

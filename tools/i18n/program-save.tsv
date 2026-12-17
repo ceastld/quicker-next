@@ -1,0 +1,11 @@
+保存到账号	Save to account	アカウントに保存	계정에 저장
+保存到 Quicker 账号	Save to Quicker account	Quicker アカウントに保存	Quicker 계정에 저장
+登录后保存到 Quicker 账号	Sign in to save to your Quicker account	ログインして Quicker アカウントに保存	로그인하여 Quicker 계정에 저장
+已保存到账号 · {0} · r{1}	Saved to account · {0} · r{1}	アカウントに保存しました · {0} · r{1}	계정에 저장됨 · {0} · r{1}
+创建后可保存到账号或本机草稿	After creating the action, save it to your account or as a local draft	作成後、アカウントまたはローカルの下書きに保存できます	만든 후 계정에 저장하거나 로컬 초안으로 저장할 수 있습니다
+新动作仅保存到个人账号，不会发布到动作库或添加到面板。	This action will be saved privately to your account. It won’t be published to the library or added to a panel.	新しいアクションは個人アカウントにのみ保存されます。ライブラリへの公開やパネルへの追加は行いません。	새 동작은 개인 계정에만 저장됩니다. 라이브러리에 게시되거나 패널에 추가되지 않습니다.
+确认保存	Confirm save	保存を確定	저장 확인
+已写入原账号。当前文档已变化，请刷新目录核对。	Saved to the original account. The current document has changed. Refresh the catalog to verify the saved version.	元のアカウントに保存しました。現在の文書は変更されました。一覧を更新して確認してください。	기존 계정에 저장했습니다. 현재 문서가 변경되었습니다. 목록을 새로 고쳐 확인하세요.
+该动作 ID 已在账号中使用，请刷新目录核对，不能重复创建。	This action ID is already in use. Refresh the catalog to check the existing action.	このアクション ID は使用済みです。重複して作成できません。一覧を更新して確認してください。	이미 사용 중인 동작 ID입니다. 중복 생성할 수 없습니다. 목록을 새로 고쳐 확인하세요.
+仅支持将新建的组合动作保存到账号。	Only newly created composite actions can be saved to your account this way.	この方法でアカウントに保存できるのは新規の複合アクションのみです。	이 방법으로 계정에 저장할 수 있는 항목은 새로 만든 복합 동작뿐입니다.
+无法确认动作是否已创建，请刷新目录并按动作 ID 核对。	Couldn’t verify creation. Refresh the catalog and check the action ID.	作成を確認できませんでした。一覧を更新してアクション ID を確認してください。	동작 생성 여부를 확인할 수 없습니다. 목록을 새로 고쳐 동작 ID를 확인하세요.

@@ -179,6 +179,32 @@ export function newAction(example = false) {
   return action;
 }
 
+// 老草稿没有来源标记。仅识别本站新建组合动作的格式，避免将带有账号或分享身份的内容另存为新动作。
+export function canCreateAccountAction(doc, session, items) {
+  if (doc.type !== 1 || doc.item || session.cloud || session.sample || session.imported) return false;
+  const { id, operationType, presentation, operationPayload } = doc.root;
+  const title = string(presentation?.title);
+  const identifier = string(id).toLowerCase();
+  return operationType === 'xAction' && operationPayload?.payloadType === 'xAction'
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(identifier)
+    && title.trim().length > 0 && title.length <= 400
+    && ['variables', 'steps', 'subPrograms'].every((name) => Array.isArray(operationPayload[name]))
+    && Object.keys(doc.root).every((name) => ['id', 'operationType', 'operationPayload', 'presentation', 'settings', 'options'].includes(name))
+    && !items.some((item) => item.type === 1 && string(item.id).toLowerCase() === identifier);
+}
+
+// 首次保存或分享前的撤销历史没有账号创建时间与分享绑定。只回退编辑内容，保留已核对的身份。
+export function restoreDocument(content, current, catalog) {
+  const next = openDocument(content, current.item, catalog);
+  if (current.type === 1 && current.item) {
+    for (const name of ['id', 'metadata', 'sharedActionInfo']) {
+      const key = keyOf(current.root, name);
+      if (key) put(next.root, key, current.root[key]);
+    }
+  }
+  return next;
+}
+
 export function newStep(key, runner) {
   const step = { stepRunnerKey: key, inputParams: {}, outputParams: {} };
   for (const input of runner?.inputDefinitions ?? []) {

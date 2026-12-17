@@ -20,13 +20,11 @@ const first = { accountId: 'first', profile: { username: 'demo@example.invalid' 
 const other = { accountId: 'second', profile: { username: 'other@example.invalid', name: first.profile.username } };
 const idp = { sub: 'alinko-stable-id', name: '演示账号' };
 const site = 'https://test.example.invalid';
-const issuer = 'https://account.example.test';
-const modelOrigin = 'https://models.example.test';
 test('密钥按 Alinko 身份密封，关联后转移，重启后可用，解绑后不能继续调用或被同昵称用户认领', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'quicker-models-'));
   const file = join(dir, 'profiles.sqlite');
   t.after(() => rm(dir, { recursive: true, force: true }));
-  let db = accountModels(file, key, site, issuer, modelOrigin);
+  let db = accountModels(file, key, site);
   db.stage('DEMO@example.invalid', config);
   db.stage(first.profile.username, config);
   assert.throws(() => db.stage(first.profile.username, { ...config, apiKey: 'different-test-token' }), /待转入/);
@@ -42,13 +40,7 @@ test('密钥按 Alinko 身份密封，关联后转移，重启后可用，解绑
   db.close();
   const bytes = await readFile(file);
   for (const text of [apiKey, first.profile.username, idp.name, idp.sub, defaultModel]) assert.ok(!bytes.includes(text));
-  for (const [idpOrigin, upstream] of [['https://other.example.test', modelOrigin], [issuer, 'https://other.example.test']]) {
-    db = accountModels(file, key, site, idpOrigin, upstream);
-    assert.equal(db.status(first).linked, false);
-    assert.throws(() => db.credentials(first));
-    db.close();
-  }
-  db = accountModels(file, key, site, issuer, modelOrigin);
+  db = accountModels(file, key, site);
   assert.equal(db.credentials(first).apiKey, apiKey);
   assert.equal(db.credentials(first).model, 'claude-haiku-4-5');
   db.disconnect(first);
@@ -62,7 +54,7 @@ test('密钥按 Alinko 身份密封，关联后转移，重启后可用，解绑
 });
 
 test('待转入与原有配置冲突时保留两边的配置，关联事务回滚', () => {
-  const db = accountModels(':memory:', key, site, issuer, modelOrigin);
+  const db = accountModels(':memory:', key, site);
   try {
     db.stage(first.profile.username, config);
     db.provision(idp.sub, { ...config, apiKey: 'different-existing-test-token' });
@@ -84,15 +76,14 @@ async function localAccount(t, turns) {
   const origin = 'http://127.0.0.1:' + port;
   const mock = createMockQuicker();
   const client = createQuickerClient({ fetcher: mock.fetcher, deviceId: generation });
-  const db = accountModels(':memory:', key, origin, issuer, modelOrigin);
+  const db = accountModels(':memory:', key, origin);
   db.stage(first.profile.username, config);
   let session;
   const agents = createAgentAccounts(db, {
-    issuer,
-    start(tag) { session = tag; return { url: issuer + '/login/oauth/authorize' }; },
+    start(tag) { session = tag; return { url: 'https://account.alinko.cc/login/oauth/authorize' }; },
     async finish(tag, params) { assert.equal(tag, session); assert.equal(params.code, 'synthetic-code'); return idp; },
     cancel() { session = null; },
-  }, modelOrigin);
+  });
   const sent = [];
   const modelFetch = async (url, init) => {
     assert.equal(init.headers.Authorization, 'Bearer ' + apiKey);
@@ -100,7 +91,7 @@ async function localAccount(t, turns) {
     assert.equal(init.headers.Cookie, undefined);
     assert.equal(init.headers['X-Quicker-Session'], undefined);
     if (url.endsWith('/models')) return Response.json({ data: [{ id: defaultModel }] });
-    assert.equal(url, modelOrigin + '/v1/messages');
+    assert.equal(url, 'https://api.pingstream.online/v1/messages');
     const body = JSON.parse(init.body);
     sent.push(body);
     const [name, input] = turns[sent.length - 1];
@@ -120,7 +111,6 @@ async function localAccount(t, turns) {
       body: body ? JSON.stringify(body) : undefined,
     });
     assert.ok(!(await res.clone().text()).includes(apiKey));
-    assert.ok(!(await res.clone().text()).includes(modelOrigin));
     return res;
   };
   async function login() {
@@ -128,7 +118,7 @@ async function localAccount(t, turns) {
     return { cookie: res.headers.get('set-cookie').split(';')[0], tag: res.headers.get('x-quicker-session'), data: await res.json() };
   }
   function browser(user) {
-    const browserConfig = { provider: 'pingstream', model: defaultModel, sessionTag: user.tag, baseURL: origin + '/api/agent/pingstream' };
+    const browserConfig = { provider: 'pingstream', model: defaultModel, sessionTag: user.tag, baseURL: 'https://api.pingstream.online' };
     const fetcher = (path, init) => {
       assert.equal(init.credentials, 'same-origin');
       assert.equal(init.redirect, 'error');
@@ -160,7 +150,6 @@ test('浏览器两次登录通过显式授权确认共享配置，真实 Anthrop
   await submit(route + 'exchange', { code: 'synthetic-code', state: 'test' }, a);
   const state = await (await submit(route + 'status', null, a)).json();
   assert.equal(state.pending.name, idp.name);
-  assert.equal(state.issuer, issuer);
   assert.equal(state.staged, true);
   const b = await login();
   assert.equal((await submit(route + 'confirm', { id: state.pending.id }, b)).status, 409);

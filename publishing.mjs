@@ -59,33 +59,54 @@ function actionArtifact(item, raw) {
   return { action, payload };
 }
 
-export async function preparePublish(client, session, key, update) {
+// 旧分享可能没有记录来源 ID。有记录时，交互发布与批量更新必须核对同一个来源。
+export function shareVersions(remote, id, sourceId, expectedRevision) {
+  const revision = field(remote, 'latestRevision');
+  const metadataVersion = field(remote, 'metadataVersion');
+  const originalId = field(remote, 'originalActionId');
+  if (revision < 1 || (originalId != null && originalId !== '' && guid(originalId) !== sourceId)
+      || (expectedRevision !== undefined && expectedRevision !== revision)) {
+    throw new Problem(409, '远端分享的来源动作或修订号不匹配。');
+  }
+  if (field(remote, 'asSubProgram') !== false || guid(field(remote, 'actionId')) !== id
+      || !Number.isSafeInteger(revision) || !Number.isSafeInteger(metadataVersion) || metadataVersion < 0) {
+    throw new Problem(422, '已有分享的资源类型或版本信息不匹配。');
+  }
+  return { revision, metadataVersion, remoteSource: guid(originalId) };
+}
+
+export async function preparePublish(client, session, key, update, existingId) {
   const item = session.catalog?.items.get(key);
   if (!item) throw new Problem(404, '请先刷新目录并选择要发布的动作。');
   if (item.type !== 1) throw new Problem(422, '网页版发布目前支持 Quicker 2.x 动作。');
   const source = update ?? await interactiveSource(client, session, item);
   const { action, payload } = actionArtifact(item, source.snapshot);
   const priorId = guid(field(field(action, 'sharedActionInfo'), 'sharedActionId'));
-  if (update && (!guid(update.id) || (priorId && priorId !== update.id))) {
+  const target = update?.id ?? existingId;
+  if ((update && !guid(update.id)) || (target && priorId && priorId !== target)) {
     throw new Problem(409, '目标分享与账号动作的分享绑定不一致。');
   }
-  const id = update?.id ?? priorId ?? shareIdFor(session.accountId, item.id);
   if (field(await client.capabilities(session), 'unifiedPublishing') !== true) {
     throw new Problem(422, '当前 Quicker 服务未启用统一发布。');
   }
-  const remote = await client.publishingState(session, id);
-  if ((priorId || update) && !remote) {
+  // 新分享在网页和令牌入口使用同一个 ID。兼容旧网页曾按账号 ID 创建却未记录绑定的分享。
+  let id = priorId ?? target;
+  let remote;
+  if (!id && session.accountId && session.catalog.generation) {
+    const legacy = shareIdFor(session.accountId, item.id);
+    remote = await client.publishingState(session, legacy);
+    if (remote) id = legacy;
+  }
+  id ??= shareIdFor(session.catalog.generation || session.accountId, item.id);
+  remote ??= await client.publishingState(session, id);
+  if ((priorId || update || existingId) && !remote) {
     throw new Problem(422, '账号同步中记录的分享尚未接入统一发布，请先在桌面客户端核对。');
   }
-  const revision = remote ? field(remote, 'latestRevision') : 0;
-  const metadataVersion = remote ? field(remote, 'metadataVersion') : 0;
-  if (update && (revision < 1 || (field(remote, 'originalActionId') && guid(field(remote, 'originalActionId')) !== item.id)
-      || (update.expectedRevision !== undefined && update.expectedRevision !== revision))) {
-    throw new Problem(409, '远端分享的来源动作或修订号不匹配。');
-  }
-  if (remote && (field(remote, 'asSubProgram') !== false || guid(field(remote, 'actionId')) !== id
-      || !Number.isSafeInteger(revision) || !Number.isSafeInteger(metadataVersion))) {
-    throw new Problem(422, '已有分享的资源类型或版本信息不匹配。');
+  const { revision, metadataVersion, remoteSource } = remote
+    ? shareVersions(remote, id, item.id, update?.expectedRevision)
+    : { revision: 0, metadataVersion: 0, remoteSource: null };
+  if (update && !priorId && !remoteSource) {
+    throw new Problem(409, '账号动作和远端分享都没有可核对的来源绑定。');
   }
   const presentation = field(action, 'presentation');
   const minVersion = text(field(field(action, 'options'), 'minQuickerVersion'));
@@ -97,6 +118,7 @@ export async function preparePublish(client, session, key, update) {
   const preview = {
     id,
     revision,
+    metadataVersion,
     sourceKey: key,
     sourceTitle: item.title,
     bytes, maxBytes,
@@ -109,7 +131,7 @@ export async function preparePublish(client, session, key, update) {
     draftId: randomUUID(),
   };
   session.draft = {
-    preview, payload, originalId: item.id, remote, metadataVersion, references: source.references,
+    preview, payload, originalId: item.id, remote, remoteSource, metadataVersion, references: source.references,
     minVersion: /^\d+(\.\d+){1,3}$/.test(minVersion) ? minVersion : null,
     icon: field(remote, 'icon') ?? field(presentation, 'icon') ?? null,
   };
@@ -131,6 +153,9 @@ export function releaseBody(session, input, version) {
     throw new Problem(400, '请检查分享范围。');
   }
   const isPublic = input.isPublic ?? draft.preview.isPublic;
+  if (!draft.preview.revision && isPublic && (!text(draft.icon) || /_system/i.test(draft.icon))) {
+    throw new Problem(422, '公开分享需要可发布的动作图标。');
+  }
   if (!title || title.length > 400 || description.length > 20_000 || changeLog.length > 2_000
       || (isPublic && !description) || (draft.preview.revision > 0 && !changeLog)) {
     throw new Problem(400, '请检查标题、说明和更新日志。公开分享需要说明，更新已有分享需要更新日志。');
@@ -164,11 +189,22 @@ export function releaseBody(session, input, version) {
   return body;
 }
 
-export async function publish(client, session, input) {
+export async function publish(client, session, input, onSubmit) {
   const body = releaseBody(session, input, client.version);
   const draft = session.draft;
-  draft.body = body;
   try {
+    // 复核已有分享。已经发出过的请求可能实际成功，丢回执时要原样重放同一个幂等请求。
+    if (draft.remote && !draft.body) {
+      const { id, revision } = draft.preview;
+      const remote = await client.publishingState(session, id);
+      const current = remote && shareVersions(remote, id, draft.originalId, revision);
+      if (session.draft !== draft || !current || current.metadataVersion !== draft.metadataVersion
+          || current.remoteSource !== draft.remoteSource) {
+        throw new Problem(409, '分享信息已经变化，请重新准备。');
+      }
+    }
+    draft.body = body;
+    onSubmit?.(draft.preview.id);
     const result = await client.submitRelease(session, draft.body);
     const id = guid(field(result, 'actionId'));
     const revision = field(result, 'revision');
@@ -179,7 +215,7 @@ export async function publish(client, session, input) {
     return { id, revision, url: 'https://getquicker.net/Sharedaction?code=' + id };
   } catch (error) {
     if (error.status >= 400 && error.status < 500 && error.status !== 429) draft.body = null;
-    if (error.status === 409) session.draft = null;
+    if (error.status === 409 && session.draft === draft) session.draft = null;
     throw error;
   }
 }

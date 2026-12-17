@@ -6,19 +6,18 @@ import { Problem } from './quicker.mjs';
 import { createAlinkoOidc } from './alinko-oidc.mjs';
 import { accountModels } from './account-models.mjs';
 
-export async function openAgentAccounts(origin, file = process.env.QUICKER_AGENT_CONFIG) {
-  if (!file) return null;
-  const { key, clientId, clientSecret, issuer, modelOrigin } = JSON.parse(await readFile(file, 'utf8'));
-  const oidc = createAlinkoOidc({ origin, clientId, clientSecret, issuer });
-  const service = URL.parse(modelOrigin);
-  if (service?.protocol !== 'https:' || service.origin !== modelOrigin) throw new Error('模型服务地址无效。');
+export async function openAgentAccounts(origin) {
+  if (!process.env.CREDENTIALS_DIRECTORY) return null;
+  const file = join(process.env.CREDENTIALS_DIRECTORY, 'alinko-agent');
+  const { key, clientId, clientSecret } = JSON.parse(await readFile(file, 'utf8'));
   const dir = fileURLToPath(new URL('./.data/agent/', import.meta.url));
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const accounts = accountModels(join(dir, 'profiles.sqlite'), Buffer.from(key, 'base64'), origin, issuer, modelOrigin);
-  return createAgentAccounts(accounts, oidc, modelOrigin);
+  const accounts = accountModels(join(dir, 'profiles.sqlite'), Buffer.from(key, 'base64'), origin);
+  const oidc = createAlinkoOidc({ origin, clientId, clientSecret });
+  return createAgentAccounts(accounts, oidc);
 }
 
-export function createAgentAccounts(accounts, oidc, modelOrigin) {
+export function createAgentAccounts(accounts, oidc) {
   // 授权后的身份在等待确认期间只保留在发起授权的登录会话中。
   const pending = new WeakMap();
   function cancel(session) {
@@ -28,7 +27,6 @@ export function createAgentAccounts(accounts, oidc, modelOrigin) {
   }
   function status(session) {
     const result = accounts.status(session);
-    if (!result.linked) result.issuer = oidc.issuer;
     const item = pending.get(session);
     if (item && !result.linked && item.expires > Date.now()) {
       result.pending = { id: item.id, name: item.name };
@@ -60,19 +58,19 @@ export function createAgentAccounts(accounts, oidc, modelOrigin) {
     }
     if (action === 'unlink') {
       cancel(session);
-      accounts.disconnect(session);
-      return status(session);
+      return accounts.disconnect(session);
     }
     if (action === 'configure') return accounts.configure(session, input);
     if (action === 'model') return accounts.changeModel(session, input.model);
+    if (action === 'profile-save') return accounts.saveProfile(session, input);
+    if (action === 'profile-select') return accounts.selectProfile(session, input.id);
+    if (action === 'profile-delete') return accounts.deleteProfile(session, input.id);
     throw new Problem(404, '接口不存在。');
   }
   function summary(session) {
     if (!session) return {};
-    const { configured, model } = accounts.status(session);
-    return configured ? { agent: { configured, model } } : {};
+    const { linked, configured, model, profileId, profiles, provider, baseURL } = accounts.status(session);
+    return linked ? { agent: { linked, configured, profiles, ...(configured && { model, profileId, provider, baseURL }) } } : {};
   }
-  // 只有服务端的转发器可以读取上游地址和密钥。
-  const credentials = (session) => ({ ...accounts.credentials(session), modelOrigin });
-  return { handle, cancel, summary, credentials, close: accounts.close };
+  return { handle, cancel, summary, credentials: accounts.credentials, close: accounts.close };
 }

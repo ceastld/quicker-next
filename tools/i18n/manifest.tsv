@@ -1,0 +1,140 @@
+从依赖清单更新	Update from manifests	依存関係マニフェストから更新	종속 항목 매니페스트로 업데이트
+要继续上次发布，请在「导入文件」中同时选择 update.json 和 progress.json。	To continue a release, choose Import file and select both update.json and progress.json.	前回の公開を続けるには「ファイルを読み込む」で update.json と progress.json を一緒に選択してください。	이전 게시를 계속하려면 파일 가져오기에서 update.json과 progress.json을 함께 선택하세요.
+继续上次发布	Continue release	前回の公開を続ける	이전 게시 계속
+只核对剩余分享，不再写入账号。	Only the remaining shares will be checked. Account data will stay unchanged.	残りの共有だけを確認します。アカウントのデータは変更しません。	남은 공유 항목만 확인합니다. 계정 데이터는 변경되지 않습니다.
+续发时请同时选择原更新文件和对应的处理记录。	Select the original update file and its progress report together.	元の更新ファイルと対応する処理記録を一緒に選択してください。	원본 업데이트 파일과 해당 처리 기록을 함께 선택하세요.
+处理记录与更新文件不匹配，或没有可续发的分享。	The report does not match this update or there are no shares left to publish.	処理記録が更新ファイルと一致しないか、公開する共有が残っていません。	처리 기록이 업데이트 파일과 일치하지 않거나 게시할 항목이 없습니다.
+处理记录、更新文件或云端内容已变化，请重新核对。	The report, update file or cloud data has changed. Review the release again.	処理記録、更新ファイルまたはクラウドの内容が変更されています。再確認してください。	처리 기록, 업데이트 파일 또는 클라우드 데이터가 변경되었습니다. 다시 확인하세요.
+只预览已同步的云端动作，不保存或发布。	Preview synced cloud actions only. Nothing will be saved or published.	同期済みのクラウドアクションだけをプレビューします。保存も公開も行いません。	동기화된 클라우드 동작만 미리 봅니다. 저장하거나 게시하지 않습니다.
+动作与入口	Actions and entry points	アクションと起動先	동작 및 실행 항목
+选择 x64 或 ARM64 宿主依赖清单，也可同时选择两个架构。	Choose the Clip host manifest for x64, ARM64, or both.	x64、ARM64、または両方のホスト用マニフェストを選択してください。	x64 또는 ARM64용 호스트 매니페스트를 선택하세요. 둘 다 선택할 수도 있습니다.
+Clip 宿主依赖清单	Clip host manifest	Clip ホストのマニフェスト	Clip 호스트 매니페스트
+允许预览对公共子程序的修改	Allow previews of changes to shared subprograms	共有サブプログラムの変更プレビューを許可	공유 서브프로그램 변경 내용 미리 보기 허용
+选择 cea.rustshot 依赖包中的清单。	Choose the manifest from the cea.rustshot package.	cea.rustshot パッケージのマニフェストを選択してください。	cea.rustshot 패키지의 매니페스트를 선택하세요.
+RaiShot 依赖清单	RaiShot dependency manifest	RaiShot の依存関係マニフェスト	RaiShot 종속 항목 매니페스트
+将动作的最低依赖版本设为所选包版本	Set the selected package version as the minimum for this action	選択したパッケージのバージョンをアクションの必須最低バージョンに設定	선택한 패키지 버전을 동작에 필요한 최소 버전으로 설정
+说明本次依赖更新	Describe this dependency update	依存関係の更新内容を入力	종속 항목 업데이트 내용 입력
+更新预览	Update preview	更新プレビュー	업데이트 미리 보기
+为每个动作选择入口并载入对应的依赖清单，预览后可下载更新文件。	Choose an entry point for each action and load the matching manifests. Preview the changes to download the update file.	各アクションの起動先を選び、対応するマニフェストを読み込んでください。プレビュー後に更新ファイルをダウンロードできます。	동작별로 실행 항목을 선택하고 해당 매니페스트를 불러오세요. 미리 본 후 업데이트 파일을 다운로드할 수 있습니다.
+只发送清单中的版本和包标识字段。请另行核验安装包的来源与完整性。	Only version and package identifiers from the manifest are sent. Verify the package source and integrity separately.	マニフェストから送信するのはバージョンとパッケージ識別情報だけです。パッケージの入手元と完全性は別途確認してください。	매니페스트에서 버전과 패키지 식별 정보만 전송합니다. 패키지 출처와 무결성은 별도로 확인하세요.
+预览更新	Preview update	更新内容をプレビュー	업데이트 미리 보기
+下载更新文件	Download update file	更新ファイルをダウンロード	업데이트 파일 다운로드
+请选择不超过 2 MB 的 JSON 清单。	Choose a JSON manifest up to 2 MB.	2 MB 以下の JSON マニフェストを選択してください。	2MB 이하의 JSON 매니페스트를 선택하세요.
+无法读取清单，请选择有效的 JSON 文件。	Could not read the manifest. Choose a valid JSON file.	マニフェストを読み込めません。有効な JSON ファイルを選択してください。	매니페스트를 읽을 수 없습니다. 유효한 JSON 파일을 선택하세요.
+账号 r{0} · 分享 r{1} · 元数据 v{2}	Account r{0} · Share r{1} · Metadata v{2}	アカウント r{0} · 共有 r{1} · メタデータ v{2}	계정 r{0} · 공유 r{1} · 메타데이터 v{2}
+将修改的资源	Resources to update	変更対象のリソース	변경할 리소스
+依赖版本没有变化。	Dependency versions are unchanged.	依存関係のバージョンに変更はありません。	종속 항목의 버전이 변경되지 않았습니다.
+已核对 {0} 个动作，{1} 项资源有变化。	Checked {0} actions. Changes affect {1} resources.	アクション {0} 件を確認しました。リソース {1} 件に変更があります。	동작 {0}개를 확인했습니다. 리소스 {1}개에 변경 사항이 있습니다.
+账号动作	Account action	アカウントのアクション	계정 동작
+动作入口	Action entry point	アクションの起動先	동작 실행 항목
+选择入口	Choose entry point	起動先を選択	실행 항목 선택
+Clip · 剪贴板	Clip · Clipboard	Clip · クリップボード	Clip · 클립보드
+Clip · 超级菜单	Clip · Super Menu	Clip · スーパーメニュー	Clip · 슈퍼 메뉴
+RaiShot · 截图	RaiShot · Capture	RaiShot · 画面キャプチャ	RaiShot · 화면 캡처
+移除动作	Remove action	アクションを外す	동작 제거
+请选择一至两个 Clip 宿主依赖的 version.json。	Choose one or two version.json files for the Clip host.	Clip ホストの version.json を 1 つまたは 2 つ選択してください。	Clip 호스트의 version.json 파일을 한 개 또는 두 개 선택하세요.
+请求包含不支持的字段或格式。	The request contains an unsupported field or format.	リクエストに未対応の項目または形式が含まれています。	요청에 지원되지 않는 필드 또는 형식이 포함되어 있습니다.
+请指定 1 至 20 个动作。	Specify 1 to 20 actions.	アクションを 1～20 件指定してください。	동작을 1~20개 지정하세요.
+请提供 JSON 对象。	Provide a JSON object.	JSON オブジェクトを指定してください。	JSON 객체를 입력하세요.
+请求包含不支持的字段或清单字段大小写不匹配。	The request contains unsupported fields or the manifest field names use incorrect capitalization.	リクエストに未対応の項目があるか、マニフェストの項目名の大文字と小文字が一致しません。	요청에 지원되지 않는 필드가 있거나 매니페스트 필드 이름의 대소문자가 일치하지 않습니다.
+依赖预览与请求不一致，请重新核对。	The dependency preview does not match the request. Check it again.	依存関係のプレビューがリクエストと一致しません。もう一度確認してください。	종속 항목 미리 보기가 요청과 일치하지 않습니다. 다시 확인하세요.
+请使用普通 JSON 字段。	Use standard JSON fields.	通常の JSON フィールドを使用してください。	일반 JSON 필드를 사용하세요.
+请提供规范的 3 段版本号。	Enter a valid three-part version number.	3 つの数値からなる正しいバージョン番号を入力してください。	세 부분으로 구성된 올바른 버전 번호를 입력하세요.
+请提供规范的 4 段版本号。	Enter a valid four-part version number.	4 つの数値からなる正しいバージョン番号を入力してください。	네 부분으로 구성된 올바른 버전 번호를 입력하세요.
+Clip 需要不同架构的宿主依赖清单。	Choose a different architecture for each Clip host manifest.	Clip ホストのマニフェストはアーキテクチャごとに 1 つ選択してください。	Clip 호스트 매니페스트는 아키텍처별로 하나씩 선택하세요.
+Clip 依赖版本与发行号、构建号或归档文件名不一致。	The Clip dependency version does not match the release, build number, or archive name.	Clip の依存バージョンがリリース番号、ビルド番号、またはアーカイブ名と一致しません。	Clip 종속 항목 버전이 릴리스 번호, 빌드 번호 또는 압축 파일 이름과 일치하지 않습니다.
+两个架构的 Clip 宿主版本必须一致。	Both architectures must use the same Clip host version.	両方のアーキテクチャで Clip ホストのバージョンを揃えてください。	두 아키텍처의 Clip 호스트 버전이 같아야 합니다.
+Clip 启动器版本不一致或低于最低兼容版本。	The Clip launcher versions differ or fall below the minimum supported version.	Clip ランチャーのバージョンが一致しないか、サポート対象の最低バージョンを下回っています。	Clip 실행기 버전이 일치하지 않거나 지원되는 최소 버전보다 낮습니다.
+请选择 Windows x64 的 cea.rustshot 依赖 manifest.json。	Choose manifest.json from the cea.rustshot package for Windows x64.	Windows x64 用の cea.rustshot パッケージから manifest.json を選択してください。	Windows x64용 cea.rustshot 패키지에서 manifest.json을 선택하세요.
+RaiShot 依赖版本与产品版本不一致。	The RaiShot dependency version differs from the product version.	RaiShot の依存バージョンと製品バージョンが一致しません。	RaiShot 종속 항목 버전과 제품 버전이 일치하지 않습니다.
+请为动作指定剪贴板、菜单或 RaiShot 入口。	Choose Clipboard, Menu, or RaiShot as the action entry point.	アクションの起動先にクリップボード、メニュー、または RaiShot を指定してください。	동작 실행 항목으로 클립보드, 메뉴 또는 RaiShot을 지정하세요.
+请检查动作 ID 和分享 ID。	Check the action ID and share ID.	アクション ID と共有 ID を確認してください。	동작 ID와 공유 ID를 확인하세요.
+请检查动作修订号、分享修订号和元数据版本。	Check the action revision, share revision, and metadata version.	アクションと共有のリビジョン番号、メタデータのバージョンを確認してください。	동작 리비전, 공유 리비전 및 메타데이터 버전을 확인하세요.
+请使用清单预览模式。	Use manifest preview mode.	マニフェストのプレビューモードを使用してください。	매니페스트 미리 보기 모드를 사용하세요.
+请填写 1 至 2000 字的更新日志。	Enter a changelog of 1 to 2,000 characters.	変更履歴を 1～2,000 文字で入力してください。	변경 기록을 1~2,000자로 입력하세요.
+请移除没有对应动作的依赖清单或更新选项。	Remove manifests or update options that have no matching action.	対応するアクションのないマニフェストや更新オプションを削除してください。	해당하는 동작이 없는 매니페스트나 업데이트 옵션을 제거하세요.
+请明确是否允许修改 Clip 公共子程序。	Specify whether to allow changes to Clip’s shared subprograms.	Clip の共有サブプログラムの変更を許可するか指定してください。	Clip 공유 서브프로그램의 변경 허용 여부를 지정하세요.
+请确认将 RaiShot 动作的最低依赖版本设为所选包版本。	Confirm that the selected package version will be the minimum required by the RaiShot action.	選択したパッケージのバージョンを RaiShot アクションの必須最低バージョンに設定することを確認してください。	선택한 패키지 버전을 RaiShot 동작에 필요한 최소 버전으로 설정할지 확인하세요.
+请指定操作模式和 1 至 20 个动作。	Specify a mode and 1 to 20 actions.	操作モードと 1～20 件のアクションを指定してください。	작업 모드와 동작 1~20개를 지정하세요.
+发布更新需要 1 至 2000 字的更新日志。	Publishing an update requires a changelog of 1 to 2,000 characters.	更新を公開するには 1～2,000 文字の変更履歴が必要です。	업데이트를 게시하려면 1~2,000자의 변경 기록이 필요합니다.
+请检查动作 ID 和分享 ID，不能重复，发布时必须同时提供。	Check the action and share IDs. Each must be unique, and publishing requires both.	アクション ID と共有 ID の重複を確認してください。公開時は両方の ID が必要です。	동작 ID와 공유 ID가 중복되지 않는지 확인하세요. 게시하려면 두 ID가 모두 필요합니다.
+同一批次的 Clip 宿主版本必须一致。	Use the same Clip host version throughout the batch.	同じバッチ内では Clip ホストのバージョンを揃えてください。	한 번에 업데이트하는 Clip 호스트의 버전은 모두 같아야 합니다.
+本批次引用了过多子程序。	This batch references too many subprograms.	このバッチが参照するサブプログラムが多すぎます。	이번 일괄 업데이트에서 참조하는 서브프로그램이 너무 많습니다.
+动作与依赖正文过大，请拆分更新。	The actions and dependencies are too large. Split the update into smaller batches.	アクションと依存関係のサイズが大きすぎます。更新を分けてください。	동작과 종속 항목의 용량이 너무 큽니다. 나누어 업데이트하세요.
+动作没有可用的分享绑定，请明确提供已有的 sharedActionId。	This action has no usable share link. Specify an existing sharedActionId.	このアクションには有効な共有の関連付けがありません。既存の sharedActionId を指定してください。	이 동작에 연결된 유효한 공유가 없습니다. 기존 sharedActionId를 지정하세요.
+分享 ID 与账号动作不匹配。	The share ID does not match the action in this account.	共有 ID がアカウントのアクションと一致しません。	공유 ID가 계정 동작과 일치하지 않습니다.
+多个动作指向同一个分享，请核对绑定。	Multiple actions point to the same share. Check their links.	複数のアクションが同じ共有を参照しています。関連付けを確認してください。	여러 동작이 같은 공유에 연결되어 있습니다. 연결 관계를 확인하세요.
+分享信息或发布正文已经变化，请核对最新版本。	The share details or content to publish have changed. Review the latest version.	共有情報または公開する内容が変わりました。最新版を確認してください。	공유 정보 또는 게시할 내용이 변경되었습니다. 최신 버전을 확인하세요.
+请在 Authorization 请求头提供 Quicker 账号令牌。	Provide your Quicker account token in the Authorization header.	Authorization ヘッダーに Quicker アカウントのトークンを指定してください。	Authorization 헤더에 Quicker 계정 토큰을 지정하세요.
+处理动作更新时出错。	Could not process the action update.	アクションの更新処理中にエラーが発生しました。	동작 업데이트 처리 중 오류가 발생했습니다.
+正文包含重复字段。	The content has duplicate fields.	本文に重複する項目があります。	본문에 중복된 필드가 있습니다.
+请检查变量列表。	Check the variable list.	変数一覧を確認してください。	변수 목록을 확인하세요.
+目标变量缺失或重复。	The target variable is missing or duplicated.	対象の変数が見つからないか、重複しています。	대상 변수가 없거나 중복되었습니다.
+变量参数应为键值对象。	Provide variable parameters as an object of key-value pairs.	変数のパラメーターはキーと値のペアからなるオブジェクトで指定してください。	변수 매개변수는 키와 값의 쌍으로 구성된 객체여야 합니다.
+变量默认值应为字符串。	Variable defaults must be strings.	変数の既定値は文字列で指定してください。	변수 기본값은 문자열이어야 합니다.
+账号动作不满足变量校验条件。	The action in this account failed the variable checks.	アカウントのアクションが変数の検証条件を満たしていません。	계정 동작이 변수 검증 조건을 충족하지 않습니다.
+variables 应为变量数组。	The variables field must be an array of variables.	variables には変数の配列を指定してください。	variables 필드는 변수 배열이어야 합니다.
+变量定义无效或重复。	A variable definition is invalid or duplicated.	変数の定義が無効か、重複しています。	변수 정의가 잘못되었거나 중복되었습니다.
+需要四段式版本号。	A four-part version number is required.	4 つの数値からなるバージョン番号が必要です。	네 부분으로 구성된 버전 번호가 필요합니다.
+当前依赖版本无法核对或高于所选版本，请检查清单。	The current dependency version is unknown or newer than the selected version. Check the manifest.	現在の依存バージョンを確認できないか、選択したバージョンより新しくなっています。マニフェストを確認してください。	현재 종속 항목 버전을 확인할 수 없거나 선택한 버전보다 높습니다. 매니페스트를 확인하세요.
+无法核实 Clip 的启动入口或宿主子程序。	Could not verify the Clip entry point or host subprogram.	Clip の起動先またはホストのサブプログラムを確認できません。	Clip 실행 항목 또는 호스트 서브프로그램을 확인할 수 없습니다.
+Clip 入口参数不匹配。	The Clip entry point arguments do not match.	Clip の起動引数が一致しません。	Clip 실행 인수가 일치하지 않습니다.
+启动器版本过低或不一致。	The launcher versions are too old or do not match.	ランチャーのバージョンが古すぎるか、一致しません。	실행기 버전이 너무 낮거나 일치하지 않습니다.
+需要明确允许更新 Clip 公共子程序。	Explicitly allow updates to Clip’s shared subprograms.	Clip の共有サブプログラムの更新を明示的に許可してください。	Clip 공유 서브프로그램 업데이트를 명시적으로 허용하세요.
+外观格式错误。	Invalid style format.	外観の形式が無効です。	모양 형식이 잘못되었습니다.
+外观字段应为字符串。	Style fields must be strings.	外観の項目は文字列で指定してください。	모양 필드는 문자열이어야 합니다.
+菜单格式错误。	Invalid menu format.	メニューの形式が無効です。	메뉴 형식이 잘못되었습니다.
+目标必须是 V2 复合动作。	The target must be a V2 composite action.	対象は V2 複合アクションである必要があります。	대상은 V2 복합 동작이어야 합니다.
+不能清空步骤。	At least one step must remain.	少なくとも 1 つのステップを残してください。	단계를 하나 이상 남겨야 합니다.
+步骤参数格式错误。	Invalid step parameter format.	ステップのパラメーター形式が無効です。	단계 매개변수 형식이 잘못되었습니다.
+先预览变更，再分别确认保存到账号和更新分享。	Preview the changes, then confirm saving to your account and updating shares separately.	変更内容をプレビューしてから、アカウントへの保存と共有の更新をそれぞれ確認してください。	변경 내용을 미리 본 뒤 계정에 저장할지와 공유를 업데이트할지 각각 확인하세요.
+允许更新公共子程序，所有引用它们的动作都会受影响	Allow updates to shared subprograms. This affects all actions that reference them.	共有サブプログラムの更新を許可します。参照しているすべてのアクションに影響します。	공유 서브프로그램 업데이트를 허용합니다. 이를 참조하는 모든 동작에 영향을 줍니다.
+确认保存到账号	Confirm save to account	アカウントへの保存を確定	계정에 저장 확정
+核对待发布内容	Review before publishing	公開内容を確認	게시할 내용 확인
+已保存并核对账号版本	Account version saved and verified	アカウントに保存し、バージョンを確認しました	계정에 저장하고 버전을 확인했습니다
+账号版本未变化	Account version unchanged	アカウントのバージョンに変更はありません	계정 버전이 변경되지 않았습니다
+账号未修改	No account changes	アカウントは変更されていません	계정을 변경하지 않았습니다
+保存结果未确认，请刷新后核对账号。	Save not confirmed. Refresh and check your account.	保存結果を確認できませんでした。再読み込みしてアカウントを確認してください。	저장 결과를 확인할 수 없습니다. 새로 고침 후 계정을 확인하세요.
+已确认发布 {0} / {1}	Publication confirmed for {0} / {1}	公開を確認済み {0} / {1}	게시 확인 {0} / {1}
+分享结果未确认，请先核对远端记录。	Sharing not confirmed. Check the server records before continuing.	共有結果を確認できませんでした。先にサーバーの履歴を確認してください。	공유 결과를 확인할 수 없습니다. 먼저 서버 기록을 확인하세요.
+待发布的分享	Shares ready to publish	公開予定の共有	게시할 공유 항목
+将嵌入分享的公共子程序	Shared subprograms to embed	公開内容に埋め込む共有サブプログラム	공유 항목에 포함할 공유 서브프로그램
+我已核对分享范围和更新日志，同意一并分享列出的公共子程序正文。	I’ve reviewed the visibility and changelog and agree to share the full contents of the listed subprograms.	公開範囲と変更履歴を確認し、一覧にある共有サブプログラムの内容もすべて共有することに同意します。	공개 범위와 변경 기록을 확인했으며 나열된 공유 서브프로그램의 전체 내용도 함께 공유하는 데 동의합니다.
+我已核对分享范围和更新日志。	I’ve reviewed the visibility and changelog.	公開範囲と変更履歴を確認しました。	공개 범위와 변경 기록을 확인했습니다.
+发布完成	Publishing complete	公開完了	게시 완료
+已停止	Stopped	停止しました	중지됨
+结果待核对	Awaiting verification	結果の確認待ち	결과 확인 필요
+未提交	Not submitted	未送信	제출 안 됨
+正在处理…	Processing…	処理中…	처리 중…
+处理结果待核对	Outcome pending verification	処理結果の確認待ち	처리 결과 확인 필요
+下载处理记录	Download report	処理記録をダウンロード	처리 기록 다운로드
+确认发布	Confirm publication	公開を確定	게시 확정
+重新核对剩余分享	Recheck remaining shares	残りの共有を再確認	남은 공유 항목 다시 확인
+查询处理结果	Check status	処理結果を確認	처리 결과 확인
+批次已失效或已处理，请先核对账号与分享版本。	This batch has expired or was already processed. Check the account and share versions first.	このバッチは期限切れか処理済みです。先にアカウントと共有のバージョンを確認してください。	이 일괄 작업은 만료되었거나 이미 처리되었습니다. 먼저 계정 및 공유 버전을 확인하세요.
+请使用本次预览的凭据并分别确认保存和发布。	Use the ticket from this preview and confirm saving and publishing separately.	今回のプレビューで発行されたチケットを使い、保存と公開をそれぞれ確認してください。	이번 미리 보기에서 발급된 티켓을 사용하고 저장과 게시를 각각 확인하세요.
+上次发布结果未确认，请先核对原分享。	The last publication was not confirmed. Check the original share first.	前回の公開結果を確認できませんでした。先に元の共有を確認してください。	이전 게시 결과를 확인할 수 없습니다. 먼저 원래 공유 항목을 확인하세요.
+未确认新的分享修订，请先核对远端记录。	No new share revision was confirmed. Check the server records first.	共有の新しいリビジョンを確認できませんでした。先にサーバーの履歴を確認してください。	새 공유 리비전을 확인할 수 없습니다. 먼저 서버 기록을 확인하세요.
+导入配置	Import setup	設定を読み込む	설정 가져오기
+导出配置	Export setup	設定を書き出す	설정 내보내기
+选择 x64 或 ARM64 宿主清单，也可选择 Clip 导出的依赖 JSON。支持两个架构。	Choose a host manifest or dependency JSON exported by Clip for x64, ARM64, or both.	x64、ARM64、または両方のホストマニフェストか、Clip が出力した依存関係 JSON を選択してください。	x64, ARM64 또는 두 아키텍처 모두의 호스트 매니페스트나 Clip에서 내보낸 종속성 JSON을 선택하세요.
+选择 cea.rustshot 包内清单或 RaiShot 导出的依赖 JSON。	Choose the manifest from the cea.rustshot package or dependency JSON exported by RaiShot.	cea.rustshot パッケージ内のマニフェストか、RaiShot が出力した依存関係 JSON を選択してください。	cea.rustshot 패키지의 매니페스트나 RaiShot에서 내보낸 종속성 JSON을 선택하세요.
+请选择对应项目的依赖清单或导出的单项目 JSON。	Select the dependency manifest or exported JSON for this project only.	対象プロジェクトの依存関係マニフェストか、単一プロジェクトの出力 JSON を選択してください。	해당 프로젝트의 종속성 매니페스트나 단일 프로젝트에서 내보낸 JSON을 선택하세요.
+请检查依赖清单格式，不能覆盖已有配置。	Check the manifest format. Existing settings cannot be overwritten.	マニフェストの形式を確認してください。既存の設定は上書きできません。	매니페스트 형식을 확인하세요. 기존 설정을 덮어쓸 수 없습니다.
+请使用已导出的动作配置，并核对当前账号、动作和分享绑定。	Use an exported setup and check the current account, actions and linked shares.	出力した設定を使用し、現在のアカウントとアクション、共有の関連付けを確認してください。	내보낸 설정을 사용하고 현재 계정, 동작, 연결된 공유 항목을 확인하세요.
+已导入 {0} 个动作，请重新选择依赖并填写更新日志。	Imported {0} actions. Select the dependencies and enter new release notes.	{0} 件のアクションを読み込みました。依存関係を選び、更新履歴を入力してください。	동작 {0}개를 가져왔습니다. 종속성을 선택하고 변경 로그를 입력하세요.
+已导出入口和分享绑定，不含版本、日志和账号令牌。	Exported entry points and linked shares. Versions, release notes and account tokens are excluded.	起動先と共有の関連付けを出力しました。バージョン、更新履歴、アカウントトークンは含まれません。	실행 항목과 공유 연결을 내보냈습니다. 버전, 변경 로그, 계정 토큰은 포함되지 않습니다.
+更新文件或云端内容与原计划不符，请重新生成。	The update file or cloud data no longer matches the plan. Generate a new file.	更新ファイルまたはクラウドの内容が元の計画と一致しません。再作成してください。	업데이트 파일 또는 클라우드 내용이 원래 계획과 다릅니다. 파일을 다시 생성하세요.
+导入文件	Import file	ファイルを読み込む	파일 가져오기
+复核更新文件	Review update file	更新ファイルを再確認	업데이트 파일 검토
+返回填写	Back to form	入力に戻る	입력 화면으로
+计划摘要	Plan digest	計画のハッシュ	계획 해시
+文件中的目标	Targets in file	ファイル内の対象	파일의 대상
+请选择带完整版本和计划的依赖更新文件，仅支持 Clip 和 RaiShot 版本更新。	Choose an update file with all version checks and a plan digest. Only Clip and RaiShot version changes are supported.	バージョン情報と計画のハッシュを含む更新ファイルを選択してください。Clip と RaiShot のバージョン変更だけに対応しています。	전체 버전 정보와 계획 해시가 포함된 업데이트 파일을 선택하세요. Clip과 RaiShot 버전 변경만 지원합니다.
+文件中存在重复字段，请检查原始 JSON。	The file contains duplicate fields. Check the original JSON.	重複するフィールドがあります。元の JSON を確認してください。	파일에 중복 필드가 있습니다. 원본 JSON을 확인하세요.
+更新文件中的版本已过期，请刷新目录并重新生成。	The update file is out of date. Refresh the catalog and generate a new file.	更新ファイルのバージョンが古くなっています。一覧を更新して再作成してください。	업데이트 파일의 버전이 오래되었습니다. 목록을 새로 고친 뒤 다시 생성하세요.
+启动器最低版本 {0}	Minimum launcher version {0}	ランチャーの最低バージョン {0}	최소 실행기 버전 {0}
+此文件不允许修改公共子程序。	This file does not allow changes to shared subprograms.	このファイルでは共有サブプログラムの変更は許可されていません。	이 파일에서는 공유 서브프로그램을 변경할 수 없습니다.
+文件已在本地读取，尚未核对云端。	File loaded locally. Cloud versions have not been checked yet.	ファイルをローカルで読み込みました。クラウドのバージョンは未確認です。	파일을 로컬에서 읽었습니다. 클라우드 버전은 아직 확인하지 않았습니다.
+选择入口和依赖清单，或导入 targets.json 配置、update.json 更新文件。	Choose entry points and manifests, or import a targets.json setup or update.json file.	起動先とマニフェストを選択するか、設定ファイル targets.json または更新ファイル update.json を読み込んでください。	실행 항목과 매니페스트를 선택하거나 targets.json 설정 또는 update.json 업데이트 파일을 가져오세요.
+预览会发送目标、版本信息和更新日志。请另行核验安装包的来源与完整性。	Preview sends the targets, version information and release notes. Verify the source and integrity of the packages separately.	プレビューでは対象、バージョン情報、更新履歴を送信します。パッケージの入手元と整合性は別途確認してください。	미리 보기 시 대상, 버전 정보, 변경 로그를 전송합니다. 패키지 출처와 무결성은 별도로 확인하세요.

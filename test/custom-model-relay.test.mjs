@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { writeAction } from '../agent/engine.mjs';
@@ -213,6 +214,40 @@ test('真实 OpenAI SDK 通过模拟代理完成多轮工具调用，支持增�
     } });
     assert.equal(result.reply, '请补充具体内容');
     assert.equal(count, 2);
+  }
+});
+
+test('账号模型只回进度后，OpenAI 和 Anthropic 均能通过原代理补交，不回传进度或私密推理', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
+  const plan = { title: '通知', steps: [{ runner: 'sys:notify', inputs: { msg: '你好' } }] };
+  const proposal = { operation: 'new', ...plan };
+  const progress = '现在提交提议供你检查。';
+  function upstream(provider, first) {
+    if (provider === 'openai') {
+      if (first) return completion(progress);
+      const call = { type: 'function', id: 'p1', function: { name: 'proposeAction', arguments: JSON.stringify(proposal) } };
+      return { choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: [call] } }] };
+    }
+    return { model, id: 'msg_01', type: 'message', role: 'assistant', usage: { input_tokens: 2, output_tokens: 3 },
+      stop_reason: first ? 'end_turn' : 'tool_use', content: first ? [{ type: 'thinking', thinking: '私密片段' },
+        { type: 'text', text: progress }] : [{ type: 'tool_use', id: 'p1', name: 'proposeAction', input: proposal }] };
+  }
+  for (const provider of ['openai', 'anthropic']) {
+    const calls = [];
+    const result = await writeAction({
+      config: { ...account, provider }, catalog, mode: 'auto', context: {}, prompt: '随便写个动作', streaming: true,
+    }, { fetcher: async (path, init) => {
+      const request = JSON.parse(init.body);
+      calls.push(request);
+      assert.ok(calls.length <= 2);
+      const response = upstream(provider, calls.length === 1);
+      const r = await relay('messages', request, { ...saved, provider }, Response.json(response));
+      assert.equal(r.status, 200, r.out);
+      return new Response(r.out, { status: r.status, headers: r.headers });
+    } });
+    assert.deepEqual(result.plan, plan, provider);
+    assert.equal(calls.length, 2);
+    assert.doesNotMatch(JSON.stringify(calls[1]), /私密片段|现在提交提议供你检查/);
   }
 });
 

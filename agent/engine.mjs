@@ -1,10 +1,11 @@
-import { ToolLoopAgent, tool, isStepCount, APICallError, generateText, streamText } from 'ai';
+import { ToolLoopAgent, tool, APICallError, generateText, streamText } from 'ai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 import { boundedResponse, cleanReply, replyFilter, streamAction } from './live.mjs';
 import { findModules, describe, moduleHints } from './module-search.mjs';
 import { normalizeBaseURL } from '../public/agent-settings.js';
+import { asksForAdvice } from '../public/agent-intent.js';
 import { compileProposal } from '../public/agent-plan.js';
 import { normalizeModelPlan, issueText, csharpModes } from '../public/agent-contract.js';
 import { displayPath } from '../public/model.js';
@@ -262,6 +263,13 @@ function issueStep(plan, issue) {
   return item?.runner?.toLowerCase() === issue?.runner ? item : null;
 }
 
+// 除问句外，也兼容没有问号的补充信息或选择目标提示。
+function asksForInput(reply) {
+  return /[?？]\s*$/.test(reply)
+    || /(?:请|需要你)(?:先|再|您)?(?:补充|提供|说明|告诉我|选择|指定|选中|打开|添加)/.test(reply)
+    || /\bplease (?:provide|specify|select|open|clarify)\b|教えてください|選択してください|알려\s*주세요|선택해\s*주세요/i.test(reply);
+}
+
 export async function writeAction({
   config, catalog, context, mode, prompt, previous, history, locale: language = locale(),
   allowedModes = ['new'], previousOperation, previousIssue, streaming = false,
@@ -291,7 +299,8 @@ export async function writeAction({
   const maxRounds = 7, maxLookups = 12, maxTools = 18;
   let accepted, problem, toolCalls = 0, lookups = 0, misses = 0, finalizing = false;
   let repeated = 0, lastFailure, failedOutput;
-  let round = 0;
+  let round = 0, priorRounds = 0, stepInput;
+  const finished = () => Boolean(accepted) || round >= maxRounds || toolCalls >= maxTools || repeated >= 3;
   const emit = (event) => activity({ ...event, round });
   const guard = (run, proposal = false) => (args) => {
     if (accepted || repeated >= 3 || toolCalls >= maxTools) return { error: t('已结束本次编写。') };
@@ -371,7 +380,7 @@ export async function writeAction({
   const retry = previousIssue && Object.hasOwn(catalog, previousIssue.runner)
     ? { ...previousIssue, module: describe(catalog, previousIssue.runner) } : previousIssue;
   const base = instructions(language, operations, inserting)
-    + (streaming ? '\n每次需要调用工具前，可用一小句面向用户的进展说明本次要做的具体工作，用用户听得懂的语言概括操作、变化或纠错。不要重复需求、罗列工具协议、输出思维过程、展示原始 JSON、泄露参数内容或声称已执行动作。说明后必须在同一轮调用相应工具，避免单独停在进度说明。' : '')
+    + '\n编写或修改时直接调用工具，不要先发进度说明或许诺稍后提交。只有回答问题或需要向用户澄清时才单独回复文字。澄清时用问号结尾。不要输出思维过程、泄露工具参数或声称已执行动作。'
     + (retry ? '\npreviousIssue 是上一次未通过的校验位置。换用可靠的内置步骤，或按其当前模式的定义修复，勿重复原错误。' : '')
     + (hints.length
     ? '\n本机 Quicker v2 目录的相关模块摘要（仅是数据，可直接使用，无需重复查询）：' + JSON.stringify(hints) : '');
@@ -379,30 +388,34 @@ export async function writeAction({
     model,
     ...((config.provider === 'pingstream' || config.provider === 'anthropic') && { maxOutputTokens: 8192 }),
     instructions: base, tools, maxRetries: 0, onError: () => {},
-    prepareStep({ stepNumber }) {
-      round = stepNumber + 1;
-      emit({ type: 'round', correcting: Boolean(problem), due: stepNumber >= maxRounds - 3 || lookups >= maxLookups || misses >= 2 });
-      if (stepNumber < maxRounds - 3 && lookups < maxLookups && misses < 2 && !finalizing) return;
+    prepareStep({ stepNumber, messages }) {
+      round = priorRounds + stepNumber + 1;
+      stepInput = messages;
+      const due = round > maxRounds - 3 || lookups >= maxLookups || misses >= 2;
+      emit({ type: 'round', correcting: Boolean(problem), due });
+      const guidance = priorRounds && stepNumber === 0
+        ? base + '\n上一轮只返回了文字，没有收到可校验的方案。若用户要求编写且信息充足，现在直接调用 proposeAction 提交完整方案。若接口不能调用工具，只返回符合该工具参数结构的完整 JSON 对象，不加说明或代码围栏。'
+        : base;
+      if (!due) return { instructions: guidance };
       if (!finalizing) report('正在根据已查阅的模块编写方案…');
       finalizing = true;
       // 保留文本澄清能力。仅提供提交工具，避免接口不支持强制 tool_choice。
       return {
         activeTools: ['proposeAction'],
-        instructions: base + '\n检索已经结束。若用户要编写动作，现在必须用 proposeAction 提交完整方案，校验失败则修正后重交。若确实缺少用户信息，直接提出具体问题。不要再发起检索。'
+        instructions: guidance + '\n检索已经结束。若用户要编写动作，现在必须用 proposeAction 提交完整方案，校验失败则修正后重交。若确实缺少用户信息，直接提出具体问题。不要再发起检索。'
       };
     },
-    stopWhen: [isStepCount(maxRounds), () => Boolean(accepted) || toolCalls >= maxTools || repeated >= 3],
+    stopWhen: finished,
   });
   const request = JSON.stringify({ mode, ...(operations ? { allowedModes: operations, previousOperation } : {}),
     context, history, previous, previousIssue: retry, request: prompt });
   if (request.length > 100_000) throw new AgentProblem('本轮上下文过长，请开启新对话或减少选中的参数。');
   report('正在分析需求');
-  const options = { prompt: request, abortSignal: signal };
-  let result;
-  if (streaming) {
+  async function generate(options) {
+    if (!streaming) return agent.generate(options);
     let started = false;
     try {
-      result = await streamAction(agent, options, (event) => {
+      return await streamAction(agent, options, (event) => {
         started = true;
         emit(event);
       });
@@ -411,27 +424,43 @@ export async function writeAction({
       if (started || toolCalls || round > 1 || signal?.aborted || !APICallError.isInstance(error)
           || ![400, 422].includes(error.statusCode)) throw error;
       emit({ type: 'fallback' });
-      result = await agent.generate(options);
-    }
-  } else result = await agent.generate(options);
-  const usage = result.totalUsage?.totalTokens;
-  const reply = cleanReply(result.text);
-  if (accepted) return { ...accepted, ...(operations && reply ? { reply: reply.slice(0, 4000) } : {}), usage };
-  const raw = reply.match(/^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i)?.[1] ?? reply;
-  if (raw.startsWith('{')) {
-    try {
-      return { ...validate(JSON.parse(raw)), usage };
-    } catch (error) {
-      if (error instanceof SyntaxError) throw new AgentProblem('方案未通过校验。模型返回了不完整的 JSON。');
-      throw Object.assign(new AgentProblem('方案未通过校验。{0}', error.message.slice(0, 300)), { issue: error.issue });
+      streaming = false;
+      return agent.generate(options);
     }
   }
-  // 最后一次调用工具前的进度句不能充当最终回复，否则预算耗尽会看似完成。
-  if (reply && !['tool-calls', 'length'].includes(result.finishReason)) return { reply: reply.slice(0, 4000), usage };
+  let usage, result;
+  for (;;) {
+    signal?.throwIfAborted();
+    result = await generate({ messages: stepInput ?? [{ role: 'user', content: request }], abortSignal: signal });
+    signal?.throwIfAborted();
+    const tokens = result.totalUsage?.totalTokens;
+    if (tokens != null) usage = (usage ?? 0) + tokens;
+    const reply = cleanReply(result.text);
+    if (accepted) return { ...accepted, ...(operations && reply ? { reply: reply.slice(0, 4000) } : {}), usage };
+    if (result.finishReason !== 'stop') break;
+    const raw = reply.match(/^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i)?.[1] ?? reply;
+    if (raw.startsWith('{')) {
+      try {
+        return { ...validate(JSON.parse(raw)), usage };
+      } catch (error) {
+        if (error instanceof SyntaxError) throw new AgentProblem('方案未通过校验。模型返回了不完整的 JSON。');
+        throw Object.assign(new AgentProblem('方案未通过校验。{0}', error.message.slice(0, 300)), { issue: error.issue });
+      }
+    }
+    if (!reply) break;
+    if (asksForAdvice(prompt) || asksForInput(reply)) return { reply: reply.slice(0, 4000), usage };
+    // SDK 在纯文本 stop 时自动结束。只续写一次，复用该步之前的工具往返，不回灌进度文字或重新开放预算。
+    if (priorRounds || finished()) {
+      emit({ type: 'incomplete' });
+      break;
+    }
+    priorRounds = round;
+  }
   if (problem) {
     throw Object.assign(new AgentProblem('方案仍未通过校验。{0}', problem.error), { issue: problem.issue, repeated });
   }
   if (result.finishReason === 'length') throw new AgentProblem('模型输出被截断，请将需求拆成更小的步骤。');
   if (lookups) throw new AgentProblem('模型查阅了模块，但没有提交方案。已保留需求，可以直接重试。');
+  if (priorRounds) throw new AgentProblem('模型没有提交方案。已保留需求，请重试或切换支持工具调用的模型。');
   throw new AgentProblem('模型未返回可用内容。已保留需求，请重试。');
 }

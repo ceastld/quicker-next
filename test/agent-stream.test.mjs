@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { beforeEach, test } from 'node:test';
 import { errorMessage, writeAction } from '../agent/engine.mjs';
+import { decideTurn, resolveIntent } from '../public/agent-intent.js';
 import { compileProposal } from '../public/agent-plan.js';
 
 const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url), 'utf8'));
@@ -42,10 +43,10 @@ function chatStream() {
     fail(message) { chunk({ error: { message } }); controller.close(); } };
 }
 
-function runChat(streams) {
+function runChat(streams, overrides = {}) {
   const activity = [], progress = [], requests = [];
   const firstText = Promise.withResolvers();
-  const result = writeAction(input, {
+  const result = writeAction({ ...input, ...overrides }, {
     fetcher: async (url, options) => {
       assert.equal(url, config.baseURL + '/chat/completions');
       const request = JSON.parse(options.body);
@@ -102,6 +103,62 @@ test('连接尚未结束时已能看到公开文字，工具参数分片仅显�
   assert.equal(compileProposal(result.plan, catalog).steps[0].inputParams.msg.value, 'private-tool-argument');
   assert.equal(result.usage, 15);
   checkPrivacy(chat);
+});
+
+test('首页「随便写个动作」自动选中专家，模型只说“现在提交”就结束时继续拿到可预览的通知', async () => {
+  const prompt = '随便写个动作';
+  const turn = await decideTurn(resolveIntent(prompt), config, new AbortController().signal, assert.fail);
+  assert.deepEqual(turn, { kind: 'write', prompt });
+  const first = chatStream(), second = chatStream();
+  first.delta({ content: '好的，我给你一个最简单的通知示例动作：触发后弹出一条提示。' });
+  first.delta({ content: '现在提交提议供你检查。' });
+  first.finish('stop');
+  second.tool(proposal);
+  second.finish('tool_calls');
+
+  const chat = runChat([first, second], { ...turn, allowedModes: ['new'] });
+  const result = await chat.result;
+  assert.equal(chat.requests.length, 2, '只有进度文字，不能当作编写成功');
+  for (const request of chat.requests) {
+    assert.ok(request.tools.some((tool) => tool.function.name === 'proposeAction'));
+    const data = JSON.parse(request.messages.find((m) => m.role === 'user').content);
+    assert.equal(data.request, prompt);
+    assert.deepEqual(data.allowedModes, ['new']);
+  }
+  assert.notDeepEqual(chat.requests[1].messages, chat.requests[0].messages, '需要明确补交方案，不能原样重发');
+  assert.deepEqual(chat.activity.filter((e) => e.type === 'round').map((e) => e.round), [1, 2]);
+  assert.equal(chat.activity.filter((e) => e.type === 'validated').length, 1);
+  assert.equal(result.operation, 'new');
+  assert.equal(result.reply, undefined, '第一轮进度只留在工作过程');
+  assert.equal(result.usage, 30);
+  const preview = compileProposal(result.plan, catalog);
+  assert.equal(preview.steps.length, 1);
+  assert.equal(preview.steps[0].stepRunnerKey, 'sys:notify');
+  assert.equal(preview.steps[0].inputParams.msg.value, 'private-tool-argument');
+  checkPrivacy(chat);
+});
+
+test('具体需求连续两次只返回口头承诺，明确报错且不生成无关示例', async () => {
+  const streams = ['我先查一下适合的模块。', '已为你写好动作，见下方。'].map((content) => {
+    const stream = chatStream();
+    stream.delta({ content });
+    stream.finish();
+    return stream;
+  });
+  const chat = runChat(streams, { prompt: '写个动作，读取选中的文本并去掉空行' });
+  await assert.rejects(chat.result, /没有提交方案|未提交方案/);
+  assert.equal(chat.requests.length, 2);
+  assert.ok(!chat.activity.some((e) => e.type === 'validated'));
+  assert.equal(chat.activity.at(-1).type, 'incomplete');
+});
+
+test('输出截断不能触发补交，也不能把进度当成完成的方案', async () => {
+  const stream = chatStream();
+  stream.delta({ content: '我会提交一个完整方案。' });
+  stream.finish('length');
+  const chat = runChat([stream], { prompt: '写一个休息提醒动作' });
+  await assert.rejects(chat.result, /截断/);
+  assert.equal(chat.requests.length, 1);
 });
 
 test('真实流中诊断和输出改动精确配对，不把候选方案正文和变量名发到进度区', async () => {
@@ -187,7 +244,7 @@ test('同名和异名思考标签逐层关闭，标签内的说明及未关闭�
   ];
   for (const content of chunks) stream.delta({ content });
   stream.finish();
-  const chat = runChat([stream]);
+  const chat = runChat([stream], { prompt: '解释一下这个条件。' });
   const result = await chat.result;
   assert.equal(visibleText(chat.activity), '条件 1 < 2。继续。完成。');
   assert.equal(result.reply, '条件 1 < 2。继续。完成。');

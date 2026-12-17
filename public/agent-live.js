@@ -369,6 +369,7 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
       return;
     }
     flush(true);
+    if (event.type === 'incomplete') return;
     if (event.type === 'round') {
       text = '';
       label(round, '第 {0} 轮', event.round);

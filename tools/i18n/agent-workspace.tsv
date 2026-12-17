@@ -16,4 +16,5 @@
 正在根据已查阅的模块编写方案…	Drafting a proposal with the available modules…	調べたモジュールを使って提案を作成中…	확인한 모듈로 제안 작성 중…
 模型输出被截断，请将需求拆成更小的步骤。	The model’s response was cut off. Split your request into smaller steps.	モデルの出力が途中で切れました。依頼を小さな手順に分けてください。	모델 응답이 잘렸습니다. 요청을 더 작은 단계로 나누세요.
 模型查阅了模块，但没有提交方案。已保留需求，可以直接重试。	The model looked up modules but submitted no proposal. Your request is still in the input box. Try again.	モデルはモジュールを調べましたが、提案を送信しませんでした。依頼は入力欄に残っているので、そのまま再試行できます。	모델이 모듈을 조회했지만 제안을 제출하지 않았습니다. 요청이 입력란에 남아 있으니 다시 시도하세요.
+模型没有提交方案。已保留需求，请重试或切换支持工具调用的模型。	The model did not submit a proposal. Your request is still in the input box. Try again or switch to a model that supports tool calls.	モデルから提案が届きませんでした。依頼は入力欄に残っています。再試行するか、ツール呼び出しに対応したモデルに切り替えてください。	모델이 제안을 제출하지 않았습니다. 요청은 입력란에 남아 있습니다. 다시 시도하거나 도구 호출을 지원하는 모델로 전환하세요.
 模型未返回可用内容。已保留需求，请重试。	The model returned no usable content. Your request is still in the input box. Try again.	モデルから有効な応答がありませんでした。依頼は入力欄に残っています。再試行してください。	모델이 유효한 내용을 반환하지 않았습니다. 요청이 입력란에 남아 있으니 다시 시도하세요.

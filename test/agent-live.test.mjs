@@ -165,6 +165,20 @@ test('没有公开回复的动作或失败轮次不展示复制回复按钮', (t
   assert.equal(message.all('BUTTON').length, 0);
 });
 
+test('未兑现的提交说明只归入工作过程，失败时不把它作为可复制的答复', (t) => {
+  const { message, turn } = view(t);
+  const live = turn();
+  live.onEvent({ type: 'round', round: 1 });
+  live.onEvent({ type: 'text', text: '马上提交。' });
+  live.onEvent({ type: 'round', round: 2 });
+  live.onEvent({ type: 'text', text: '已提交方案，请确认。' });
+  live.onEvent({ type: 'incomplete' });
+  live.finish('error');
+  const work = message.all('live-work')[0];
+  assert.equal(work.all('agent-reply').length, 2);
+  assert.equal(message.all('BUTTON').length, 0);
+});
+
 test('未闭合的围栏保持文本，长列表超出渲染预算后保留剩余正文', (t) => {
   const { message } = view(t);
   writePublicText(message, '~~~html\n<img src=x>\n[脚本](javascript:alert(1))');

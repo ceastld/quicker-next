@@ -239,7 +239,7 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
 
   function intent() {
     const text = prompt.value.trim();
-    return resolveIntent(text, { expert: selection === 'write', chatOnly: selection === 'chat', followUp });
+    return resolveIntent(text, { expert: selection === 'write', chatOnly: selection === 'chat', followUp, attached: Boolean(context) });
   }
   // 只有 @ 前缀时，候选还未确认，避免同时出现输入文字、候选和重复的标签。
   function showExpert(draft) {

@@ -126,6 +126,80 @@ function propose(request, turn, plan) {
   }]);
 }
 
+test('优化上一版时查完模块只回复进度，补交仍沿用原方案、替换范围和已查到的参数', async () => {
+  const previous = { title: '提醒', steps: [{ runner: 'sys:notify', inputs: { msg: '处理已经全部完成' } }] };
+  const updated = { title: '提醒', steps: [{ runner: 'sys:notify', inputs: { msg: '完成' } }] };
+  const prompt = '把通知改成“完成”';
+  const context = { scope: '主程序', selected: { runner: 'sys:notify' } };
+  const { run, calls } = mockChat((request, turn) => {
+    if (turn === 1) return assistant(request, null, [{
+      id: 'lookup', type: 'function', function: { name: 'describeModules', arguments: '{"keys":["sys:notify"]}' },
+    }]);
+    if (turn === 2) return assistant(request, '我会把提示语缩短，保留其他步骤。现在提交修改。');
+    return propose(request, turn, { ...updated, operation: 'replace' });
+  });
+  const result = await run({ mode: 'auto', allowedModes: ['replace'], context, previous, previousOperation: 'replace', prompt });
+  assert.equal(result.operation, 'replace');
+  assert.deepEqual(result.plan, updated);
+  assert.equal(result.usage, 45);
+  assert.equal(calls.length, 3);
+  const { messages, tools } = calls[2].request;
+  assert.deepEqual(JSON.parse(messages.find((m) => m.role === 'user').content),
+    { mode: 'auto', allowedModes: ['replace'], context, previous, previousOperation: 'replace', request: prompt });
+  assert.equal(JSON.parse(messages.find((m) => m.role === 'tool').content)[0].key, 'sys:notify');
+  assert.deepEqual(tools.find((t) => t.function.name === 'proposeAction').function.parameters.properties.operation.enum, ['replace']);
+});
+
+test('补交仍需校验，不能把选区替换改成新建，纠正后才返回可用方案', async () => {
+  const plan = { title: '等待', steps: [{ runner: 'sys:delay' }] };
+  const { run, calls } = mockChat((request, turn) => turn === 1 ? assistant(request, '好的，马上改。')
+    : propose(request, turn, { ...plan, operation: turn === 2 ? 'new' : 'replace' }));
+  const result = await run({ prompt: '替换选中的步骤为等待', mode: 'auto', allowedModes: ['replace'],
+    context: { selected: { runner: 'sys:notify' } } });
+  assert.deepEqual(result.plan, plan);
+  assert.equal(result.operation, 'replace');
+  assert.equal(calls.length, 3);
+  // operation 不在枚举内时，SDK 会在进入本地编译前拦截这次调用。
+  const feedback = calls[2].request.messages.at(-1);
+  assert.equal(feedback.tool_call_id, 'proposal-2');
+  assert.match(feedback.content, /operation/);
+});
+
+test('用完七轮仍只有进度时保留校验诊断，不发第八次请求', async () => {
+  const { run, calls } = mockChat((request, turn) => turn === 7 ? assistant(request, '这就提交提议。')
+    : propose(request, turn, { title: '测试', steps: [{ runner: 'sys:notify', inputs: { ['wrong' + turn]: 'x' } }] }));
+  await assert.rejects(run({ mode: 'auto', prompt: '写个通知动作' }), (error) => error.issue?.field === 'wrong6');
+  assert.equal(calls.length, 7);
+});
+
+test('真正缺少用户输入或显式请专家解释时保留文本答复，无需再要方案', async () => {
+  for (const [prompt, reply] of [
+    ['写个提醒动作', '请补充提醒时间和内容。'],
+    ['修改这个动作', '请先添加要修改的动作。'],
+    ['解释一下这个动作为什么弹两次提示', '流程中有两个通知步骤，都会显示提示。'],
+    ['解释一下写动作专家如何工作', '专家会先查阅模块，最后提交方案给你检查。'],
+    ['这个步骤会覆盖剪贴板吗？', '这个步骤只读取剪贴板。'],
+    ['Does this action change the original file?', 'It only displays the filename.'],
+  ]) {
+    const { run, calls } = mockChat((request) => assistant(request, reply));
+    assert.deepEqual(await run({ prompt, mode: 'auto' }), { reply, usage: 15 });
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('手选专家省略“动作”或用问句请人编写，只有进度时支持补交完整 JSON', async () => {
+  for (const [prompt, reply] of [
+    [cleanPrompt, '好的，马上处理。'],
+    ['能帮我写个清理选中文本的动作吗？', '我已提交方案，请确认。'],
+  ]) {
+    const { run, calls } = mockChat((request, turn) => assistant(request,
+      turn === 1 ? reply : JSON.stringify({ operation: 'new', ...cleanPlan })));
+    const result = await run({ mode: 'auto', prompt });
+    assert.deepEqual(result.plan, cleanPlan);
+    assert.equal(calls.length, 2);
+  }
+});
+
 const checks = ['选中「  A  」和「 B 」两行，中间留一空行，运行后应只剩 A 和 B 两行。', '仅选中空白时保留原文。'];
 
 function scriptPlan(key) {
@@ -307,7 +381,7 @@ test('文本回退仍经过同一套提议校验，普通追问不会被解释�
 });
 
 test('无密钥本机服务不带鉴权，危险地址或过长上下文在请求前被拒绝', async () => {
-  const { run, calls } = mockChat((request) => assistant(request, '已收到'));
+  const { run, calls } = mockChat((request) => assistant(request, '整理后要如何提示？'));
   await run({ config: { ...config, baseURL: 'http://127.0.0.1:11434/v1/', apiKey: '' } });
   assert.equal(calls[0].url, 'http://127.0.0.1:11434/v1/chat/completions');
   safeRequest(calls[0].options, '');

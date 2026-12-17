@@ -102,6 +102,15 @@ test('拒绝自然语言否定、教学问答、引文和代码片段，即使�
   expect('chat', prompts, { followUp: true });
 });
 
+test('请求优化已引用的流程或上轮方案时可再次加载专家，附件本身不能决定是否编写', () => {
+  for (const options of [{ attached: true }, { followUp: true }]) {
+    expect('write', ['帮我优化一下这个流程', '精简当前流程，去掉多余的通知', '调整这个流程里的等待时间'], options);
+    expect('chat', ['请解释这个流程', '如何优化这个流程？', '不要修改这个流程', '谢谢', '帮我优化这篇文章'], options);
+    expect('chat', ['帮我优化一下这个流程'], { ...options, chatOnly: true });
+  }
+  expect('chat', ['帮我优化招聘流程', '帮我优化一下这个流程']);
+});
+
 test('只延续明确的方案修改，下一次调用不保留模式', () => {
   const revisions = [
     '继续修改', '再加一个提示', '改为只复制第一行', '把等待改成 500 毫秒', '再优化一下',

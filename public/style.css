@@ -168,10 +168,6 @@ h1, h2, h3, h4, p { margin: 0; }
 #new-menu .ui-icon { width: 16px; color: var(--icon-accent); }
 #language-toggle .ui-icon { font-size: 17px; }
 #theme-toggle > [data-mode] { display: inline-flex; font-size: 14px; }
-.preference-picker > button::after {
-  content: ""; width: 6px; height: 6px; margin: -3px 2px 0 1px;
-  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
-}
 .preference-picker > button[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-ink); }
 .preference-menu {
   top: calc(50% + var(--topbar-height) / 2 + 5px); z-index: 1;
@@ -372,7 +368,7 @@ dialog:is(.signin,.agent-settings,.agent-picker,#studio-dialog,#publish-dialog,#
 }
 @media (max-width: 760px) {
   :root { --topbar-height: 52px; }
-  #theme-name, #language-name, .preference-picker > button::after { display: none; }
+  #theme-name, #language-name { display: none; }
   .brand-title, .quick-field kbd, .quick-keys { display: none; }
   .topbar { gap: 5px; padding: 0 9px 0 12px; }
   .topbar .button { padding-inline: 7px; font-size: 12px; }

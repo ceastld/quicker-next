@@ -429,6 +429,43 @@ test('客户端在 SSE 期间断开后取消正在读取的上游', { timeout: 3
   assert.doesNotMatch(sse, /message_stop|event: error/);
 });
 
+test('账号流正常结束但文本为空时，保留原请求改用普通 JSON 编写，实际通知内容由模型给出', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
+  const config = { provider: 'pingstream', model: 'claude-opus-5-5', sessionTag: 'a'.repeat(22), baseURL: 'https://api.pingstream.online' };
+  const plan = { title: '午休', steps: [{ runner: 'sys:notify', inputs: { msg: '起来走一走' } }] };
+  for (const blank of ['', '  \n']) {
+    const calls = [], activity = [];
+    const result = await writeAction({ config, catalog, mode: 'auto', context: {}, streaming: true,
+      prompt: '写个动作，提醒我起来走一走' }, {
+      activity: (event) => activity.push(event),
+      fetcher: async (path, init) => {
+        const body = JSON.parse(init.body);
+        calls.push(body);
+        assert.ok(calls.length <= 2);
+        const upstream = calls.length === 1
+          ? sseResponse([begin, start(0), delta(0, blank), end(0), finish(), stop].map(frame).join(''))
+          : Response.json({ ...answer, stop_reason: 'end_turn',
+            content: [{ type: 'text', text: JSON.stringify({ operation: 'new', ...plan }) }] });
+        const r = await relay({ path, body, credentials: { apiKey, model: config.model }, fetcher: () => upstream });
+        assert.equal(r.status, 200);
+        return new Response(r.sse ?? JSON.stringify(r.body), { status: r.status, headers: r.headers });
+      },
+    });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].stream, true);
+    assert.ok(calls[0].tools.length);
+    assert.ok(!calls[1].stream && !calls[1].tools && !calls[1].tool_choice);
+    assert.deepEqual(calls[1].messages, calls[0].messages);
+    assert.deepEqual(result.plan, plan);
+    assert.equal(result.operation, 'new');
+    assert.equal(result.usage, 29);
+    assert.deepEqual(activity.filter((e) => e.type === 'round').map((e) => e.round), [1, 2]);
+    assert.ok(activity.some((e) => e.type === 'empty'));
+    assert.ok(activity.some((e) => e.type === 'validated' && e.fromText));
+    assert.doesNotMatch(JSON.stringify(activity), /起来走一走|sk-test-server-only/);
+  }
+});
+
 test('真实工具循环仅在首轮 HTTP 400/422 时回退，工具块完成后断流也不应用或重放', async () => {
   const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
   const config = { provider: 'pingstream', model, sessionTag: 'a'.repeat(22), baseURL: 'https://api.pingstream.online' };

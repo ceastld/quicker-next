@@ -141,5 +141,6 @@ export async function streamAction(agent, options, activity) {
     }
   }
   if (!finished) throw new Error('incomplete stream');
-  return { text: (await result.finalStep).text, totalUsage: await result.usage, finishReason: await result.finishReason };
+  const finalStep = await result.finalStep;
+  return { text: finalStep.text, finalStep, totalUsage: await result.usage, finishReason: await result.finishReason };
 }

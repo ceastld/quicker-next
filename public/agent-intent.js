@@ -12,6 +12,13 @@ function isQuestion(text) {
   return /[吗呢嘛]$/.test(text) && !/帮我|给我|替我|(?:能|可以)(?:不能)?随(?:便|手)/.test(text);
 }
 
+// 仅整条消息明确允许自由演示时才可以使用本地示例。后面哪怕只多一句功能要求也不能替代。
+export function requestsDemo(prompt) {
+  const text = prompt.replace(/\s/g, '').replace(/[。！!？?]+$/, '');
+  return /^(?:请|帮我|给我|先|你先|能不能|能否|能){0,3}(?:随便|随手|随机|任意)(?:写|编写|做|弄|生成|创建)一?个(?:简单的?)?(?:测试|示例|演示)?(?:Quicker)?动作(?:[，,]?(?:让|给)?我?(?:看看(?:效果)?|试试))?[吧吗]?$/i.test(text)
+    || /^(?:请|帮我|给我)?(?:写|做|生成|来)一?个(?:测试|示例|演示)动作(?:看看|试试)?[吧吗]?$/.test(text);
+}
+
 function revision(text) {
   if (other.test(text) || /翻译|这句|这段话|语气|润色|措辞|改成英文/.test(text)) return false;
   if (edit.test(text) && /方案|上一版|刚才的|上面的/.test(text)) return true;

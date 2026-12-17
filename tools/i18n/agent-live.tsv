@@ -1,6 +1,12 @@
 「{0}」不能用 {1} 接收脚本结果。返回值应绑定到 {2}，执行是否成功则看 isSuccess。	In “{0}”, {1} can’t receive the script result. Bind the return value to {2} and check isSuccess to see if the script succeeded.	「{0}」では {1} でスクリプトの結果を受け取れません。戻り値は {2} にバインドし、実行の成否は isSuccess で確認してください。	「{0}」에서는 {1}로 스크립트 결과를 받을 수 없습니다. 반환값은 {2}에 연결하고 실행 성공 여부는 isSuccess로 확인하세요.
 「{0}」只编译代码。程序集对象绑定到 rtnAssembly，文件路径绑定到 assemblyPath。	“{0}” only compiles the code. Bind the assembly object to rtnAssembly and the file path to assemblyPath.	「{0}」ではコードのコンパイルのみを行います。アセンブリオブジェクトは rtnAssembly に、ファイルパスは assemblyPath にバインドしてください。	「{0}」에서는 코드만 컴파일합니다. 어셈블리 개체는 rtnAssembly에, 파일 경로는 assemblyPath에 연결하세요.
 「{0}」请将代码填入 {1}，并移除 {2}。	In “{0}”, enter the code in {1} and remove {2}.	「{0}」では {1} にコードを入力し、{2} を削除してください。	「{0}」에서는 {1}에 코드를 입력하고 {2} 항목을 삭제하세요.
+模型返回了空内容，已改用普通请求生成方案	The model returned no content. Requesting a proposal without streaming or tools.	モデルの応答が空のため、ストリーミングとツールを使わずに提案を再度依頼しました	모델 응답이 비어 있어 스트리밍과 도구 없이 제안을 다시 요청했습니다
+模型服务拒绝生成方案。请调整需求或检查模型配置。	The model service declined to generate a proposal. Revise your request or check your model settings.	モデルサービスが提案の生成を拒否しました。依頼内容を変更するか、モデル設定を確認してください。	모델 서비스가 제안 생성을 거부했습니다. 요청을 수정하거나 모델 설정을 확인하세요.
+模型返回的工具参数未通过校验。请重试或切换支持工具调用的模型。	The model returned invalid tool arguments. Try again or switch to a model that supports tool calls.	モデルのツール引数が検証に失敗しました。再試行するか、ツール呼び出しに対応したモデルに切り替えてください。	모델이 반환한 도구 인수가 유효하지 않습니다. 다시 시도하거나 도구 호출을 지원하는 모델로 전환하세요.
+示例通知	Sample notification	通知の例	예시 알림
+你好，Quicker！	Hello, Quicker!	こんにちは、Quicker！	안녕하세요, Quicker!
+模型没有提交方案。下面是本地示例，运行时只会显示一条通知。	The model did not submit a proposal. This local example only displays a notification when run.	モデルから提案が届きませんでした。以下は実行時に通知を1件表示するだけのローカルの例です。	모델이 제안을 제출하지 않았습니다. 아래는 실행 시 알림 하나만 표시하는 로컬 예시입니다.
 正在加载写动作专家…	Loading the action expert…	アクション作成エキスパートを読み込み中…	동작 작성 전문가를 불러오는 중…
 已加载写动作专家 · {0} 个可用模块	Action expert loaded · {0} modules available	アクション作成エキスパートを読み込みました · 利用可能なモジュール {0} 件	동작 작성 전문가 로드 완료 · 사용 가능한 모듈 {0}개
 候选模块 · {0}	Candidate modules · {0}	候補のモジュール · {0}	후보 모듈 · {0}

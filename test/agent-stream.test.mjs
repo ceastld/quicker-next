@@ -190,6 +190,32 @@ test('输出截断不能触发补交，也不能把进度当成完成的方案',
   assert.equal(chat.requests.length, 1);
 });
 
+test('模型明确拒绝时单独提示，不能按空白回复补发或生成示例', async () => {
+  const stream = chatStream();
+  stream.finish('content_filter');
+  const chat = runChat([stream], { prompt: '随便写个动作' });
+  await assert.rejects(chat.result, /拒绝生成/);
+  assert.equal(chat.requests.length, 1);
+  assert.ok(!chat.activity.some((e) => e.type === 'validated'));
+});
+
+test('空流后普通响应仍需遵守编辑器的替换范围，不能借回退新建动作', async () => {
+  const stream = chatStream();
+  stream.finish();
+  let calls = 0;
+  const run = writeAction({ ...input, context: { selected: { runner: 'sys:delay' } },
+    allowedModes: ['replace'], prompt: '替换选中的步骤为提示' }, {
+    fetcher: async (_, options) => {
+      if (++calls === 1) return stream.response;
+      const request = JSON.parse(options.body);
+      assert.deepEqual(JSON.parse(request.messages[1].content).allowedModes, ['replace']);
+      return Response.json({ choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(proposal) }, finish_reason: 'stop' }] });
+    },
+  });
+  await assert.rejects(run, /不支持这项操作/);
+  assert.equal(calls, 2);
+});
+
 test('真实流中诊断和输出改动精确配对，不把候选方案正文和变量名发到进度区', async () => {
   const first = chatStream(), second = chatStream();
   const version = (field) => ({ ...proposal, variables: [{ name: '隐藏列表', type: 'List' }],

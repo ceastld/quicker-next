@@ -270,6 +270,7 @@ function entry(event, catalog) {
       if (event.items) return toolRow('LayerGroup', t('候选模块 · {0}', join(event.items.map((m) => m.name))), modules(event.items));
       return toolRow('LayerGroup', t('匹配到 {0} 个相关模块', event.names.length), [join(event.names)]);
     case 'resubmit': return toolRow('Redo', t('只收到了说明，已请求补交完整方案'));
+    case 'empty': return toolRow('ExchangeAlt', t('模型返回了空内容，已改用普通请求生成方案'));
     case 'search':
       return toolRow('Search', t('搜索「{0}」 · {1} 个结果', event.query, event.matches.length),
         [event.matches.length ? join(event.matches) : t('没有找到匹配的模块')]);

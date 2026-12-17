@@ -165,6 +165,53 @@ test('补交仍需校验，不能把选区替换改成新建，纠正后才返�
   assert.match(feedback.content, /operation/);
 });
 
+test('用户明确让专家自由演示，两次正常结束仍无方案时标明本地示例并按真实目录校验', async () => {
+  for (const prompt of ['随便写个动作', '随便写个测试动作', '帮我随便写一个 Quicker 动作看看效果']) {
+    const activity = [];
+    let calls = 0;
+    const result = await writeAction({ ...input, mode: 'auto', prompt }, {
+      activity: (event) => activity.push(event),
+      fetcher: async (_, init) => {
+        calls++;
+        return Response.json(assistant(JSON.parse(init.body), ''));
+      },
+    });
+    assert.equal(calls, 2);
+    assert.equal(result.operation, 'new');
+    assert.match(result.reply, /本地示例/);
+    assert.ok(activity.some((e) => e.type === 'validated' && e.fromText));
+    const preview = compileProposal(result.plan, catalog);
+    assert.equal(preview.steps.length, 1);
+    assert.equal(preview.steps[0].stepRunnerKey, 'sys:notify');
+    assert.ok(preview.steps[0].inputParams.msg.value);
+    assert.deepEqual(preview.variables, []);
+    assert.deepEqual(preview.warnings, []);
+  }
+});
+
+test('具体功能、修改上版、编辑器目标、缺失模块时，空响应不能被本地示例掩盖', async () => {
+  for (const overrides of [
+    { prompt: '随便写个动作，内容是提取链接' },
+    { prompt: '给我写一个随机数动作' },
+    { previous: cleanPlan, previousOperation: 'new' },
+    { context: { title: '我的流程' }, allowedModes: ['append'] },
+    { context: { selected: { runner: 'sys:notify' } }, allowedModes: ['replace'] },
+    { catalog: {} },
+  ]) {
+    const { run, calls } = mockChat((request) => assistant(request, ''));
+    await assert.rejects(run({ mode: 'auto', prompt: '随便写个动作', ...overrides }), /没有提交方案|未返回可用内容/);
+    assert.equal(calls.length, 2);
+  }
+});
+
+test('工具调用参数始终缺少必填字段时，报告格式问题，不谎称模型没有输出', async () => {
+  const { run, calls } = mockChat((request, turn) => assistant(request, null, [{
+    id: 'bad-' + turn, type: 'function', function: { name: 'proposeAction', arguments: '{}' },
+  }]));
+  await assert.rejects(run({ mode: 'auto', prompt: '随便写个动作' }), /工具参数/);
+  assert.ok(calls.length <= 7);
+});
+
 test('用完七轮仍只有进度时保留校验诊断，不发第八次请求', async () => {
   const { run, calls } = mockChat((request, turn) => turn === 7 ? assistant(request, '这就提交提议。')
     : propose(request, turn, { title: '测试', steps: [{ runner: 'sys:notify', inputs: { ['wrong' + turn]: 'x' } }] }));

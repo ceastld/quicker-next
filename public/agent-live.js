@@ -288,6 +288,7 @@ function entry(event, catalog) {
       return node;
     }
     case 'fallback': return toolRow('ExchangeAlt', t('服务未接受流式请求，已切换为普通响应'));
+    case 'declined': return toolRow('ExclamationTriangle', t('模型服务拒绝生成方案'), [], true);
     case 'corrected': return toolRow('Check', t('第 {0} 步已将 {1} 修正为 {2}', displayPath(event.path), event.from, event.to));
     case 'validated': return toolRow('Check', t('已检查步骤和变量'));
   }
@@ -310,7 +311,7 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
   const timer = setInterval(tick, 1000);
   let follow = true, frame = 0, prev = log.scrollTop, line, text = '', ended = false, received = false;
   let toolCount = 0, group, steps, write, dirty = false, painted = 0;
-  let lastProgress = '', validated = false;
+  let lastProgress = '', validated = false, declined = false;
   function processRows() {
     if (!steps) {
       group = el('details', 'live-work');
@@ -391,6 +392,7 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
       toolCount++;
     } else {
       if (event.type === 'validated') validated = true;
+      if (event.type === 'declined') declined = true;
       if (['search', 'modules', 'repair'].includes(event.type) || (event.type === 'validated' && !event.fromText)) toolCount++;
       const row = el('div', 'live-row');
       processRows().append(bind(row, () => {
@@ -411,8 +413,8 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
     clearInterval(timer);
     cancelAnimationFrame(frame);
     log.removeEventListener('scroll', scrolled);
-    // 有方案时保留可回看的过程和用户的折叠选择。纯问答、失败时突出正文或错误。
-    if (group && !validated) group.open = false;
+    // 有方案或服务明确拒绝时，保留工作过程和用户的折叠选择。
+    if (group && !validated && !declined) group.open = false;
     // SDK 的末轮文字可能是已经显示在工具行上方的进度说明。
     if (validated && !line && reply?.trim() === lastProgress) reply = '';
     if (reply && text.trim() !== reply.trim()) {

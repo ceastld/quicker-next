@@ -429,6 +429,33 @@ test('客户端在 SSE 期间断开后取消正在读取的上游', { timeout: 3
   assert.doesNotMatch(sse, /message_stop|event: error/);
 });
 
+test('账号模型返回 refusal 时不再请求模型，独立自由演示明确展示拒绝原因及本地来源', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
+  const config = { provider: 'pingstream', model, sessionTag: 'a'.repeat(22), baseURL: 'https://api.pingstream.online' };
+  for (const prompt of ['写个动作，随便写', '随便写个动作']) {
+    const activity = [];
+    let calls = 0;
+    const result = await writeAction({ config, catalog, mode: 'auto', allowedModes: ['new'],
+      context: { title: '', scope: '', variables: [], steps: [] }, streaming: true, prompt }, {
+      activity: (event) => activity.push(event),
+      fetcher: async (path, init) => {
+        assert.equal(++calls, 1);
+        const r = await relay({ path, body: JSON.parse(init.body),
+          fetcher: () => sseResponse([begin, start(0), end(0), finish('refusal'), stop].map(frame).join('')) });
+        return new Response(r.sse, { status: r.status, headers: r.headers });
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.operation, 'new');
+    assert.equal(result.localExample, true);
+    assert.match(result.reply, /拒绝.*本地示例/);
+    assert.equal(result.plan.steps.length, 1);
+    assert.equal(result.plan.steps[0].runner, 'sys:notify');
+    assert.ok(result.plan.steps[0].inputs.msg);
+    assert.deepEqual(activity.map((e) => e.type), ['expert', 'hints', 'round', 'declined', 'validated']);
+  }
+});
+
 test('账号流正常结束但文本为空时，保留原请求改用普通 JSON 编写，实际通知内容由模型给出', async () => {
   const catalog = JSON.parse(await readFile(new URL('../public/assets/step-catalog.json', import.meta.url)));
   const config = { provider: 'pingstream', model: 'claude-opus-5-5', sessionTag: 'a'.repeat(22), baseURL: 'https://api.pingstream.online' };

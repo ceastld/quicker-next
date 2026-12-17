@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decideTurn, resolveIntent } from '../public/agent-intent.js';
+import { decideTurn, requestsDemo, resolveIntent } from '../public/agent-intent.js';
 
 function expect(kind, examples, options) {
   for (const text of examples) {
@@ -56,6 +56,19 @@ test('首轮随口让助手挑个动作演示直接编写，不要求手动引�
     assert.deepEqual(turn, { kind: 'write', prompt: request });
   }
   expect('chat', requests, { chatOnly: true });
+});
+
+test('自由选择的说明可以放在动作前后，指定功能、否定和追问不能套用演示', () => {
+  for (const text of ['写个动作，随便写', '写个动作, 随便写。', '帮我做一个 Quicker 动作，你来定',
+    '写个动作吧，随便做一个', '随便写个动作', '请写个示例动作让我看看效果', '来个测试动作']) {
+    assert.equal(resolveIntent(text).kind, 'write', text);
+    assert.equal(requestsDemo(text), true, text);
+  }
+  for (const text of ['写个动作', '写个动作，随便写点东西到文件', '写个动作，随便写，但要读取选区',
+    '做个复制动作，随便写', '优化这个动作，随便写', '写个动作，别随便写', '解释“写个动作，随便写”',
+    '写个动作，随便写\n然后打开网页', '写个动作，是否可以随便写？']) {
+    assert.equal(requestsDemo(text), false, text);
+  }
 });
 
 test('否定、引用、教学和创作语境不触发专家或意图请求', () => {

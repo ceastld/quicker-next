@@ -207,6 +207,20 @@ test('没有公开回复的动作或失败轮次不展示复制回复按钮', (t
   assert.equal(message.all('BUTTON').length, 0);
 });
 
+test('模型拒绝后工作过程保留展开状态或用户自己的折叠选择', (t) => {
+  const { message, turn } = view(t);
+  for (const open of [true, false]) {
+    const live = turn();
+    live.onEvent({ type: 'expert', count: 178 });
+    const work = message.all('live-work').at(-1);
+    if (!open) work.open = false;
+    live.onEvent({ type: 'declined' });
+    live.finish('error');
+    assert.equal(work.open, open);
+    assert.match(work.textContent, /拒绝/);
+  }
+});
+
 test('未兑现的提交说明只归入工作过程，失败时不把它作为可复制的答复', (t) => {
   const { message, turn } = view(t);
   const live = turn();

@@ -108,7 +108,7 @@ function paths(steps) {
   return steps.flatMap((step) => [step.path, ...step.branches.flatMap((branch) => paths(branch.steps))]);
 }
 
-export const PlanCard = memo(function PlanCard({ card, target, proposal, changes = [], catalog, language, enlarged }) {
+export const PlanCard = memo(function PlanCard({ card, target, proposal, changes = [], catalog, language, enlarged, localExample }) {
   const { variables, steps, warnings, checks } = proposal;
   const normalized = useMemo(() => normalizeSteps(steps, localizedCatalog(catalog), { remaining: 80 }), [steps, catalog, language]);
   const scope = useMemo(() => ({
@@ -135,6 +135,7 @@ export const PlanCard = memo(function PlanCard({ card, target, proposal, changes
       <button type="button" className="agent-link" onClick={() => setJson(true)}>{t('查看 JSON')}</button>
     </div>
     <div className="proposal-meta">
+      {localExample && <span>{t('本地示例')}</span>}
       <span className="proposal-status"><Glyph name="Check"/>{t('已检查结构，尚未运行')}</span>
       <span>{t('{0} 个步骤 · 新增 {1} 个变量', keys.length, variables.length)}</span>
     </div>
@@ -160,7 +161,7 @@ export const PlanCard = memo(function PlanCard({ card, target, proposal, changes
       <small>{t('输入样例和预期结果由模型给出，请在桌面端验证。')}</small>
     </section>}
     {full && <Modal title={t('预览方案')} name={proposal.title} close={() => setFull(false)}>
-      <PlanCard enlarged target={target} proposal={proposal} changes={changes} catalog={catalog} language={language}/>
+      <PlanCard enlarged target={target} proposal={proposal} changes={changes} catalog={catalog} language={language} localExample={localExample}/>
     </Modal>}
     {json && <DataDialog title="待应用的步骤与变量" value={{ variables, steps }} close={() => setJson(false)}/>}
   </article>;

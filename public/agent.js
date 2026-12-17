@@ -37,7 +37,7 @@ function requestWorker(payload, signal, onActivity) {
       clearTimeout(timeout);
       signal.removeEventListener('abort', stop);
       if (key) reject(Object.assign(new Error(t(key, ...args)), {
-        key, args, issue: info.issue, repeated: info.repeated, interrupted: info.interrupted,
+        key, args, status: info.status, issue: info.issue, repeated: info.repeated, interrupted: info.interrupted,
       }));
       else resolve(result);
     }
@@ -443,7 +443,7 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
         const destination = current[result.operation];
         const proposal = compiler.compileProposal(result.plan, catalog, destination.context);
         lastCard = { Component: preview.PlanCard, target: destination, proposal, catalog,
-          changes: result.changes, card: { current: null } };
+          changes: result.changes, localExample: result.localExample, card: { current: null } };
         plan = result.plan;
         target = destination;
         planState = getStudio().sameReplacement(destination, proposal) ? 'same' : 'ready';

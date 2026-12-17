@@ -144,7 +144,15 @@ async function forwardEvents(events, allowed, apiKey, emit) {
   check(false);
 }
 
-const custom = { modelId, endpoint, openai: { validInput, cleanResult, messageEvents, forwardEvents } };
+function requestBody(base, body) {
+  // DeepSeek 默认开启思考，工具续轮要求回传 reasoning_content。转发层不保留该字段，
+  // 工具各轮和只有 16 tokens 的意图分类使用非思考模式，普通对话保留服务默认值。
+  if ((base === 'https://api.deepseek.com' || base === 'https://api.deepseek.com/v1')
+      && (body.tools || body.max_tokens === 16)) return { ...body, thinking: { type: 'disabled' } };
+  return body;
+}
+
+const custom = { modelId, endpoint, openai: { validInput, requestBody, cleanResult, messageEvents, forwardEvents } };
 
 export async function relayCustomModel(request, response, path, origin, credentials, fetcher = modelFetch) {
   return relayModel(request, response, path, origin, credentials, fetcher, custom);

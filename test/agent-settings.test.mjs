@@ -530,6 +530,27 @@ test('编辑留空保留原密钥，取消删除不发请求，确认后回到�
   assert.equal(local.size + session.size, 0);
 });
 
+test('账号配置试拉与已保存配置按状态区分密钥、路径、限流和服务故障，绝不回显响应正文', async (t) => {
+  let status;
+  t.mock.method(globalThis, 'fetch', async () => new Response(apiKey, { status }));
+  const { create, find, input } = setup(t, async () => { throw Object.assign(new Error(apiKey), { status }); });
+  const settings = create();
+  settings.setAccount(linked(primary, [primary]));
+  settings.open({ manage: true });
+  find(edit(primary)).onClick();
+  for (const key of ['', apiKey]) {
+    input('profile-key', key);
+    for (const [code, expected] of [[401, /拒绝访问/], [404, /版本路径/], [429, /限流/], [502, /暂时不可用/]]) {
+      status = code;
+      await find('拉取模型').onClick();
+      const notice = find('agent-settings-notice').text;
+      assert.match(notice, expected);
+      assert.equal(notice.includes(apiKey), false);
+      assert.equal(settings.get().profileId, primary.id);
+    }
+  }
+});
+
 test('首次配置使用新密钥试拉，保存前不激活，提交后不回填或写入浏览器存储', async (t) => {
   const previews = [], saves = [];
   t.mock.method(globalThis, 'fetch', async (path, init) => {

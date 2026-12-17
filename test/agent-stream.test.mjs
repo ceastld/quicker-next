@@ -190,13 +190,35 @@ test('输出截断不能触发补交，也不能把进度当成完成的方案',
   assert.equal(chat.requests.length, 1);
 });
 
-test('模型明确拒绝时单独提示，不能按空白回复补发或生成示例', async () => {
+test('「写个动作，随便写」把真实通知参数交给专家，优先使用模型提交的方案', async () => {
   const stream = chatStream();
-  stream.finish('content_filter');
-  const chat = runChat([stream], { prompt: '随便写个动作' });
-  await assert.rejects(chat.result, /拒绝生成/);
+  stream.tool(proposal);
+  stream.finish('tool_calls');
+  const chat = runChat([stream], resolveIntent('写个动作，随便写'));
+  const result = await chat.result;
+  assert.deepEqual(result.plan, plan);
+  assert.equal(result.localExample, undefined);
   assert.equal(chat.requests.length, 1);
-  assert.ok(!chat.activity.some((e) => e.type === 'validated'));
+  assert.match(chat.requests[0].messages[0].content, /"key":"sys:notify"/);
+  assert.equal(JSON.parse(chat.requests[0].messages[1].content).request, '写个动作，随便写');
+  assert.ok(chat.activity.some((e) => e.type === 'hints' && e.items[0].key === 'sys:notify'));
+});
+
+test('具体功能、已有方案和绑定的编辑目标遇到拒绝时只提示一次，不补发、不展示示例', async () => {
+  for (const overrides of [
+    { prompt: '写个动作，随便写，要复制当前网址' },
+    { prompt: '随便写个动作', previous: plan, previousOperation: 'new' },
+    { prompt: '写个动作，随便写', context: { title: '原文档' }, allowedModes: ['new', 'append'] },
+    { prompt: '随便写个动作', context: { selected: { runner: 'sys:delay' } }, allowedModes: ['replace'] },
+    { prompt: '写个动作，随便写', catalog: {} },
+  ]) {
+    const stream = chatStream();
+    stream.finish('content_filter');
+    const chat = runChat([stream], overrides);
+    await assert.rejects(chat.result, /拒绝生成/);
+    assert.equal(chat.requests.length, 1);
+    assert.ok(!chat.activity.some((e) => e.type === 'validated' || e.type === 'resubmit' || e.type === 'empty'));
+  }
 });
 
 test('空流后普通响应仍需遵守编辑器的替换范围，不能借回退新建动作', async () => {

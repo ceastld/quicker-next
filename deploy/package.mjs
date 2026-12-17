@@ -12,7 +12,7 @@ const runtime = [
   'page-service.mjs', 'panel-operations.mjs', 'panel-service.mjs', 'pingstream.mjs', 'program-changes.mjs',
   'program-service.mjs', 'publishing.mjs', 'quicker.mjs', 'release-verification.mjs', 'scenes.mjs',
   'sessions.mjs', 'vault.mjs',
-  'public/agent-contract.js', 'public/agent-plan.js', 'public/assets.js', 'public/i18n.js',
+  'public/agent-contract.js', 'public/agent-intent.js', 'public/agent-plan.js', 'public/assets.js', 'public/i18n.js',
   'public/model.js', 'public/module-search.js', 'public/program-api.js', 'public/studio-model.js',
   'public/workspace-api.js', 'public/assets/step-catalog.json',
   // 独立的模型 Worker 和授权回调不经过首页的模块加载器。

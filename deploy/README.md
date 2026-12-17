@@ -11,6 +11,7 @@ npm ci --ignore-scripts
 npm test
 node deploy/package.mjs "$(git rev-parse HEAD)" site.tar.gz
 bash -n deploy/install.sh
+bash -n deploy/test-model-network.sh
 /usr/bin/python3 -B -m unittest discover -s deploy
 ```
 
@@ -28,6 +29,18 @@ bash -n deploy/install.sh
 | `QUICKER_CI_KEY` | 专用发布私钥 |
 | `QUICKER_RELAY_HOST` | 中转机公网主机名或 IP |
 | `QUICKER_HOST_KEYS` | 两行已核验的 SSH 主机公钥，别名分别为 `quicker-relay` 和 `quicker-origin` |
+
+## 自定义模型的本机地址检查
+
+Linux 上的 `os.networkInterfaces()` 需要 `AF_NETLINK`。服务原有的地址族白名单只允许 `AF_UNIX AF_INET AF_INET6` 时，自定义模型会在连接之前失败。管理员在生产机审查后为工作台服务追加以下配置。保留原有白名单及普通用户身份，无需授予网络管理能力。
+
+```sh
+install -D -m 0644 model-network.conf /etc/systemd/system/quicker-web-sync.service.d/model-network.conf
+systemctl daemon-reload
+bash test-model-network.sh
+```
+
+测试以服务用户和生效的地址族限制检查本机接口，不使用模型密钥。下次发布重启服务后，在模型设置中用「拉取模型」核验。回退时仅移除此配置片段，重新加载并重启工作台服务。
 
 ## 切换与回退
 

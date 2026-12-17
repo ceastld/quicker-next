@@ -94,6 +94,25 @@ test('新服务预览不借用保存的凭据，模型查询不接受浏览器�
   }
 });
 
+test('DeepSeek 官方工具调用及短分类使用非思考模式，续轮不转发推理内容，普通聊天和第三方不变', async () => {
+  const model = 'deepseek-flash';
+  const call = { type: 'function', id: 'call_1', function: { name: 'searchModules', arguments: '{}' } };
+  const first = { ...input, model };
+  const next = { ...first, messages: [...input.messages, { role: 'assistant', content: null, tool_calls: [call] },
+    { role: 'tool', tool_call_id: call.id, content: '[]' }] };
+  const chat = { model, messages: input.messages };
+  for (const baseURL of ['https://api.deepseek.com', 'https://api.deepseek.com/v1', 'https://api.deepseek.com.example.com']) {
+    const profile = { ...saved, baseURL, model };
+    for (const body of [first, next, { ...chat, max_tokens: 16 }, chat]) {
+      const result = await relay('messages', body, profile, Response.json(completion('好的')));
+      assert.equal(result.status, 200);
+      const disabled = new URL(baseURL).hostname === 'api.deepseek.com' && body !== chat;
+      assert.deepEqual(JSON.parse(result.calls[0].init.body), disabled ? { ...body, thinking: { type: 'disabled' } } : body);
+    }
+    assert.equal((await relay('messages', { ...first, thinking: { type: 'disabled' } }, profile)).status, 400);
+  }
+});
+
 test('自定义服务的纯文本对话支持多轮，未启用工具时双向拒绝工具调用', async () => {
   const [system, user] = input.messages;
   const assistant = { role: 'assistant', content: '你想了解什么？' };

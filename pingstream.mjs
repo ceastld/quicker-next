@@ -385,7 +385,7 @@ export async function relayModel(request, response, path, origin, credentials, f
         ...(models ? {} : { 'Content-Type': 'application/json' }),
         ...(requestedStream && { Accept: 'text/event-stream' }),
       },
-      ...(models ? {} : { body: JSON.stringify(body) }),
+      ...(models ? {} : { body: JSON.stringify(openai ? openai.requestBody(base, body) : body) }),
     });
     const contentType = upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     const isEvents = requestedStream && contentType === 'text/event-stream';

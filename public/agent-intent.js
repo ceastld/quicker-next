@@ -14,9 +14,13 @@ function isQuestion(text) {
 
 // 仅整条消息明确允许自由演示时才可以使用本地示例。后面哪怕只多一句功能要求也不能替代。
 export function requestsDemo(prompt) {
-  const text = prompt.replace(/\s/g, '').replace(/[。！!？?]+$/, '');
-  return /^(?:请|帮我|给我|先|你先|能不能|能否|能){0,3}(?:随便|随手|随机|任意)(?:写|编写|做|弄|生成|创建)一?个(?:简单的?)?(?:测试|示例|演示)?(?:Quicker)?动作(?:[，,]?(?:让|给)?我?(?:看看(?:效果)?|试试))?[吧吗]?$/i.test(text)
-    || /^(?:请|帮我|给我)?(?:写|做|生成|来)一?个(?:测试|示例|演示)动作(?:看看|试试)?[吧吗]?$/.test(text);
+  const text = prompt.replace(/\s/g, '').replace(/[。！!？?]+$/, '')
+    .replace(/^(?:请你?|麻烦你?|帮我|给我|先|你先|能不能|能否|能){1,3}/, '');
+  const request = /^(随便|随手|随机|任意)?(?:写|编写|做|弄|生成|创建|来)一?个(?:简单的?)?(测试|示例|演示)?(?:Quicker)?动作[吧吗]?[，,。]?/i.exec(text);
+  if (!request) return false;
+  const rest = text.slice(request[0].length);
+  if (/^(?:随便(?:写|做|选)?(?:一?个)?|你(?:来)?(?:定|决定|选)|你看着办|什么都行)[吧吗]?$/.test(rest)) return true;
+  return Boolean(request[1] || request[2]) && /^(?:(?:让|给)?我?(?:看看(?:效果)?|试试))?[吧吗]?$/.test(rest);
 }
 
 function revision(text) {

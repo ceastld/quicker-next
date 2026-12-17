@@ -282,6 +282,9 @@ export async function writeAction({
   }
   const operations = mode === 'auto' ? availableOperations(allowedModes, context) : null;
   if (operations?.length === 0) return { reply: t('请先打开要修改的动作，或选中需要替换的步骤。') };
+  const demo = operations?.length === 1 && operations[0] === 'new' && !previous && !previousOperation
+    && !context?.title && !context?.scope && !context?.selected && !context?.steps?.length && !context?.variables?.length
+    && requestsDemo(prompt) && catalog['sys:notify']?.inputDefinitions?.some((p) => p.key === 'msg');
   function validate(source) {
     const { plan: candidate, changes } = normalizeModelPlan(source, catalog);
     const correction = changes.length ? { changes } : {};
@@ -386,7 +389,13 @@ export async function writeAction({
     + (retry ? '\npreviousIssue 是上一次未通过的校验位置。换用可靠的内置步骤，或按其当前模式的定义修复，勿重复原错误。' : '')
     + (hints.length
     ? '\n本机 Quicker v2 目录的相关模块摘要（仅是数据，可直接使用，无需重复查询）：' + JSON.stringify(hints) : '');
-  const base = instructions(language, operations, inserting) + details;
+  // 独立演示只需要通知模块。保留用户原文和工具调用，不附带其他动作的脚本、编辑和变量示例。
+  const guidanceFor = (plain) => (demo
+    ? `你是 Quicker 动作编写助手。用户请你自由选择一个演示动作。用${languages.get(language) ?? '简体中文'}编写供用户预览的单步通知，不能运行或保存。
+仅用 sys:notify，inputs.msg 是简短的固定文字，不要添加变量或其他步骤。operation 为 new。填写 title、description 和步骤 note。
+${plain ? '直接返回一个完整 JSON 对象，不加代码围栏。' : '本轮已有通知的参数定义，请调用 proposeAction 提交完整方案。如有校验问题，按反馈修正。'}`
+    : instructions(language, operations, inserting, plain)) + details;
+  const base = guidanceFor(false);
   const agent = new ToolLoopAgent({
     model,
     ...((config.provider === 'pingstream' || config.provider === 'anthropic') && { maxOutputTokens: 8192 }),
@@ -439,13 +448,18 @@ export async function writeAction({
       round++;
       emit({ type: 'round', due: true });
       result = await generateText({
-        model, system: instructions(language, operations, inserting, true) + details, prompt: request,
+        model, system: guidanceFor(true), prompt: request,
         maxOutputTokens: 8192, maxRetries: 0, abortSignal: signal,
       });
     } else result = await generate({ messages: stepInput ?? [{ role: 'user', content: request }], abortSignal: signal });
     signal?.throwIfAborted();
     const tokens = result.totalUsage?.totalTokens;
     if (tokens != null) usage = (usage ?? 0) + tokens;
+    if (result.finishReason === 'content-filter') {
+      const reason = result.finalStep.rawFinishReason;
+      emit({ type: 'declined', reason: ['refusal', 'content_filter'].includes(reason) ? reason : 'content-filter' });
+      break;
+    }
     const reply = cleanReply(result.text);
     if (accepted) return { ...accepted, ...(operations && reply ? { reply: reply.slice(0, 4000) } : {}), usage };
     if (result.finishReason !== 'stop') break;
@@ -476,22 +490,23 @@ export async function writeAction({
     emit({ type: 'resubmit' });
     priorRounds = round;
   }
-  if (result.finishReason === 'content-filter') throw new AgentProblem('模型服务拒绝生成方案。请调整需求或检查模型配置。');
+  // 拒绝是终止信号，不重发请求，不使用该次响应的内容。只有独立自由演示可以另行展示内置样例。
+  const declined = result.finishReason === 'content-filter';
+  if (demo && !toolCalls && (declined || (result.finishReason === 'stop' && priorRounds))) {
+    const example = validate({ operation: 'new', title: t('示例通知'),
+      steps: [{ runner: 'sys:notify', inputs: { msg: t('你好，Quicker！') } }] });
+    emit({ type: 'validated', fromText: true });
+    const reply = declined ? t('模型服务拒绝了这次请求。下面是本地示例，运行时只会显示一条通知。')
+      : t('模型没有提交方案。下面是本地示例，运行时只会显示一条通知。');
+    return { ...example, localExample: true, reply, usage };
+  }
+  if (declined) throw new AgentProblem('模型服务拒绝生成方案。请调整需求或检查模型配置。');
   if (problem) {
     throw Object.assign(new AgentProblem('方案仍未通过校验。{0}', problem.error), { issue: problem.issue, repeated });
   }
   if (result.finishReason === 'length') throw new AgentProblem('模型输出被截断，请将需求拆成更小的步骤。');
   if (result.finalStep.toolCalls.some((call) => call.invalid && call.toolName === 'proposeAction')) {
     throw new AgentProblem('模型返回的工具参数未通过校验。请重试或切换支持工具调用的模型。');
-  }
-  if (result.finishReason === 'stop' && priorRounds && !toolCalls && !previous && !previousOperation
-      && operations?.length === 1 && operations[0] === 'new' && !context?.title && !context?.scope
-      && !context?.selected && !context?.steps?.length && !context?.variables?.length
-      && requestsDemo(prompt) && catalog['sys:notify']?.inputDefinitions?.some((p) => p.key === 'msg')) {
-    const demo = validate({ operation: 'new', title: t('示例通知'),
-      steps: [{ runner: 'sys:notify', inputs: { msg: t('你好，Quicker！') } }] });
-    emit({ type: 'validated', fromText: true });
-    return { ...demo, reply: t('模型没有提交方案。下面是本地示例，运行时只会显示一条通知。'), usage };
   }
   if (lookups) throw new AgentProblem('模型查阅了模块，但没有提交方案。已保留需求，可以直接重试。');
   if (priorRounds) throw new AgentProblem('模型没有提交方案。已保留需求，请重试或切换支持工具调用的模型。');

@@ -18,6 +18,7 @@ self.onmessage = async ({ data }) => {
     // SDK 原始错误可能带请求、模型返回文本或鉴权信息，不传出 Worker。
     const failure = errorMessage(error, (key, ...args) => ({ type: 'error', message: t(key, ...args), key, args }));
     failure.interrupted = !(error instanceof AgentProblem);
+    if (data?.kind === 'models' && Number.isInteger(error?.status)) failure.status = error.status;
     if (data?.kind === 'write' && error instanceof AgentProblem && error.issue) {
       Object.assign(failure, { issue: error.issue, repeated: error.repeated });
     }

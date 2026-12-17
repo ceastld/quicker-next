@@ -54,7 +54,7 @@ async function previewModels({ sessionTag, provider, baseURL }, apiKey, signal) 
     headers: { 'Content-Type': 'application/json', 'X-Quicker-Session': sessionTag },
     body: JSON.stringify(ping ? { apiKey } : { provider, baseURL, apiKey }),
   });
-  if (!response.ok) throw new Error();
+  if (!response.ok) throw Object.assign(new Error(), { status: response.status });
   return (await response.json()).data.map((row) => row.id).sort();
 }
 
@@ -308,8 +308,14 @@ export function createAgentSettings({ listModels, changed, saveAccountModel, loa
       } catch (error) {
         if (controller.signal.aborted) return;
         // 上游异常可能包含密钥或服务端响应，界面只展示可控提示。
-        if (editingAccount) return report('无法获取模型列表，请检查地址、协议和密钥，也可手动填写模型 ID。', true);
         const denied = error?.status === 401 || error?.status === 403;
+        if (editingAccount && !denied) {
+          if (error?.status === 404) return report('未找到接口或模型，请检查接口地址是否包含正确的版本路径。', true);
+          if (error?.status === 409) return report('模型配置已更改，请重新打开设置。', true);
+          if (error?.status === 429) return report('已触发模型服务限流或额度不足，请稍后再试。', true);
+          if (error?.status >= 500) return report('模型服务暂时不可用，请稍后重试。', true);
+          return report('无法获取模型列表，请检查地址、协议和密钥，也可手动填写模型 ID。', true);
+        }
         report(denied ? '服务拒绝访问，请检查密钥和模型权限。也可手动填写模型 ID。'
           : '拉取失败，请检查地址、密钥和服务的跨域设置。也可手动填写模型 ID。', true);
       } finally {

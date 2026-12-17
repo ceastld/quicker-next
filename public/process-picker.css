@@ -1,0 +1,116 @@
+.process-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.process-picker .process-open, .process-dialog :is(.process-close, .process-option, .process-chip) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  color: var(--accent-ink);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 6px;
+  padding: 5px 9px;
+  min-height: 33px;
+}
+.process-picker .process-open {
+  white-space: nowrap;
+  background: var(--accent-subtle);
+  border-color: var(--accent-line);
+}
+.process-picker .process-open:hover, .process-dialog :is(.process-close, .process-chip):hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.process-dialog {
+  padding: 0;
+  max-height: calc(100dvh - 24px);
+  font-size: 13px;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.process-dialog :is(header, footer, .process-toolbar, .process-row, .process-selection) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.process-dialog :is(header, footer) { background: var(--sidebar); padding: 10px 16px; }
+.process-dialog header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.process-dialog h2 { font-size: 16px; }
+.process-dialog .process-close { color: var(--muted); }
+.process-dialog .process-close > span:last-child { display: none; }
+.process-dialog .button { min-height: 34px; padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+.process-dialog .button:disabled { cursor: default; }
+.process-body { display: grid; grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 10px; }
+.process-dialog :is(input, textarea) { padding: 7px 10px; border-radius: 6px; }
+.process-dialog small { color: var(--muted); font-size: 12px; }
+.process-dialog small:empty { display: none; }
+.process-dialog .process-error { color: var(--danger); }
+.process-dialog summary { width: fit-content; cursor: pointer; color: var(--accent-ink); font-weight: 550; }
+.process-dialog details > :not(summary) { display: block; margin-top: 6px; }
+.process-dialog details code { width: fit-content; user-select: all; background: var(--surface); padding: 3px 8px; }
+.process-dialog :is(code, textarea) { font-family: var(--mono); overflow-wrap: anywhere; }
+.process-results {
+  height: clamp(145px, 32dvh, 315px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 7px;
+}
+.process-results p { text-align: center; padding: 24px 12px; }
+.process-row + .process-row { margin-top: 2px; }
+.process-dialog .process-option {
+  color: var(--ink);
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 38px;
+  flex: none;
+}
+.process-dialog .process-option:first-child { flex: 1; min-width: 0; }
+.process-option > span { overflow-wrap: anywhere; }
+.process-option .ui-icon { flex: none; color: var(--icon-accent); }
+.process-option small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.process-option code { margin-left: auto; white-space: nowrap; }
+.process-dialog .process-option:hover { background: var(--hover); }
+.process-dialog .process-option[aria-pressed=true] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.process-option[aria-pressed=true]::after { content: '✓'; }
+.process-dialog footer { border-top: 1px solid var(--line); justify-content: flex-end; }
+.process-selection { flex: 1; flex-wrap: wrap; max-height: 88px; overflow: auto; color: var(--muted); }
+.process-selection code { color: var(--accent-ink); }
+.process-dialog .process-chip {
+  padding: 2px 6px;
+  border-color: var(--accent-line);
+  background: var(--paper);
+  font-weight: 450;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-height: 26px;
+}
+.process-dialog .process-chip .ui-icon { order: 1; flex: none; font-size: 11px; }
+.process-dialog :is(.process-option, .process-chip):focus-visible { outline-offset: -2px; }
+@container (max-width: 280px) {
+  .process-open > span:last-child { display: none; }
+}
+@media (max-width: 600px) {
+  .process-dialog :is(header, footer, .process-body) { padding: 10px; }
+  .process-dialog :is(input, textarea) { font-size: 16px; }
+  .process-dialog footer { flex-wrap: wrap; }
+  .process-selection { flex-basis: 100%; }
+  .process-dialog .process-option { padding-inline: 6px; gap: 5px; }
+  .process-dialog .process-row { gap: 3px; }
+}

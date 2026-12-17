@@ -1,0 +1,173 @@
+{
+  "id": "b805bf06-1292-49b2-9a82-3bf01b6181fd",
+  "operationType": "xAction",
+  "presentation": {
+    "title": "剪贴板网址去重",
+    "icon": "fa:Solid_Bolt:#d78c17",
+    "description": "提取以 http://、https:// 或 www. 开头的网址，按原顺序去除完全相同的项，每行一个写回剪贴板。未匹配时保留原文。"
+  },
+  "operationPayload": {
+    "payloadType": "xAction",
+    "limitSingleInstance": true,
+    "variables": [
+      {
+        "key": "原文",
+        "type": 0
+      },
+      {
+        "key": "网址",
+        "type": 4
+      },
+      {
+        "key": "已匹配",
+        "type": 2
+      },
+      {
+        "key": "唯一网址",
+        "type": 4
+      },
+      {
+        "key": "数量",
+        "type": 12
+      },
+      {
+        "key": "结果",
+        "type": 0
+      }
+    ],
+    "steps": [
+      {
+        "stepRunnerKey": "sys:getclipboardtext",
+        "inputParams": {
+          "format": {
+            "value": "UnicodeText"
+          },
+          "encoding": {
+            "value": "utf-8"
+          }
+        },
+        "outputParams": {
+          "output": "原文"
+        }
+      },
+      {
+        "stepRunnerKey": "sys:regexextract",
+        "inputParams": {
+          "getGroup": {
+            "value": "0"
+          },
+          "data": {
+            "varKey": "原文"
+          },
+          "pattern": {
+            "value": "(?:https?://|www\\.)[^\\s<>\"“”‘’，。；！？、（）【】]+(?<![.,;:!?)\\]}])"
+          },
+          "ignoreCase": {
+            "value": "true"
+          },
+          "stopIfFail": {
+            "value": "false"
+          }
+        },
+        "outputParams": {
+          "matches": "网址",
+          "isSuccess": "已匹配"
+        }
+      },
+      {
+        "stepRunnerKey": "sys:if",
+        "inputParams": {
+          "condition": {
+            "varKey": "已匹配"
+          }
+        },
+        "outputParams": {},
+        "ifSteps": [
+          {
+            "stepRunnerKey": "sys:listoperations",
+            "inputParams": {
+              "type": {
+                "value": "distinct"
+              },
+              "list": {
+                "varKey": "网址"
+              }
+            },
+            "outputParams": {
+              "value": "唯一网址",
+              "length": "数量"
+            }
+          },
+          {
+            "stepRunnerKey": "sys:joinlist",
+            "inputParams": {
+              "list": {
+                "varKey": "唯一网址"
+              },
+              "separator": {
+                "value": "\\r\\n"
+              },
+              "escapeSeparator": {
+                "value": "true"
+              }
+            },
+            "outputParams": {
+              "output": "结果"
+            }
+          },
+          {
+            "stepRunnerKey": "sys:writeclipboard",
+            "inputParams": {
+              "type": {
+                "value": "text"
+              },
+              "text": {
+                "varKey": "结果"
+              }
+            },
+            "outputParams": {}
+          },
+          {
+            "stepRunnerKey": "sys:notify",
+            "inputParams": {
+              "type": {
+                "value": "Info"
+              },
+              "placement": {
+                "value": "BottomCenter"
+              },
+              "maxLines": {
+                "value": "0"
+              },
+              "msg": {
+                "value": "$$已复制 {数量} 个网址"
+              }
+            },
+            "outputParams": {}
+          }
+        ],
+        "elseSteps": [
+          {
+            "stepRunnerKey": "sys:notify",
+            "inputParams": {
+              "type": {
+                "value": "Info"
+              },
+              "placement": {
+                "value": "BottomCenter"
+              },
+              "maxLines": {
+                "value": "0"
+              },
+              "msg": {
+                "value": "未找到网址，保留剪贴板内容。"
+              }
+            },
+            "outputParams": {}
+          }
+        ]
+      }
+    ],
+    "subPrograms": []
+  }
+}

@@ -1,0 +1,54 @@
+结构校验通过	Structure validated	構造の検証に合格	구조 검증 통과
+放大预览	Enlarge preview	プレビューを拡大	미리 보기 확대
+收起详情	Collapse details	詳細を折りたたむ	세부 정보 접기
+展开详情	Expand details	詳細を展開	세부 정보 펼치기
+执行步骤	Action steps	実行ステップ	실행 단계
+运行前检查	Pre-run checks	実行前の確認	실행 전 확인
+手动验证	Manual verification	手動での検証	수동 검증
+变量与用途	Variables and their uses	変数と用途	변수와 용도
+未设置初始值	No initial value set	初期値なし	초기값 미설정
+新建动作	New action	新規アクション	새 동작
+检查步骤和变量，没有运行此动作。	The steps and variables were checked. The action was not run.	ステップと変数を確認しました。アクションは実行していません。	단계와 변수를 확인했습니다. 동작은 실행하지 않았습니다.
+第 {0} 步 · {1}	Step {0} · {1}	ステップ {0} · {1}	단계 {0} · {1}
+第 {0} 步已将 {1} 修正为 {2}	Step {0} · Corrected {1} to {2}	ステップ {0} で {1} を {2} に修正しました	단계 {0}에서 {1}을(를) {2}(으)로 수정했습니다
+参数未通过校验	Parameter validation failed	パラメーターの検証に失敗	매개변수 검증 실패
+问题位置	Issue location	問題の箇所	문제 위치
+可用输入	Available inputs	使用できる入力	사용 가능한 입력
+可用输出	Available outputs	使用できる出力	사용 가능한 출력
+本轮未修改动作。需求已保留，可编辑后重新发送。	The action is unchanged. You can edit your original request and send it again.	今回はアクションを変更していません。依頼内容は残っているので、編集して再送できます。	이번에는 동작을 변경하지 않았습니다. 기존 요청을 수정해 다시 보낼 수 있습니다.
+已停止重复修正，未改动动作。	Stopped retrying the same fix. The action is unchanged.	同じ修正の繰り返しを停止しました。アクションに変更はありません。	같은 문제에 대한 수정 시도를 중단했습니다. 동작은 변경하지 않았습니다.
+输入样例和预期结果由模型给出，请在桌面端验证。	The model supplied the sample inputs and expected results. Verify them in the desktop app.	入力例と期待される結果はモデルが作成しました。デスクトップアプリで確認してください。	입력 예시와 예상 결과는 모델이 제시했습니다. 데스크톱 앱에서 검증하세요.
+未执行	Not run	未実行	실행 안 함
+已检查结构，尚未运行	Structure checked · Not run yet	構造の確認済み・未実行	구조 확인 완료 · 아직 실행하지 않음
+查看校验详情	View validation details	検証の詳細を表示	검증 세부 정보 보기
+检查方法	How to verify	確認方法	확인 방법
+新增 {0} 个变量	New variables · {0}	新しい変数 {0} 件	새 변수 {0}개
+可用参数	Available parameters	使用できるパラメーター	사용 가능한 매개변수
+步骤 {0}	Step {0}	ステップ {0}	단계 {0}
+预览方案	Preview plan	提案をプレビュー	제안 미리 보기
+已按模块定义修正输出绑定	Output binding corrected to match the module definition	モジュールの定義に合わせて出力の割り当てを修正しました	모듈 정의에 맞게 출력 바인딩을 수정했습니다
+初始值	Initial value	初期値	초기값
+输入变量	Input variable	入力変数	입력 변수
+未通过校验 · 第 {0} 步	Validation failed · Step {0}	検証に失敗 · ステップ {0}	검증 실패 · 단계 {0}
+重新编写	Rewrite	書き直す	다시 작성
+没有改动原动作	Original action unchanged	元のアクションに変更なし	원본 동작 변경 없음
+绑定变量	Variable binding	変数の割り当て	변수 바인딩
+参数详情	Parameter details	パラメーターの詳細	매개변수 세부 정보
+步骤和变量校验通过，尚未执行。	Steps and variables passed validation. The action has not run yet.	ステップと変数の検証に合格しました。アクションはまだ実行していません。	단계와 변수가 검증을 통과했습니다. 동작은 아직 실행하지 않았습니다.
+未执行动作	Action not run	アクションは未実行	동작을 실행하지 않음
+当前模块目录里没有「{0}」。	“{0}” is missing from the current module catalog.	現在のモジュール一覧に「{0}」がありません。	현재 모듈 목록에 ‘{0}’ 항목이 없습니다.
+参数「{0}」重复，请只保留一个。	“{0}” is specified more than once. Keep only one entry.	パラメーター「{0}」が重複しています。1 つだけ残してください。	‘{0}’ 매개변수가 중복되었습니다. 하나만 남기세요.
+请填写必需的输入「{0}」。	Enter a value for the required input “{0}”.	必須の入力「{0}」に値を指定してください。	필수 입력 ‘{0}’에 값을 입력하세요.
+「{0}」的选项无效。可用值为 {1}。	Invalid option for “{0}”. Choose from {1}.	「{0}」の選択肢が無効です。{1} から選んでください。	‘{0}’의 옵션이 유효하지 않습니다. {1} 중에서 선택하세요.
+关闭等待返回时无法取得脚本结果。请开启 waitResp 或移除 resp 绑定。	The script result is unavailable when waiting for a response is off. Enable waitResp or remove the resp binding.	応答を待たない場合、スクリプトの結果を取得できません。waitResp を有効にするか、resp の割り当てを解除してください。	응답을 기다리지 않으면 스크립트 결과를 받을 수 없습니다. waitResp를 켜거나 resp 바인딩을 제거하세요.
+当前模式 {0} 不支持「{1}」。可用参数为 {2}。	Mode {0} does not support “{1}”. Choose a parameter from {2}.	現在のモード {0} は「{1}」に対応していません。使用できるパラメーターは {2} です。	현재 모드 {0}에서는 ‘{1}’을(를) 지원하지 않습니다. 사용 가능한 매개변수는 {2}입니다.
+此模块没有输出参数，移除「{0}」绑定。	This module has no outputs. Remove the “{0}” binding.	このモジュールには出力パラメーターがありません。「{0}」の割り当てを解除してください。	이 모듈에는 출력 매개변수가 없습니다. ‘{0}’ 바인딩을 제거하세요.
+此模块没有输入参数，移除「{0}」。	This module has no inputs. Remove “{0}”.	このモジュールには入力パラメーターがありません。「{0}」を削除してください。	이 모듈에는 입력 매개변수가 없습니다. ‘{0}’ 항목을 제거하세요.
+找不到输出「{0}」。可绑定到 {1}。	Output “{0}” was not found. Available outputs include {1}.	出力「{0}」が見つかりません。割り当て可能な出力は {1} です。	‘{0}’ 출력을 찾을 수 없습니다. 바인딩 가능한 출력은 {1}입니다.
+找不到输入「{0}」。可用参数为 {1}。	Input “{0}” was not found. Choose a parameter from {1}.	入力「{0}」が見つかりません。使用できるパラメーターは {1} です。	‘{0}’ 입력을 찾을 수 없습니다. 사용 가능한 매개변수는 {1}입니다.
+检查方法最多填写 4 条。	You can specify up to 4 checks.	確認方法は 4 件まで指定できます。	확인 방법은 최대 4개까지 입력할 수 있습니다.
+第 {0} 步 · 已按 {1} 模式将输出键 {2} 修正为 {3}	Step {0} · Corrected output key {2} to {3} for mode {1}	ステップ {0} · モード {1} に合わせて出力キー {2} を {3} に修正しました	단계 {0} · {1} 모드에 맞게 출력 키를 {2}에서 {3}(으)로 수정했습니다
+同一问题再次出现，正在调整实现…	The same issue came up again. Trying a different approach…	同じ問題が再発したため、実装を調整しています…	같은 문제가 다시 발생해 구현 방식을 조정하고 있습니다…
+同一问题连续出现 3 次，已停止重复请求。	The same issue occurred 3 times in a row. Retries stopped.	同じ問題が 3 回続いたため、再試行を停止しました。	같은 문제가 3회 연속 발생해 재시도를 중단했습니다.
+修正第 {0} 步 · {1} · {2}	Fixing step {0} · {1} · {2}	ステップ {0} を修正中 · {1} · {2}	단계 {0} 수정 중 · {1} · {2}
+校验未通过，正在修正 · {0}	Fixing a validation error · {0}	検証エラーを修正中 · {0}	검증 오류 수정 중 · {0}

@@ -1,0 +1,94 @@
+/* Quicker 表达式与代码。着色不改变字宽和行高。 */
+:root {
+  --syn-keyword: #095db8;
+  --syn-string: #a31515;
+  --syn-number: #0550ae;
+  --syn-type: #14713a;
+  --syn-property: #953800;
+  --syn-comment: #62717e;
+  --syn-function: #7733bc;
+  --syn-reference: #016d80;
+  --syn-unknown: #b21c28;
+}
+:root[data-theme="dark"] {
+  --syn-keyword: #70b7f3;
+  --syn-string: #e5a482;
+  --syn-number: #b5cea8;
+  --syn-type: #4ec9b0;
+  --syn-property: #9cdcfe;
+  --syn-comment: #89b47b;
+  --syn-function: #dcdcaa;
+  --syn-reference: #66d7c6;
+  --syn-unknown: #ff9494;
+}
+span.syntax-keyword { color: var(--syn-keyword); }
+span.syntax-string { color: var(--syn-string); }
+span.syntax-number { color: var(--syn-number); }
+span.syntax-type { color: var(--syn-type); }
+span.syntax-property { color: var(--syn-property); }
+span.syntax-comment { color: var(--syn-comment); }
+span.syntax-function { color: var(--syn-function); }
+span.syntax-reference { color: var(--syn-reference); }
+span.syntax-operator { color: var(--expression); }
+span.syntax-punctuation { color: var(--ink-secondary); }
+span.syntax-unknown {
+  color: var(--syn-unknown);
+  background: color-mix(in srgb, var(--syn-unknown) 11%, transparent);
+  border-radius: 2px;
+}
+
+.syntax-editor { display: block; position: relative; min-width: 0; width: 100%; }
+.syntax-editor > textarea { display: block; margin: 0; }
+.syntax-window, .syntax-lines {
+  position: absolute;
+  inset: 1px;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink);
+  text-align: start;
+}
+.syntax-window { scrollbar-gutter: stable; scrollbar-width: thin; }
+.syntax-layer { display: block; width: 100%; }
+.syntax-lines {
+  z-index: 1;
+  right: auto;
+  width: calc(var(--line-space, 2ch) + 16px);
+  text-align: right;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  border-radius: 5px 0 0 5px;
+  padding: 6px 8px 32px 0;
+  white-space: pre;
+  color: var(--muted);
+  font: 400 13px/20px var(--mono);
+}
+.syntax-editor.has-lines { --code-start: calc(var(--line-space, 2ch) + 26px); }
+body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor:is(.is-highlighted, .has-lines) :is(textarea, .syntax-layer) {
+  font: 400 13px/20px var(--mono);
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  tab-size: 4;
+  padding: 6px 10px 6px var(--code-start, 10px);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  word-break: normal;
+}
+body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor.has-lines :is(textarea, .syntax-layer) {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor.is-highlighted textarea {
+  color: transparent;
+  caret-color: var(--ink);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  transition: border-color .12s, box-shadow .12s;
+}
+.syntax-editor textarea::placeholder { color: var(--muted); }
+.syntax-editor.is-highlighted textarea::selection { color: transparent; background: color-mix(in srgb, var(--accent) 29%, transparent); }
+@media (forced-colors: active), print {
+  .syntax-window, .syntax-lines { display: none; }
+  .syntax-editor textarea { color: CanvasText !important; }
+}

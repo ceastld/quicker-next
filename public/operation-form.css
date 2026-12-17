@@ -1,0 +1,42 @@
+.operation-form, .operation-picker, .operation-matches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.operation-form { gap: 14px; }
+.operation-form .st-field { gap: 5px; }
+.operation-form .st-field > span { color: var(--ink); }
+.operation-form .st-hint { overflow-wrap: anywhere; }
+.operation-form textarea { line-height: 1.6; }
+.operation-form input[type=number]:invalid { border-color: var(--danger); }
+.operation-target {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: -6px;
+  color: var(--accent-ink);
+}
+.operation-target strong, .operation-matches .st-tool > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.operation-target strong { flex: 1; }
+.operation-target .icon-frame, .operation-matches .icon-frame {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: transparent;
+}
+.operation-matches {
+  max-height: min(30vh, 210px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--paper);
+}
+.operation-matches:empty, .operation-target:empty { display: none; }
+.studio .operation-matches .st-tool { justify-content: flex-start; text-align: left; }

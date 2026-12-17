@@ -1,0 +1,25 @@
+Alinko 账号	Alinko account	Alinko アカウント	Alinko 계정
+正在保存…	Saving…	保存しています…	저장 중…
+请在新窗口中完成 Alinko 授权，然后回到这里确认账号。	Authorize access in the Alinko window, then return here to confirm the account.	新しいウィンドウで Alinko の認証を済ませてから、ここに戻ってアカウントを確認してください。	새 창에서 Alinko 액세스를 승인한 후 여기로 돌아와 계정을 확인하세요.
+取消授权	Cancel authorization	認証をキャンセル	승인 취소
+正在读取关联状态…	Checking account link…	連携状況を確認しています…	계정 연결 상태 확인 중…
+已关联的 Alinko 账号	Linked Alinko account	連携済みの Alinko アカウント	연결된 Alinko 계정
+确认解除关联？解除后不会删除 Alinko 保存的配置。	Unlink this account? Your settings will stay in Alinko.	連携を解除しますか？Alinko に保存した設定は削除されません。	계정 연결을 해제할까요? Alinko에 저장된 설정은 삭제되지 않습니다.
+确认解除关联	Confirm unlink	連携の解除を確定	연결 해제 확인
+无法解除关联，请稍后重试。	Could not unlink this account. Try again later.	連携を解除できませんでした。しばらくしてからもう一度お試しください。	계정 연결을 해제하지 못했습니다. 나중에 다시 시도하세요.
+解除关联	Unlink account	連携を解除	연결 해제
+已配置	Configured	設定済み	설정됨
+PingStream API 密钥	PingStream API key	PingStream API キー	PingStream API 키
+待关联的 Alinko 账号	Alinko account to link	連携する Alinko アカウント	연결할 Alinko 계정
+关联后，动作助手可以使用 Alinko 账号里的 PingStream 配置。	Link your account to let the action assistant use your PingStream settings from Alinko.	連携すると、アクションアシスタントが Alinko アカウントの PingStream 設定を使用できます。	계정을 연결하면 액션 도우미가 Alinko 계정의 PingStream 설정을 사용할 수 있습니다.
+已有加密暂存的 PingStream 配置，确认关联后将转入 Alinko 账号。	Your encrypted PingStream settings are in temporary storage. They will transfer to Alinko when you confirm the link.	暗号化して一時保存した PingStream 設定は、連携を確定すると Alinko アカウントに移されます。	암호화해 임시 저장한 PingStream 설정은 연결을 확인하면 Alinko 계정으로 이전됩니다.
+换个账号	Use another account	別のアカウントを使う	다른 계정 사용
+确认关联	Confirm link	連携を確定	연결 확인
+无法确认关联，请重新授权。	Could not link this account. Authorize access again.	連携できませんでした。もう一度認証してください。	계정을 연결하지 못했습니다. 다시 승인하세요.
+前往 Alinko 授权	Authorize with Alinko	Alinko で認証	Alinko에서 승인
+无法读取关联状态，请稍后重试。	Could not check the account link. Try again later.	連携状況を確認できませんでした。しばらくしてからもう一度お試しください。	계정 연결 상태를 확인하지 못했습니다. 나중에 다시 시도하세요.
+浏览器阻止了授权窗口，请允许弹窗后重试。	Your browser blocked the authorization window. Allow pop-ups and try again.	ブラウザーが認証画面をブロックしました。ポップアップを許可してもう一度お試しください。	브라우저에서 승인 창을 차단했습니다. 팝업을 허용하고 다시 시도하세요.
+授权超时，请重新授权。	Authorization timed out. Authorize access again.	認証がタイムアウトしました。もう一度認証してください。	승인 시간이 초과되었습니다. 다시 승인하세요.
+无法打开 Alinko 授权页面，请重试。	Could not open the Alinko authorization page. Try again.	Alinko の認証ページを開けませんでした。もう一度お試しください。	Alinko 승인 페이지를 열지 못했습니다. 다시 시도하세요.
+请填写 PingStream API 密钥。	Enter your PingStream API key.	PingStream API キーを入力してください。	PingStream API 키를 입력하세요.
+未能保存 PingStream 配置，请检查密钥和模型 ID 后重试。	Could not save your PingStream settings. Check the API key and model ID, then try again.	PingStream の設定を保存できませんでした。API キーとモデル ID を確認してもう一度お試しください。	PingStream 설정을 저장하지 못했습니다. API 키와 모델 ID를 확인한 후 다시 시도하세요.

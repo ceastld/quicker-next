@@ -1,0 +1,24 @@
+#alinko-account [data-ui-icon] { display: inline-flex; }
+.alinko-dialog .dialog-footer { flex-wrap: wrap; }
+.alinko-dialog .alinko-danger { color: var(--danger); }
+.alinko-dialog .alinko-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
+.alinko-dialog .text-button.alinko-danger { margin-right: auto; }
+.alinko-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.alinko-detail bdi { font-weight: 600; }
+.alinko-dialog input { font-family: var(--mono); }
+@media (max-width: 760px) {
+  #alinko-account > :last-child { display: none; }
+  #alinko-account { min-width: 32px; }
+  .topbar #account { gap: 2px; }
+}
+@media (max-width: 400px) {
+  #alinko-account { min-width: 28px; padding-inline: 4px; }
+  .topbar #account { gap: 0; }
+}

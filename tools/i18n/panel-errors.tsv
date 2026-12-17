@@ -1,0 +1,12 @@
+当前面板格式不支持安全编辑，请在 Quicker 桌面端保存后重试。	This panel format can’t be edited safely. Save the panel in the Quicker desktop app and try again.	この形式のパネルは安全に編集できません。Quicker デスクトップ版でパネルを保存してから、もう一度お試しください。	이 형식의 패널은 안전하게 편집할 수 없습니다. Quicker 데스크톱 앱에서 패널을 저장한 후 다시 시도하세요.
+面板操作参数无效。	Invalid parameters for this panel operation.	パネル操作のパラメーターが無効です。	패널 작업의 매개변수가 잘못되었습니다.
+面板分组或动作已变化，请刷新后重试。	The panel’s groups or actions have changed. Refresh and try again.	パネルのグループまたはアクションが変更されました。更新してからもう一度お試しください。	패널의 그룹 또는 액션이 변경되었습니다. 새로고침한 후 다시 시도하세요.
+面板内容过大，请在 Quicker 桌面端编辑。	This panel is too large to edit here. Open it in the Quicker desktop app to make changes.	パネルのデータが大きすぎます。Quicker デスクトップ版で編集してください。	패널 데이터가 너무 큽니다. Quicker 데스크톱 앱에서 편집하세요.
+分组名称不能为空或超过 400 个字符。	Enter a group name between 1 and 400 characters long.	グループ名は 1～400 文字で入力してください。	그룹 이름은 1~400자로 입력하세요.
+此场景已有同名分组。	A group with this name already exists in this scene.	このシーンには同じ名前のグループがすでにあります。	이 장면에 같은 이름의 그룹이 이미 있습니다.
+面板预览已过期，请重新确认。	The panel preview has expired. Review and confirm the changes again.	パネルのプレビューの有効期限が切れました。変更内容をもう一度確認してください。	패널 미리보기가 만료되었습니다. 변경 사항을 다시 확인하세요.
+无法确认面板是否已保存，请刷新目录核对后再操作。	We couldn’t confirm whether the panel was saved. Refresh the catalog and check the panel before continuing.	パネルが保存されたか確認できませんでした。カタログを更新し、パネルの内容を確認してから操作を続けてください。	패널 저장 여부를 확인할 수 없습니다. 카탈로그를 새로고침하고 패널 내용을 확인한 후 계속하세요.
+面板同步信息不完整，请重新拉取云端目录。	Panel sync information is incomplete. Download the cloud catalog again.	パネルの同期情報が不足しています。クラウドからカタログを再度取得してください。	패널 동기화 정보가 불완전합니다. 클라우드에서 카탈로그를 다시 다운로드하세요.
+面板没有待保存的改动。	There are no panel changes to save.	パネルに保存する変更はありません。	패널에 저장할 변경 사항이 없습니다.
+云端面板版本已变化，请刷新目录后重新编辑。	The panel has changed in the cloud. Refresh the catalog before editing it again.	クラウド上のパネルが更新されました。カタログを更新してから再度編集してください。	클라우드의 패널이 변경되었습니다. 카탈로그를 새로고침한 후 다시 편집하세요.
+面板正文格式无效。	The panel data format is invalid.	パネルのデータ形式が無効です。	패널 데이터 형식이 잘못되었습니다.

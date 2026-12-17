@@ -1,0 +1,30 @@
+{
+  "name": "quicker-next",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "quicker-next": "./cli.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "cli": "node cli.mjs",
+    "demo": "node tools/demo.mjs",
+    "build:agent": "node tools/build-agent.mjs",
+    "build:i18n": "node tools/build-i18n.mjs",
+    "build:syntax": "node tools/build-syntax.mjs",
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "4.0.120",
+    "@ai-sdk/openai-compatible": "3.0.105",
+    "ai": "7.1.5",
+    "esbuild": "0.27.7",
+    "prismjs": "1.30.0",
+    "zod": "4.6.7"
+  }
+}

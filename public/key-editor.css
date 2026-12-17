@@ -1,0 +1,80 @@
+.key-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.key-field .ke-bar { display: flex; gap: 5px; min-width: 0; }
+.key-field textarea { min-width: 0; width: 100%; font: 13px/1.5 var(--mono); }
+.key-field button, .ke-dialog :is(.ke-btn,.ke-key,.ke-chip) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  color: var(--ink-secondary); font-size: 13px; font-weight: 550;
+  border: 1px solid transparent; background: transparent; border-radius: 6px;
+  padding: 5px 8px; min-height: 33px;
+}
+.key-field button.ke-trigger {
+  justify-content: flex-start; min-width: 0; flex: 1; text-align: left;
+  border-color: var(--line-strong); background: var(--input); color: var(--accent-ink);
+}
+.key-field .ke-trigger.ke-has-value { color: var(--ink); }
+.key-field .ke-trigger > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-field .ke-trigger .ui-icon { flex: none; color: var(--accent); font-size: 15px; }
+.key-field .ke-insert { font-size: 12px; white-space: nowrap; color: var(--accent-ink); }
+.key-field button:hover, .key-field .ke-code[aria-expanded=true], .ke-dialog .ke-btn:enabled:hover {
+  background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink);
+}
+.ke-dialog {
+  width: min(764px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 24px);
+  border-radius: 12px; font-size: 13px; padding: 0; overflow: hidden;
+}
+.ke-dialog[open] { display: flex; flex-direction: column; }
+.ke-dialog.ke-modifiers { width: min(460px, calc(100vw - 20px)); }
+.ke-dialog :is(header, footer, .ke-preview, .ke-chips, .ke-row, .ke-more, .ke-extra) {
+  display: flex; align-items: center; gap: 8px;
+}
+.ke-dialog header, .ke-dialog footer { padding: 12px 18px; flex: none; }
+.ke-dialog header { border-bottom: 1px solid var(--line); }
+.ke-dialog header > .ui-icon { font-size: 19px; color: var(--accent); }
+.ke-dialog h2 { font-size: 16px; font-weight: 650; margin: 0; flex: 1; }
+.ke-dialog footer { border-top: 1px solid var(--line); justify-content: flex-end; background: var(--sidebar); }
+.ke-dialog footer code { font: 13px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
+.ke-dialog .button { min-height: 34px; padding: 6px 15px; font-size: 13px; }
+.ke-dialog button:disabled { cursor: not-allowed; }
+.ke-dialog .ke-body { padding: 18px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ke-dialog .ke-preview { padding: 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--sidebar); gap: 5px; }
+.ke-dialog .ke-chips { flex-wrap: wrap; flex: 1; min-width: 0; max-height: 18dvh; overflow: auto; padding: 3px; color: var(--subtle); }
+.ke-dialog .ke-chip {
+  background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line);
+  font: 600 14px var(--mono); min-height: 30px; padding: 5px 10px;
+}
+.ke-dialog .ke-chip:hover { color: var(--danger); background: var(--danger-soft); border-color: currentColor; }
+.ke-dialog .ke-record { color: var(--accent-ink); background: var(--paper); border-color: var(--accent-line); padding-inline: 12px; }
+.ke-dialog .ke-record[aria-pressed=true] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.ke-dialog .ke-hint { color: var(--muted); line-height: 1.6; font-size: 12.5px; margin: 9px 1px 14px; }
+.ke-dialog .ke-board { display: grid; gap: 6px; }
+.ke-dialog .ke-row { gap: 5px; }
+.ke-dialog .ke-key {
+  background: var(--input); color: var(--ink); border: 1px solid var(--line-strong);
+  border-bottom-width: 2px; padding: 4px 2px; min-width: 0; min-height: 38px;
+  font-size: 13px; font-weight: 560; line-height: 1.2;
+}
+.ke-row .ke-key { flex: 1 1 0; }
+.ke-row .ke-key.ke-wide { flex-grow: 1.55; }
+.ke-row .ke-key.ke-space { flex-grow: 6; }
+.ke-row:first-child:not(:only-child) .ke-key { font-size: 12px; min-height: 32px; background: var(--sidebar); }
+.ke-dialog .ke-key:enabled:hover { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-subtle); }
+.ke-dialog .ke-key[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-border); }
+.ke-dialog .ke-key.ke-dim { opacity: .4; }
+.ke-dialog .ke-more { justify-content: space-between; margin-top: 14px; flex-wrap: wrap; }
+.ke-dialog .ke-more input { flex: 1; max-width: 230px; min-width: 115px; padding: 6px 10px; font-size: 13px; }
+.ke-dialog .ke-more .ke-btn { color: var(--accent-ink); }
+.ke-dialog .ke-more [aria-expanded=true] .ui-icon { transform: rotate(180deg); }
+.ke-dialog .ke-extra { flex-wrap: wrap; margin-top: 12px; gap: 6px; }
+.ke-dialog .ke-extra .ke-key { min-width: 54px; padding-inline: 10px; }
+.ke-dialog [hidden], .key-field [hidden] { display: none !important; }
+@media (max-width: 600px) {
+  .ke-dialog :is(header, footer, .ke-body) { padding: 10px; }
+  .ke-dialog .ke-preview { flex-wrap: wrap; padding: 5px; }
+  .ke-dialog .ke-chips { flex-basis: 40%; }
+  .ke-dialog .ke-record { padding-inline: 7px; }
+  .ke-dialog .ke-row { display: contents; }
+  .ke-dialog .ke-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 4px; }
+  .ke-dialog.ke-modifiers .ke-board { grid-template-columns: repeat(4, 1fr); }
+  .ke-dialog .ke-key { font-size: 12px; min-height: 39px; }
+  .ke-dialog .ke-more input { font-size: 16px; }
+}

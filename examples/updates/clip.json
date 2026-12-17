@@ -1,0 +1,16 @@
+{
+  "mode": "preview",
+  "changeLog": "升级宿主至 1.1.0.0，保持启动器版本不变。",
+  "actions": [
+    {
+      "actionId": "00000000-0000-4000-8000-000000000101",
+      "sharedActionId": "00000000-0000-4000-8000-000000000201",
+      "clipHost": { "version": "1.1.0.0", "command": "clip toggle", "minimumLauncherVersion": "0.31.14.1", "updateGlobals": true }
+    },
+    {
+      "actionId": "00000000-0000-4000-8000-000000000102",
+      "sharedActionId": "00000000-0000-4000-8000-000000000202",
+      "clipHost": { "version": "1.1.0.0", "command": "menu", "minimumLauncherVersion": "0.31.14.1", "updateGlobals": true }
+    }
+  ]
+}

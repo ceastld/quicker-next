@@ -1,0 +1,321 @@
+常用	Common	よく使う項目	자주 사용
+流程控制	Flow control	フロー制御	흐름 제어
+文本处理	Text processing	テキスト処理	텍스트 처리
+变量与计算	Variables & calculations	変数と計算	변수 및 계산
+交互与窗口	Interaction & windows	操作とウィンドウ	상호작용 및 창
+剪贴板	Clipboard	クリップボード	클립보드
+文件与系统	Files & system	ファイルとシステム	파일 및 시스템
+键盘与鼠标	Keyboard & mouse	キーボードとマウス	키보드 및 마우스
+图像与屏幕	Images & screen	画像と画面	이미지 및 화면
+网络与脚本	Network & scripts	ネットワークとスクリプト	네트워크 및 스크립트
+未命名	Untitled	無題	제목 없음
+保存修改到本机	Save changes locally	変更をこの端末に保存	변경 사항을 이 기기에 저장
+已保存到本机	Saved locally	この端末に保存済み	이 기기에 저장됨
+将草稿保存到本机	Save draft locally	下書きをこの端末に保存	초안을 이 기기에 저장
+动作页	Action page	アクションページ	동작 페이지
+流程	Flow	フロー	흐름
+预览	Preview	プレビュー	미리 보기
+动作面板	Action panel	アクションパネル	동작 패널
+步骤列表	Steps	ステップ一覧	단계 목록
+操作预览	Operation preview	操作のプレビュー	작업 미리 보기
+操作会超出网页设计器的步骤数量或嵌套上限。	This would exceed the web designer’s step or nesting limit.	ウェブデザイナーのステップ数または入れ子の上限を超えます。	웹 디자이너의 단계 수 또는 중첩 한도를 초과합니다.
+添加 {0}	Add {0}	{0} を追加	{0} 추가
+模块	Modules	モジュール	모듈
+子程序	Subprograms	サブプログラム	서브프로그램
+可用动作	Available actions	使用可能なアクション	사용 가능한 동작
+操作列表	Operations	操作一覧	작업 목록
+搜索工具箱	Search toolbox	ツールボックスを検索	도구 상자 검색
+搜索模块或功能…	Search modules or features…	モジュールや機能を検索…	모듈 또는 기능 검색…
+按名称搜索…	Search by name…	名前で検索…	이름으로 검색…
+全部模块	All modules	すべてのモジュール	모든 모듈
+其他模块	Other modules	その他のモジュール	기타 모듈
+模块分类	Module category	モジュールの分類	모듈 분류
+新建子程序	New subprogram	サブプログラムを作成	서브프로그램 만들기
+匹配模块	Matching modules	一致するモジュール	일치하는 모듈
+其他	Other	その他	기타
+插入调用 · {0}	Insert call · {0}	呼び出しを挿入 · {0}	호출 삽입 · {0}
+删除 · {0}	Delete · {0}	削除 · {0}	삭제 · {0}
+内嵌子程序	Embedded subprograms	埋め込みサブプログラム	내장 서브프로그램
+当前没有内嵌子程序。	No embedded subprograms yet.	埋め込みサブプログラムはまだありません。	아직 내장 서브프로그램이 없습니다.
+公共子程序	Shared subprograms	共有サブプログラム	공유 서브프로그램
+登录并同步目录后可插入公共子程序。	Sign in and sync your library to insert shared subprograms.	ログインしてライブラリを同期すると、共有サブプログラムを挿入できます。	로그인하고 라이브러리를 동기화하면 공유 서브프로그램을 삽입할 수 있습니다.
+没有匹配条目。	No matching items.	一致する項目はありません。	일치하는 항목이 없습니다.
+子程序名称	Subprogram name	サブプログラム名	서브프로그램 이름
+新子程序	New subprogram	新規サブプログラム	새 서브프로그램
+新建内嵌子程序	New embedded subprogram	埋め込みサブプログラムを作成	내장 서브프로그램 만들기
+请填写唯一的子程序名称。	Enter a unique subprogram name.	他と重複しないサブプログラム名を入力してください。	중복되지 않는 서브프로그램 이름을 입력하세요.
+创建并编辑	Create and edit	作成して編集	만들고 편집
+所属程序 · {0}	Parent program · {0}	親プログラム · {0}	상위 프로그램 · {0}
+请先移除对此子程序的调用。	Remove all calls to this subprogram first.	先にこのサブプログラムの呼び出しをすべて削除してください。	먼저 이 서브프로그램에 대한 호출을 모두 삭제하세요.
+删除子程序	Delete subprogram	サブプログラムを削除	서브프로그램 삭제
+删除	Delete	削除	삭제
+删除「{0}」及其全部步骤和内嵌子程序？	Delete “{0}” and all its steps and embedded subprograms?	「{0}」と、そのすべてのステップと埋め込みサブプログラムを削除しますか？	‘{0}’ 및 모든 하위 단계와 내장 서브프로그램을 삭제할까요?
+子程序主体	Subprogram body	サブプログラム本体	서브프로그램 본문
+主程序	Main program	メインプログラム	메인 프로그램
+属性	Properties	プロパティ	속성
+关闭标签 {0}	Close tab {0}	「{0}」タブを閉じる	{0} 탭 닫기
+当前步骤已变化，请重新打开。	This step has changed. Reopen it to continue.	このステップが変更されました。もう一度開いてください。	단계가 변경되었습니다. 다시 열어 주세요.
+已复制步骤，可在其他位置按 Ctrl+V 粘贴。	Step copied. Press Ctrl+V to paste it elsewhere.	ステップをコピーしました。別の場所で Ctrl+V を押すと貼り付けられます。	단계를 복사했습니다. 다른 위치에서 Ctrl+V를 눌러 붙여넣으세요.
+编辑步骤	Edit step	ステップを編集	단계 편집
+双击	Double-click	ダブルクリック	두 번 클릭
+在前面插入	Insert before	前に挿入	앞에 삽입
+在后面插入	Insert after	後に挿入	뒤에 삽입
+复制	Copy	コピー	복사
+粘贴	Paste	貼り付け	붙여넣기
+上移	Move up	上へ移動	위로 이동
+下移	Move down	下へ移動	아래로 이동
+启用	Enable	有効化	사용
+禁用	Disable	無効化	사용 안 함
+Alt+单击	Alt+click	Alt+クリック	Alt+클릭
+放入步骤组	Wrap in a step group	ステップグループで囲む	단계 그룹으로 묶기
+放入重复	Wrap in a repeat loop	繰り返しで囲む	반복문으로 묶기
+放入如果/否则	Wrap in if/else	条件分岐で囲む	조건문으로 묶기
+解散步骤组	Ungroup steps	ステップのグループを解除	단계 그룹 해제
+编辑步骤 JSON	Edit step JSON	ステップの JSON を編集	단계 JSON 편집
+删除步骤	Delete step	ステップを削除	단계 삭제
+设计器快捷键	Designer shortcuts	デザイナーのショートカット	디자이너 단축키
+双击步骤	Double-click a step	ステップをダブルクリック	단계 두 번 클릭
+打开参数编辑窗口	Open the parameter editor	パラメーター編集画面を開く	매개변수 편집기 열기
+在步骤前面或后面插入	Insert before or after the step	ステップの前または後に挿入	단계 앞 또는 뒤에 삽입
+在步骤后面插入	Insert after the step	ステップの後に挿入	단계 뒤에 삽입
+在快速插入中切换模块和子程序	Switch between modules and subprograms in Quick Insert	クイック挿入でモジュールとサブプログラムを切り替え	빠른 삽입에서 모듈과 서브프로그램 전환
+选择上一步或下一步	Select the previous or next step	前または次のステップを選択	이전 또는 다음 단계 선택
+移动步骤	Move the step	ステップを移動	단계 이동
+展开或折叠分支	Expand or collapse a branch	分岐を展開または折りたたむ	분기 펼치기 또는 접기
+Alt + 单击	Alt + click	Alt + クリック	Alt + 클릭
+禁用或启用步骤	Disable or enable the step	ステップの有効・無効を切り替え	단계 사용 여부 전환
+复制或粘贴步骤	Copy or paste steps	ステップをコピーまたは貼り付け	단계 복사 또는 붙여넣기
+放入步骤组或条件分支	Wrap in a step group or conditional	グループまたは条件分岐で囲む	단계 그룹 또는 조건문으로 묶기
+查找框内跳到下一处或上一处	Jump to the next or previous match in search	検索欄で次または前の一致箇所に移動	검색창에서 다음 또는 이전 결과로 이동
+应用步骤修改	Apply step changes	ステップの変更を適用	단계 변경 사항 적용
+保存本机草稿	Save a local draft	下書きをこの端末に保存	이 기기에 초안 저장
+撤销或重做	Undo or redo	元に戻す、やり直す	실행 취소 또는 다시 실행
+无匹配	No matches	一致なし	일치 항목 없음
+匹配数 {0}	Matches: {0}	{0} 件一致	{0}개 일치
+操作参数	Operation	操作	작업
+搜索流程	Search flow	フローを検索	흐름 검색
+查找步骤…	Find steps…	ステップを検索…	단계 찾기…
+Enter 下一处，Shift+Enter 上一处	Enter for next match, Shift+Enter for previous	Enter で次へ、Shift+Enter で前へ	Enter로 다음 결과, Shift+Enter로 이전 결과
+插入	Insert	挿入	삽입
+快速插入步骤（A 在前，B 在后）	Quick Insert (A before, B after)	クイック挿入（A で前、B で後）	빠른 삽입(A는 앞, B는 뒤)
+上移步骤	Move step up	ステップを上へ移動	단계 위로 이동
+下移步骤	Move step down	ステップを下へ移動	단계 아래로 이동
+复制为新步骤	Duplicate step	ステップを複製	단계 복제
+启用步骤	Enable step	ステップを有効化	단계 사용
+禁用步骤	Disable step	ステップを無効化	단계 사용 안 함
+展开全部	Expand all	すべて展開	모두 펼치기
+折叠全部	Collapse all	すべて折りたたむ	모두 접기
+快捷键说明	Keyboard shortcuts	ショートカット一覧	키보드 단축키
+添加到否则分支	Add to else branch	それ以外の分岐に追加	그 외 분기에 추가
+添加到子步骤	Add a child step	子ステップを追加	하위 단계 추가
+添加步骤	Add step	ステップを追加	단계 추가
+双击编辑参数 · 右键更多操作	Double-click to edit parameters · Right-click for more options	ダブルクリックでパラメーターを編集 · 右クリックでメニューを表示	두 번 클릭하여 매개변수 편집 · 우클릭하여 추가 작업 보기
+打开	Open	開く	열기
+打开 {0}	Open {0}	{0} を開く	{0} 열기
+编辑 {0} · {1}	Edit {0} · {1}	{0} を編集 · {1}	{0} 편집 · {1}
+展开分支	Expand branch	分岐を展開	분기 펼치기
+折叠分支	Collapse branch	分岐を折りたたむ	분기 접기
+在「{0}」末尾添加步骤	Add a step at the end of “{0}”	「{0}」の末尾にステップを追加	‘{0}’ 끝에 단계 추가
+执行流程	Execution flow	実行フロー	실행 흐름
+步骤数 {0}	Steps: {0}	{0} ステップ	단계 {0}개
+上一处	Previous match	前の一致箇所	이전 검색 결과
+下一处	Next match	次の一致箇所	다음 검색 결과
+清除查找	Clear search	検索をクリア	검색 지우기
+编辑参数	Edit parameters	パラメーターを編集	매개변수 편집
+{0} 毫秒	{0} ms	{0} ミリ秒	{0}밀리초
+查看操作 JSON	View operation JSON	操作の JSON を表示	작업 JSON 보기
+移到底部	Move to bottom	下部に移動	하단으로 이동
+移到右侧	Move to right	右側に移動	오른쪽으로 이동
+搜索变量	Search variables	変数を検索	변수 검색
+搜索变量…	Search variables…	変数を検索…	변수 검색…
+变量	Variables	変数	변수
+新建变量	New variable	変数を作成	변수 만들기
+编辑变量 {0}	Edit variable {0}	変数「{0}」を編集	변수 {0} 편집
+查找变量引用 {0}	Find references to {0}	「{0}」の参照を検索	{0} 참조 찾기
+当前程序没有匹配的步骤。	No matching steps in this program.	このプログラムに一致するステップはありません。	이 프로그램에 일치하는 단계가 없습니다.
+删除变量 {0}	Delete variable {0}	変数「{0}」を削除	변수 {0} 삭제
+删除变量	Delete variable	変数を削除	변수 삭제
+删除变量「{0}」？步骤中已有的引用需要手动调整。	Delete “{0}”? You’ll need to update existing references in the steps manually.	変数「{0}」を削除しますか？ステップ内の参照は手動で修正してください。	변수 ‘{0}’을 삭제할까요? 각 단계의 기존 참조는 직접 수정해야 합니다.
+没有匹配变量。	No matching variables.	一致する変数はありません。	일치하는 변수가 없습니다.
+此作用域暂无变量。	No variables in this scope yet.	このスコープにはまだ変数がありません。	이 범위에는 아직 변수가 없습니다.
+请输入有效的 JSON 对象。	Enter a valid JSON object.	有効な JSON オブジェクトを入力してください。	유효한 JSON 객체를 입력하세요.
+应用修改	Apply changes	変更を適用	변경 사항 적용
+缺少步骤模块标识。	Missing step module ID.	ステップのモジュール ID がありません。	단계의 모듈 ID가 없습니다.
+脚本源码	Script source	スクリプトのソース	스크립트 소스
+文本	Text	テキスト	텍스트
+网址	URL	URL	URL
+路径	Path	パス	경로
+参数	Arguments	引数	인수
+内容	Content	内容	내용
+等待毫秒数	Wait time (ms)	待機時間（ミリ秒）	대기 시간(밀리초)
+快捷键	Keyboard shortcut	ショートカットキー	단축키
+编辑载荷 JSON	Edit payload JSON	ペイロードの JSON を編集	페이로드 JSON 편집
+操作内容	Operation content	操作内容	작업 내용
+该操作没有可编辑的载荷。	This operation has no editable payload.	この操作には編集できるペイロードがありません。	이 작업에는 편집할 수 있는 페이로드가 없습니다.
+位置	Position	位置	위치
+步骤参数	Step	ステップ	단계
+触发设置	Trigger	トリガー	트리거
+外观	Style	外観	모양
+页面设置	Page settings	ページ設定	페이지 설정
+选项	Options	オプション	옵션
+弹窗编辑步骤	Edit step in a dialog	ダイアログでステップを編集	대화 상자에서 단계 편집
+此草稿已在其他页面更改，请导出当前版本。	This draft changed in another tab. Export your current version.	別のタブで下書きが変更されました。現在のバージョンをエクスポートしてください。	다른 탭에서 초안을 변경했습니다. 현재 버전을 내보내세요.
+草稿已保存到此浏览器，可从侧栏「本机草稿」重新打开。	Draft saved in this browser. Reopen it from Local drafts in the sidebar.	このブラウザーに下書きを保存しました。サイドバーの「ローカル下書き」から再度開けます。	이 브라우저에 초안을 저장했습니다. 사이드바의 ‘로컬 초안’에서 다시 열 수 있습니다.
+浏览器存储不可用或空间不足，请使用导出。	Browser storage is unavailable or full. Export the document instead.	ブラウザーの保存領域を使用できないか、空き容量が不足しています。エクスポートしてください。	브라우저 저장소를 사용할 수 없거나 공간이 부족합니다. 문서를 내보내세요.
+新建组合动作	Create composite action	複合アクションを作成	복합 동작 만들기
+已省略 {0} 项敏感、过长或复杂参数。	Omitted {0} sensitive, lengthy or complex parameters.	機密情報を含む、長すぎる、または複雑なパラメーターを {0} 件省略しました。	민감하거나 너무 길거나 복잡한 매개변수 {0}개를 생략했습니다.
+替换第 {0} 步「{1}」	Replace step {0} “{1}”	ステップ {0}「{1}」を置換	{0}단계 ‘{1}’ 바꾸기
+追加到「{0}」末尾	Append to “{0}”	「{0}」の末尾に追加	‘{0}’ 끝에 추가
+文档、作用域或选中步骤已变化，请重新生成。	The document, scope or selected step changed. Generate a new proposal.	文書、スコープ、または選択したステップが変わりました。もう一度生成してください。	문서, 범위 또는 선택한 단계가 변경되었습니다. 다시 생성하세요.
+建议中缺少可应用的步骤或变量列表。	The proposal is missing steps or a variable list.	提案に適用可能なステップまたは変数リストがありません。	제안에 적용할 단계 또는 변수 목록이 없습니다.
+建议中存在无效变量名。	The proposal contains an invalid variable name.	提案に無効な変数名が含まれています。	제안에 잘못된 변수 이름이 있습니다.
+变量「{0}」重名，请调整后重新生成。	The variable “{0}” already exists. Adjust the request and generate again.	変数「{0}」はすでに存在します。内容を調整して再生成してください。	변수 ‘{0}’이 이미 있습니다. 요청을 수정하고 다시 생성하세요.
+建议与选中步骤相同，无需替换。	The proposal matches the selected step. No changes are needed.	提案は選択したステップと同じです。置換は不要です。	제안이 선택한 단계와 동일하여 바꿀 필요가 없습니다.
+未能创建新的组合动作。	Could not create a composite action.	複合アクションを作成できませんでした。	복합 동작을 만들 수 없습니다.
+新组合动作	New composite action	新規複合アクション	새 복합 동작
+动作页名称	Action page name	アクションページ名	동작 페이지 이름
+缩写词	Abbreviation	略語	약어
+新动作页	New action page	新規アクションページ	새 동작 페이지
+例如 常用工具	e.g. Common tools	例：よく使うツール	예: 자주 쓰는 도구
+例如 /sign	e.g. /sign	例：/sign	예: /sign
+关联程序	Linked application	関連アプリ	연결 프로그램
+执行操作	Operation	実行する操作	실행할 작업
+发送文本	Send text	テキストを送信	텍스트 보내기
+运行动作	Run action	アクションを実行	동작 실행
+打开网址	Open URL	URL を開く	URL 열기
+新建动作页	Create action page	アクションページを作成	동작 페이지 만들기
+新建文本指令	New text command	テキストコマンドを作成	텍스트 명령 만들기
+请填写{0}。	Please fill in “{0}”.	「{0}」を入力してください。	‘{0}’ 항목을 입력하세요.
+创建	Create	作成	만들기
+common 表示通用面板，_global 表示全局面板，也可填写程序名。	Use common for the common panel, _global for the global panel, or enter an application name.	共通パネルには common、グローバルパネルには _global を指定します。アプリ名も入力できます。	공통 패널은 common, 전역 패널은 _global을 사용하세요. 프로그램 이름을 입력해도 됩니다.
+草稿已在其他页面删除。	This draft was deleted in another tab.	この下書きは別のタブで削除されました。	다른 탭에서 이 초안을 삭제했습니다.
+本机草稿	Local drafts	ローカル下書き	로컬 초안
+部分本机草稿无法读取。	Some local drafts could not be read.	一部のローカル下書きを読み込めませんでした。	일부 로컬 초안을 읽을 수 없습니다.
+还没有草稿。编辑时按 Ctrl+S 保存到此浏览器。	No drafts yet. Press Ctrl+S while editing to save in this browser.	下書きはまだありません。編集中に Ctrl+S でこのブラウザーに保存できます。	아직 초안이 없습니다. 편집 중 Ctrl+S를 눌러 이 브라우저에 저장하세요.
+删除草稿 {0}	Delete draft {0}	下書き「{0}」を削除	초안 {0} 삭제
+从此浏览器删除草稿「{0}」？	Delete the draft “{0}” from this browser?	このブラウザーから下書き「{0}」を削除しますか？	이 브라우저에서 초안 ‘{0}’을 삭제할까요?
+确定	OK	OK	확인
+关闭	Close	閉じる	닫기
+取消	Cancel	キャンセル	취소
+变量名	Variable name	変数名	변수 이름
+编辑变量	Edit variable	変数を編集	변수 편집
+变量类型	Variable type	変数の型	변수 형식
+类型	Type	型	형식
+默认值	Default value	既定値	기본값
+说明	Description	説明	설명
+分组	Group	グループ	그룹
+参数显示名	Parameter display name	パラメーターの表示名	매개변수 표시 이름
+输入参数	Input parameters	入力パラメーター	입력 매개변수
+输出参数	Output parameters	出力パラメーター	출력 매개변수
+持久化	Persist value	値を保持	값 유지
+锁定	Lock	ロック	잠금
+选择图标	Choose icon	アイコンを選択	아이콘 선택
+使用图标	Use icon	このアイコンを使用	이 아이콘 사용
+图标颜色	Icon color	アイコンの色	아이콘 색상
+图标规格	Icon specification	アイコンの指定	아이콘 지정
+显示更多	Show more	さらに表示	더 보기
+搜索图标	Search icons	アイコンを検索	아이콘 검색
+搜索图标英文名，例如 folder、star、code	Search by English name, e.g. folder, star, code	英語名で検索（例：folder、star、code）	영문 이름으로 검색(예: folder, star, code)
+无匹配图标	No matching icons	一致するアイコンはありません	일치하는 아이콘이 없습니다
+更换图标	Change icon	アイコンを変更	아이콘 변경
+点击图标更换	Click the icon to change it	アイコンをクリックして変更	아이콘을 클릭하여 변경
+触发文本	Trigger text	トリガーテキスト	트리거 텍스트
+名称	Name	名前	이름
+摘要表达式	Summary expression	概要の式	요약 표현식
+正则表达式	Regular expression	正規表現	정규식
+忽略大小写	Ignore case	大文字と小文字を区別しない	대소문자 무시
+禁用指令	Disable command	コマンドを無効化	명령 사용 안 함
+动作页设置	Action page settings	アクションページの設定	동작 페이지 설정
+排列方式	Layout	配置方法	배치 방식
+固定位置	Fixed positions	固定配置	위치 고정
+跟随排列	Compact layout	詰めて配置	빈칸 없이 배치
+跟随排列会跳过空位，调整位置时按显示顺序保存。	Compact layout skips empty slots and saves moved items in display order.	詰めて配置する場合は空きマスを飛ばし、移動後は表示順に保存します。	빈칸을 건너뛰고 위치를 변경하면 표시 순서대로 저장합니다.
+程序路径	Application path	アプリのパス	프로그램 경로
+适用设备	Devices	対象デバイス	적용 기기
+程序设置	Program settings	プログラム設定	프로그램 설정
+限制同时运行多个实例	Run only one instance at a time	同時に複数のインスタンスを実行しない	한 번에 하나의 인스턴스만 실행
+动作选项	Action options	アクションのオプション	동작 옵션
+运行后保留面板	Keep panel open after running	実行後もパネルを開いたままにする	실행 후 패널 열어 두기
+允许滚轮触发	Allow mouse wheel trigger	マウスホイールでの起動を許可	마우스 휠로 실행 허용
+解析变量与表达式	Evaluate variables and expressions	変数と式を評価	변수와 표현식 계산
+更新与运行	Updates & execution	更新と実行	업데이트 및 실행
+停止动作时跳过	Skip when stopping actions	アクションの一括停止から除外	동작 일괄 중지에서 제외
+跳过更新检查	Skip update checks	更新の確認をスキップ	업데이트 확인 건너뛰기
+自动更新	Auto-update	自動更新	자동 업데이트
+更新时保留外观	Keep appearance on update	更新時に外観を維持	업데이트 시 모양 유지
+最低版本	Minimum version	最小バージョン	최소 버전
+右键菜单	Context menu	右クリックメニュー	상황에 맞는 메뉴
+不保存	Don’t save	保存しない	저장 안 함
+未绑定	Unbound	未割り当て	연결 안 됨
+未找到	Not found	見つかりません	찾을 수 없음
+选择变量 · {0}	Choose variable · {0}	変数を選択 · {0}	변수 선택 · {0}
+按变量名、类型或说明搜索	Search by name, type or description	変数名、型、説明で検索	변수 이름, 형식 또는 설명으로 검색
+搜索可用变量	Search available variables	使用可能な変数を検索	사용 가능한 변수 검색
+可用变量	Available variables	使用可能な変数	사용 가능한 변수
+新建并绑定变量	Create and bind variable	変数を作成して割り当て	변수 만들고 연결
+没有匹配的变量	No matching variables	一致する変数はありません	일치하는 변수가 없습니다
+双击新建并绑定变量	Double-click to create and bind a variable	ダブルクリックで変数を作成して割り当て	두 번 클릭하여 변수 만들고 연결
+新建并绑定 {0}	Create and bind {0}	{0} を作成して割り当て	{0} 만들고 연결
+{0} 的来源	Source for {0}	{0} の入力元	{0} 입력 방식
+恢复默认	Reset to default	既定値に戻す	기본값 복원
+是	Yes	はい	예
+否	No	いいえ	아니요
+公共 · {0}	Shared · {0}	共有 · {0}	공유 · {0}
+请选择	Select…	選択してください	선택하세요
+编辑 {0} JSON	Edit {0} JSON	{0} の JSON を編集	{0} JSON 편집
+输出变量	Output variables	出力変数	출력 변수
+步骤备注	Step note	ステップのメモ	단계 메모
+执行后延迟（毫秒）	Delay after step (ms)	実行後の待機時間（ミリ秒）	실행 후 지연(밀리초)
+延迟（毫秒）	Delay (ms)	待機時間（ミリ秒）	지연(밀리초)
+选择步骤编辑参数，或点击「添加步骤」搜索模块、子程序或交给 Agent。	Select a step to edit its parameters. Use “Add step” to find modules and subprograms or ask Agent.	ステップを選択してパラメーターを編集できます。「ステップを追加」からモジュールやサブプログラムを検索したり、Agent に依頼したりできます。	단계를 선택해 매개변수를 편집하세요. ‘단계 추가’에서 모듈과 하위 프로그램을 검색하거나 Agent에게 요청할 수 있습니다.
+编辑子程序 · {0}	Edit subprogram · {0}	サブプログラムを編集 · {0}	서브프로그램 편집 · {0}
+运行设置	Run settings	実行設定	실행 설정
+禁用此步骤	Disable this step	このステップを無効化	이 단계 사용 안 함
+应用	Apply	適用	적용
+应用修改 (Alt+S)	Apply changes (Alt+S)	変更を適用 (Alt+S)	변경 사항 적용 (Alt+S)
+放弃本次步骤修改？	Discard changes to this step?	このステップの変更を破棄しますか？	이 단계의 변경 사항을 버릴까요?
+步骤 JSON	Step JSON	ステップの JSON	단계 JSON
+请输入含有效模块标识的步骤对象。	Enter a step object with a valid module ID.	有効なモジュール ID を含むステップオブジェクトを入力してください。	유효한 모듈 ID가 포함된 단계 객체를 입력하세요.
+{0} 需要为对象。	{0} must be an object.	{0} にはオブジェクトを指定してください。	{0} 값은 객체여야 합니다.
+更新参数	Update parameters	パラメーターを更新	매개변수 업데이트
+编辑步骤 · {0}	Edit step · {0}	ステップを編集 · {0}	단계 편집 · {0}
+关闭步骤编辑	Close step editor	ステップエディターを閉じる	단계 편집기 닫기
+应用并打开子程序 · {0}	Apply and open subprogram · {0}	適用してサブプログラムを開く · {0}	적용 후 서브프로그램 열기 · {0}
+此步骤没有输入或输出参数。	This step has no input or output parameters.	このステップには入出力パラメーターがありません。	이 단계에는 입력 또는 출력 매개변수가 없습니다.
+请使用支持无损 JSON 的新版浏览器。	Use a recent browser that preserves JSON number precision.	JSON の数値精度を保持できる新しいブラウザーを使用してください。	JSON 숫자의 정밀도를 유지하는 최신 브라우저를 사용하세요.
+JSON 格式无效，请检查引号、逗号和括号。	Invalid JSON. Check quotes, commas and brackets.	JSON の形式が正しくありません。引用符、コンマ、括弧を確認してください。	JSON 형식이 올바르지 않습니다. 따옴표, 쉼표 및 괄호를 확인하세요.
+原数据中的 {0} 不是列表。	The original {0} field is not a list.	元のデータの {0} はリストではありません。	원본 데이터의 {0} 필드는 목록이 아닙니다.
+原数据中的 {0} 无法编辑。	The original {0} field cannot be edited.	元のデータの {0} は編集できません。	원본 데이터의 {0} 필드는 편집할 수 없습니다.
+请选择 Quicker 动作、子程序、动作页或文本指令的 JSON 文件。	Choose a JSON file for a Quicker action, subprogram, action page or text command.	Quicker のアクション、サブプログラム、アクションページ、またはテキストコマンドの JSON ファイルを選択してください。	Quicker 동작, 서브프로그램, 동작 페이지 또는 텍스트 명령의 JSON 파일을 선택하세요.
+条目正文需要是 JSON 对象。	The item content must be a JSON object.	項目の内容は JSON オブジェクトである必要があります。	항목 내용은 JSON 객체여야 합니다.
+动作页的位置数据异常或超过网页编辑上限，请查看云端详情。	The page positions are invalid or exceed the web editor’s limit. Check the cloud details.	ページの配置データが無効か、ウェブ編集の上限を超えています。クラウドの詳細を確認してください。	페이지 위치 데이터가 잘못되었거나 웹 편집 한도를 초과했습니다. 클라우드 세부 정보를 확인하세요.
+当前流程超过设计器的完整编辑上限，请下载原始 JSON。	This flow exceeds the editor’s limits. Download the original JSON.	このフローは編集の上限を超えています。元の JSON をダウンロードしてください。	이 흐름은 편집 한도를 초과했습니다. 원본 JSON을 다운로드하세요.
+无法解析此动作的组合步骤。	Could not read the steps in this composite action.	複合アクションのステップを読み取れませんでした。	복합 동작의 단계를 읽을 수 없습니다.
+受保护的子程序仅支持查看。	Protected subprograms are read-only.	保護されたサブプログラムは閲覧専用です。	보호된 서브프로그램은 읽기 전용입니다.
+请转到被引用的动作页进行编辑。	Open the referenced action page to edit it.	参照先のアクションページを開いて編集してください。	참조된 동작 페이지를 열어 편집하세요.
+无效的位置。	Invalid position.	位置が無効です。	위치가 잘못되었습니다.
+请选择已有动作的位置。	Select a slot that contains an action.	アクションが配置されている位置を選択してください。	동작이 있는 위치를 선택하세요.
+新指令	New command	新規コマンド	새 명령
+整理选中文本	Clean up selected text	選択したテキストを整形	선택한 텍스트 정리
+清理选中文本两端的空格，将结果写入剪贴板。	Trim spaces from both ends of the selection and copy the result to the clipboard.	選択したテキストの前後の空白を削除し、結果をクリップボードにコピーします。	선택한 텍스트 양쪽의 공백을 제거하고 결과를 클립보드에 복사합니다.
+清理文本	Trim text	テキストの空白を削除	텍스트 공백 제거
+来自当前窗口	From the current window	現在のウィンドウから取得	현재 창에서 가져옴
+请先选中一段文本	Select some text first	先にテキストを選択してください	먼저 텍스트를 선택하세요
+没有找到要移动的步骤。	Could not find the step to move.	移動するステップが見つかりません。	이동할 단계를 찾을 수 없습니다.
+不能将步骤移入自己的分支。	A step cannot be moved into its own branch.	ステップを自身の分岐内に移動することはできません。	단계를 자신의 하위 분기로 이동할 수 없습니다.
+变量名不能为空或包含花括号、换行。	Enter a variable name without braces or line breaks.	空の変数名や、波括弧または改行を含む変数名は使用できません。	변수 이름은 비어 있거나 중괄호 또는 줄 바꿈을 포함할 수 없습니다.
+此作用域已有同名变量。	A variable with this name already exists in this scope.	このスコープには同名の変数がすでにあります。	이 범위에 같은 이름의 변수가 이미 있습니다.
+调用步骤中已有同名参数。	The calling step already has a parameter with this name.	呼び出し元のステップに同名のパラメーターがすでにあります。	호출 단계에 같은 이름의 매개변수가 이미 있습니다.
+步骤操作	Step actions	ステップの操作	단계 작업
+在步骤前插入	Insert before step	ステップの前に挿入	단계 앞에 삽입
+在步骤后插入	Insert after step	ステップの後に挿入	단계 뒤에 삽입
+关闭快速插入	Close Quick Insert	クイック挿入を閉じる	빠른 삽입 닫기
+Tab 切换　↑↓ 选择　Enter 插入	Tab to switch　↑↓ to select　Enter to insert	Tab 切り替え　↑↓ 選択　Enter 挿入	Tab 전환　↑↓ 선택　Enter 삽입
+没有匹配的子程序	No matching subprograms	一致するサブプログラムはありません	일치하는 서브프로그램이 없습니다
+没有匹配的模块	No matching modules	一致するモジュールはありません	일치하는 모듈이 없습니다
+搜索子程序	Search subprograms	サブプログラムを検索	서브프로그램 검색
+搜索模块	Search modules	モジュールを検索	모듈 검색
+子程序搜索结果	Subprogram search results	サブプログラムの検索結果	서브프로그램 검색 결과
+模块搜索结果	Module search results	モジュールの検索結果	모듈 검색 결과
+固定值	Literal	固定値	고정값
+表达式	Expression	式	표현식

@@ -1,0 +1,12 @@
+{
+  "mode": "preview",
+  "changeLog": "更新截图组件，保留原来的启动模式。",
+  "actions": [
+    {
+      "actionId": "00000000-0000-4000-8000-000000000103",
+      "sharedActionId": "00000000-0000-4000-8000-000000000203",
+      "requireVariables": { "package_name": "cea.rustshot" },
+      "defaults": { "package_version": "0.4.18" }
+    }
+  ]
+}

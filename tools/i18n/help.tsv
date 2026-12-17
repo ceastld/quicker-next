@@ -1,0 +1,27 @@
+未找到匹配的步骤	No matching steps	一致するステップはありません	일치하는 단계가 없습니다
+获取选中的文字	Read the current text selection.	選択中のテキストを取得します。	현재 선택한 텍스트를 가져옵니다.
+需要读取的剪贴板文本内容格式。通常请使用Unicode纯文本格式。	Choose a clipboard format. Unicode plain text works in most cases.	クリップボードから読み取る形式です。通常は Unicode プレーンテキストを使用します。	클립보드에서 읽을 형식입니다. 일반적으로 유니코드 일반 텍스트를 사용합니다.
+模拟复制键后，等待剪贴板变化的最长时间毫秒数。	Maximum time in milliseconds to wait for the clipboard to change after sending the Copy shortcut.	コピーのショートカット送信後、クリップボードの変更を待つ上限時間（ミリ秒）です。	복사 단축키를 보낸 후 클립보드가 변경될 때까지 기다리는 최대 시간(밀리초)입니다.
+【已过时，仅为兼容性保留】失败后重试的次数。	Deprecated. Number of retries on failure, kept for compatibility.	非推奨。失敗時の再試行回数です。互換性のために残されています。	더 이상 사용하지 않습니다. 호환성을 위해 남겨 둔 실패 시 재시도 횟수입니다.
+通过UIAutomation方式获取（某些情况可能出现无法完整获取文字、失去换行信息等问题）	Use UI Automation. Some apps may omit text or line breaks.	UI Automation で取得します。アプリによっては一部の文字や改行が失われます。	UI Automation으로 가져옵니다. 일부 앱에서는 텍스트나 줄바꿈이 누락될 수 있습니다.
+没有传递参数时仍尝试获取选中的文本。	Try to read the selection even if no arguments were passed.	引数がなくても選択中のテキストの取得を試みます。	인수가 없어도 선택한 텍스트 가져오기를 시도합니다.
+去除内容前后的空白（包括空行）。	Trim leading and trailing whitespace, including blank lines.	前後の空白と空行を削除します。	앞뒤 공백과 빈 줄을 제거합니다.
+获取选中的文本失败后，是否停止后续动作的执行。	Stop the action if the selection cannot be read.	選択したテキストを取得できない場合にアクションを停止します。	선택한 텍스트를 가져올 수 없으면 동작을 중지합니다.
+显示可以自动消失的消息提示。	Show a notification that closes automatically.	自動的に閉じる通知を表示します。	자동으로 사라지는 알림을 표시합니다.
+显示的消息内容	Message to display	表示するメッセージ	표시할 메시지
+留空使用动作名称，填写 - 不显示标题，其他内容原样显示	Leave blank for the action name, enter - to hide the title or type a custom title.	空欄ではアクション名を使用します。- で非表示になり、その他の文字列はそのまま表示されます。	비워 두면 동작 이름을 사용합니다. - 를 입력하면 제목을 숨기고 그 외의 텍스트는 그대로 표시합니다.
+0 使用默认时长，-1 持续显示，或填写 1 到 30 秒	Enter 0 for the default duration, -1 to keep it visible, or 1–30 seconds.	0 は既定の表示時間、-1 は常時表示です。1～30 秒の指定もできます。	0은 기본 시간, -1은 계속 표시입니다. 1~30초를 직접 지정할 수도 있습니다.
+为变量赋值。	Assign a value to a variable.	変数に値を代入します。	변수에 값을 할당합니다.
+要赋值给变量的内容，可以直接是其他变量，也可以直接输入值或使用插值格式。	Use another variable, enter a value or use string interpolation.	他の変数、直接入力した値、または文字列補間を使用できます。	다른 변수나 직접 입력한 값, 또는 문자열 보간을 사용할 수 있습니다.
+失败后是否停止动作	Stop the action on failure	失敗時にアクションを停止	실패 시 동작 중지
+将文本或图片等内容写入剪贴板	Copy text, images or other content to the clipboard.	テキストや画像などをクリップボードに書き込みます。	텍스트나 이미지 등을 클립보드에 복사합니다.
+自定义的剪贴板格式名	Custom clipboard format name	クリップボードのカスタム形式名	사용자 지정 클립보드 형식 이름
+要写入剪贴板的数据	Data to copy to the clipboard	クリップボードに書き込むデータ	클립보드에 복사할 데이터
+要写入剪贴板的图片内容	Image to copy to the clipboard	クリップボードに書き込む画像	클립보드에 복사할 이미지
+依据条件执行操作	Run steps based on a condition.	条件に応じてステップを実行します。	조건에 따라 단계를 실행합니다.
+是否符合指定的条件	Whether the condition is met	指定した条件を満たすかどうか	지정한 조건 충족 여부
+调用哪个子程序	Subprogram to call	呼び出すサブプログラム	호출할 서브프로그램
+调试运行动作时，不输出子程序内部调试信息	Hide the subprogram’s own debug output when debugging the action.	アクションのデバッグ時にサブプログラム内部のデバッグ出力を隠します。	동작을 디버깅할 때 서브프로그램 내부 디버그 출력을 숨깁니다.
+子程序运行失败后是否停止动作	Stop the action if the subprogram fails.	サブプログラムが失敗したらアクションを停止します。	서브프로그램 실행에 실패하면 동작을 중지합니다.
+列目录每项为词典：name、path、isDirectory、typeKnown、size、lastModified；typeKnown=false 表示类型未知。批量每项含 index、source、target、status、message、bytes、localPath，状态另有 notExecuted（未执行）；读取成功项另含 text/bytesContent。	Each directory entry is a dictionary with name, path, isDirectory, typeKnown, size and lastModified. typeKnown=false means unknown type. Batch entries include index, source, target, status, message, bytes and localPath. Status can also be notExecuted. Successful reads include text/bytesContent.	各項目は name、path、isDirectory、typeKnown、size、lastModified を含む辞書です。typeKnown=false は種類不明です。一括処理の項目は index、source、target、status、message、bytes、localPath を含み、未実行は notExecuted です。読み取り成功時は text/bytesContent も含みます。	각 디렉터리 항목은 name, path, isDirectory, typeKnown, size, lastModified를 포함하는 사전입니다. typeKnown=false는 알 수 없는 유형입니다. 일괄 항목에는 index, source, target, status, message, bytes, localPath가 포함되며 미실행 상태는 notExecuted입니다. 읽기 성공 시 text/bytesContent도 포함됩니다.
+亮度操作列：screenId、displayName、previousBrightness、targetBrightness、brightness、status、message。显示器信息列：screenId、displayName、logicalName、isPrimary、x、y、width、height、workX、workY、workWidth、workHeight、dpiX、dpiY。坐标为显示器像素，可能为负；未知数值为空。获取列表不会读取硬件亮度。	Brightness columns are screenId, displayName, previousBrightness, targetBrightness, brightness, status and message. Monitor details include screenId, displayName, logicalName, isPrimary, x, y, width, height, workX, workY, workWidth, workHeight, dpiX and dpiY. Pixel coordinates can be negative. Unknown values are blank. Listing monitors does not read hardware brightness.	輝度操作の列は screenId、displayName、previousBrightness、targetBrightness、brightness、status、message です。モニター情報は screenId、displayName、logicalName、isPrimary、x、y、width、height、workX、workY、workWidth、workHeight、dpiX、dpiY です。ピクセル座標は負の値も取り、不明な値は空欄です。一覧取得時にハードウェアの輝度は読み取りません。	밝기 열은 screenId, displayName, previousBrightness, targetBrightness, brightness, status, message입니다. 모니터 정보는 screenId, displayName, logicalName, isPrimary, x, y, width, height, workX, workY, workWidth, workHeight, dpiX, dpiY입니다. 픽셀 좌표는 음수일 수 있으며 알 수 없는 값은 비워 둡니다. 목록 조회 시 하드웨어 밝기는 읽지 않습니다.

@@ -1,0 +1,8 @@
+选择组合动作或子程序	Choose a composite action or subprogram	複合アクションまたはサブプログラムを選択	복합 동작 또는 서브프로그램 선택
+搜索名称、标签、场景或 ID	Search by name, tag, scene or ID	名前、タグ、シーン、ID で検索	이름, 태그, 장면 또는 ID로 검색
+↑↓ 选择 · Enter 添加	↑↓ Select · Enter Add	↑↓ 選択 · Enter 追加	↑↓ 선택 · Enter 추가
+没有匹配的动作或子程序。	No matching actions or subprograms.	一致するアクションやサブプログラムがありません。	일치하는 동작 또는 서브프로그램이 없습니다.
+暂无可选择的动作或子程序。	No actions or subprograms available.	選択できるアクションやサブプログラムがありません。	선택할 수 있는 동작 또는 서브프로그램이 없습니다.
+选择后仅添加上下文，不会立即发送。	Selecting an item adds context without sending a message.	選択するとコンテキストに追加されます。メッセージは送信されません。	선택하면 컨텍스트에만 추가되며 메시지는 전송되지 않습니다.
+正在读取「{0}」…	Loading “{0}”…	「{0}」を読み込み中…	‘{0}’ 불러오는 중…
+无法打开所选条目，请重试。	Couldn’t open the selected item. Try again.	選択した項目を開けませんでした。もう一度お試しください。	선택한 항목을 열 수 없습니다. 다시 시도하세요.

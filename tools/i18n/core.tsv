@@ -1,0 +1,104 @@
+Quicker 工作台	Quicker Workspace	Quicker ワークスペース	Quicker 작업 공간
+收起侧栏	Collapse sidebar	サイドバーを折りたたむ	사이드바 접기
+搜索资源和草稿	Search resources and drafts	リソースと下書きを検索	리소스 및 초안 검색
+搜索全部资源和本机草稿	Search all resources and local drafts	すべてのリソースとローカルの下書きを検索	모든 리소스와 로컬 초안 검색
+搜索结果	Search results	検索結果	검색 결과
+选择	Select	選択	선택
+Agent 写动作	Action Agent	アクション作成 AI	동작 작성 AI
+新建	New	新規	새로 만들기
+组合动作	Composite action	複合アクション	복합 동작
+独立子程序	Standalone subprogram	独立サブプログラム	독립 서브프로그램
+语言	Language	言語	언어
+主题	Theme	テーマ	테마
+浅色	Light	ライト	라이트
+深色	Dark	ダーク	다크
+跟随系统	System	システム設定に従う	시스템 설정
+退出	Sign out	ログアウト	로그아웃
+登录	Sign in	ログイン	로그인
+关闭提示	Dismiss notification	通知を閉じる	알림 닫기
+登录 Quicker	Sign in to Quicker	Quicker にログイン	Quicker 로그인
+关闭登录	Close sign-in dialog	ログイン画面を閉じる	로그인 창 닫기
+登录以查看云端动作与子程序。	Sign in to view your actions and subprograms in the cloud.	クラウドのアクションとサブプログラムを表示するにはログインしてください。	로그인하여 클라우드의 동작과 서브프로그램을 확인하세요.
+登录方式	Sign-in method	ログイン方法	로그인 방식
+账号密码	Password	パスワード	비밀번호
+临时令牌	One-time token	一時トークン	임시 토큰
+Quicker 账号	Quicker account	Quicker アカウント	Quicker 계정
+邮箱或用户名	Email or username	メールアドレスまたはユーザー名	이메일 또는 사용자 이름
+密码	Password	パスワード	비밀번호
+Quicker 临时登录令牌	Quicker sign-in token	Quicker 一時ログイントークン	Quicker 임시 로그인 토큰
+最长保持登录 7 天	Stay signed in for up to 7 days	最長 7 日間ログインしたままにする	최대 7일간 로그인 유지
+仅在个人设备上勾选。Quicker 授权过期后需重新登录。	Use only on a personal device. Sign in again when your Quicker authorization expires.	個人の端末でのみ有効にしてください。Quicker の認証期限が切れたら、再度ログインが必要です。	개인 기기에서만 사용하세요. Quicker 인증이 만료되면 다시 로그인해야 합니다.
+个人工具 · 登录请求发送给 Quicker	Personal tool · Sign-in requests go to Quicker	個人用ツール · ログイン要求は Quicker に送信されます	개인용 도구 · 로그인 요청은 Quicker로 전송됩니다
+工作台	Workspace	ワークスペース	작업 공간
+收起目录	Collapse library	ライブラリを折りたたむ	라이브러리 접기
+资源目录	Library	ライブラリ	라이브러리
+侧栏	Sidebar	サイドバー	사이드바
+工具箱	Toolbox	ツールボックス	도구 상자
+设计工具	Design tools	設計ツール	디자인 도구
+云端条目	Cloud items	クラウド項目	클라우드 항목
+云端目录	Cloud library	クラウド	클라우드
+等待同步	Waiting to sync	同期待ち	동기화 대기 중
+刷新云端目录	Refresh cloud library	クラウドを更新	클라우드 새로 고침
+立即检查云端更新	Check for updates now	今すぐ更新を確認	지금 업데이트 확인
+从本机导入 JSON 文件	Import a local JSON file	端末から JSON ファイルを読み込む	로컬 JSON 파일 가져오기
+导入 JSON	Import JSON	JSON 読み込み	JSON 가져오기
+调整侧栏宽度	Resize sidebar	サイドバーの幅を調整	사이드바 너비 조절
+编辑区	Editor	エディター	편집기
+打开的文档	Open documents	開いているドキュメント	열린 문서
+打开新版	Open latest	最新版を開く	최신 버전 열기
+撤销 (Ctrl+Z)	Undo (Ctrl+Z)	元に戻す (Ctrl+Z)	실행 취소 (Ctrl+Z)
+撤销	Undo	元に戻す	실행 취소
+重做 (Ctrl+Y)	Redo (Ctrl+Y)	やり直す (Ctrl+Y)	다시 실행 (Ctrl+Y)
+重做	Redo	やり直す	다시 실행
+云端详情	Cloud details	クラウド情報	클라우드 정보
+查看云端原版和发布选项	View the cloud version and publishing options	クラウドの原本と公開設定を表示	클라우드 원본 및 게시 옵션 보기
+导出 JSON	Export JSON	JSON 書き出し	JSON 내보내기
+导出	Export	書き出し	내보내기
+保存在此浏览器 (Ctrl+S)	Save in this browser (Ctrl+S)	このブラウザーに保存 (Ctrl+S)	이 브라우저에 저장 (Ctrl+S)
+保存草稿	Save draft	下書き保存	초안 저장
+按场景浏览动作	Browse actions by scene	シーン別にアクションを表示	장면별 동작 보기
+上一条	Back	戻る	뒤로
+选择一个条目	Select an item	項目を選択	항목 선택
+从左侧目录选择条目，或在顶部搜索资源和草稿。	Choose an item in the library or search for resources and drafts above.	左の一覧から選択するか、上部でリソースや下書きを検索してください。	왼쪽 목록에서 항목을 선택하거나 위에서 리소스와 초안을 검색하세요.
+打开设计器	Open designer	デザイナーを開く	디자이너 열기
+下载 JSON	Download JSON	JSON をダウンロード	JSON 다운로드
+准备发布	Prepare to publish	公開の準備	게시 준비
+重试读取	Retry	再読込	다시 시도
+打开 Quicker 分享页 ↗	Open on Quicker ↗	Quicker の共有ページを開く ↗	Quicker 공유 페이지 열기 ↗
+Quicker 设计器	Quicker Designer	Quicker デザイナー	Quicker 디자이너
+设计器面板	Designer panels	デザイナーパネル	디자이너 패널
+程序	Program	プログラム	프로그램
+程序标签	Program tabs	プログラムタブ	프로그램 탭
+程序属性	Program properties	プログラムのプロパティ	프로그램 속성
+变量和属性	Variables and properties	変数とプロパティ	변수 및 속성
+调整变量栏宽度	Resize variables panel	変数パネルの幅を調整	변수 패널 너비 조절
+变量列表	Variables	変数一覧	변수 목록
+动作助手	Action Agent	アクション作成 AI	동작 작성 AI
+新对话	New chat	新しいチャット	새 채팅
+收起助手	Close assistant	アシスタントを閉じる	도우미 닫기
+对话和方案	Chat and proposals	チャットと提案	대화 및 제안
+想让动作做什么？	What should the action do?	どんな操作を自動化しますか？	무엇을 자동화할까요?
+直接描述需求。要修改已有动作，可以把当前动作或选中的步骤添加到上下文。	Describe what you need. To edit an action, add the current flow or a selected step as context.	やりたいことを入力してください。既存のアクションを編集するには、現在のフローや選択したステップをコンテキストに追加します。	원하는 작업을 설명하세요. 기존 동작을 수정하려면 현재 흐름이나 선택한 단계를 컨텍스트에 추가하세요.
+动作需求	Describe your action	アクションの要件	동작 요청
+添加上下文	Add context	コンテキスト追加	컨텍스트 추가
+设置模型	Set up model	モデル設定	모델 설정
+发送	Send	送信	보내기
+停止	Stop	停止	중지
+查看上下文	View context	コンテキストを表示	컨텍스트 보기
+发布动作	Publish action	アクションを公開	동작 게시
+分享标题	Share title	共有タイトル	공유 제목
+更新日志	Change log	更新履歴	변경 내역
+公开分享到 Quicker 动作库	Share publicly in the Quicker action library	Quicker アクションライブラリに一般公開する	Quicker 동작 라이브러리에 공개
+确认提交	Confirm and submit	確認して送信	확인 후 제출
+语言包加载失败，请重试。	Could not load the language pack. Please try again.	言語パックを読み込めませんでした。もう一度お試しください。	언어 팩을 불러오지 못했습니다. 다시 시도하세요.
+步骤 {0} · {1}	Step {0} · {1}	ステップ {0} · {1}	단계 {0} · {1}
+当前动作	Current action	現在のアクション	현재 동작
+当前流程	Current flow	現在のフロー	현재 흐름
+选中的步骤	Selected step	選択したステップ	선택한 단계
+请先打开组合动作或子程序。	Open a composite action or subprogram first.	複合アクションかサブプログラムを開いてください。	먼저 복합 동작이나 서브프로그램을 여세요.
+移除上下文	Remove context	コンテキストを削除	컨텍스트 제거
+重新选择	Reselect	選び直す	다시 선택
+请先添加需要修改的上下文。	Add the flow or step you want to change first.	変更するフローまたはステップを追加してください。	변경할 흐름이나 단계를 먼저 추가하세요.
+取消	Cancel	キャンセル	취소
+标题	Title	タイトル	제목
+说明	Description	説明	설명

@@ -1,0 +1,22 @@
+编辑器	Editor	エディター	편집기
+返回 Agent 首页	Back to Agent home	Agent ホームに戻る	Agent 홈으로 돌아가기
+侧栏助手	Side assistant	サイドバーのアシスタント	사이드바 도우미
+Agent 导航	Agent navigation	Agent ナビゲーション	Agent 탐색
+工作区	Workspace	ワークスペース	작업 공간
+最近对话	Recent chats	最近のチャット	최근 대화
+想让 Quicker 做什么？	What should Quicker do for you?	Quicker で何を自動化しますか？	Quicker로 무엇을 자동화할까요?
+试试这些需求	Try an example	使用例を試す	예시 사용하기
+处理剪贴板	Process clipboard text	クリップボードを処理	클립보드 처리
+模拟快捷键	Send a shortcut	ショートカットを送信	단축키 보내기
+最近更新的动作	Recently updated actions	最近更新したアクション	최근 업데이트된 동작
+示例资源	Examples	サンプル	예시
+移除对话	Remove chat	チャットを削除	대화 삭제
+移除对话「{0}」	Remove chat “{0}”	チャット「{0}」を削除	‘{0}’ 대화 삭제
+移除对话「{0}」？此操作无法撤销。	Remove “{0}”? This cannot be undone.	「{0}」を削除しますか？この操作は元に戻せません。	‘{0}’ 대화를 삭제할까요? 되돌릴 수 없습니다.
+选择动作或子程序	Choose an action or subprogram	アクションまたはサブルーチンを選択	동작 또는 서브루틴 선택
+描述希望如何修改…	Describe what you want to change…	変更したい内容を入力…	변경할 내용을 입력하세요…
+请选用组合动作或子程序，单步动作不含可编辑的流程。	Choose a composite action or subprogram. Single actions have no editable steps.	複合アクションまたはサブルーチンを選択してください。単一アクションに編集できるステップはありません。	복합 동작 또는 서브루틴을 선택하세요. 단일 동작에는 편집할 단계가 없습니다.
+资源已变化，请重新选择。	The resource has changed. Choose it again.	リソースが変更されました。選び直してください。	리소스가 변경되었습니다. 다시 선택하세요.
+获取选中的文本，删除空行和每行首尾的空格，再替换原文。	Get the selected text, remove blank lines, trim each line and replace the selection.	選択したテキストから空行と各行の前後の空白を取り除き、元のテキストを置き換えてください。	선택한 텍스트에서 빈 줄과 각 줄의 앞뒤 공백을 제거하고 원문을 바꿔 주세요.
+从剪贴板中提取所有网址，去重后每行一个写回剪贴板，并提示数量。	Extract URLs from the clipboard, remove duplicates, copy one URL per line and show the count.	クリップボードから URL を抽出し、重複を除いて 1 行ずつクリップボードに戻し、件数を表示してください。	클립보드에서 URL을 추출하고 중복을 제거한 후 한 줄에 하나씩 다시 복사하고 개수를 알려 주세요.
+发送 Ctrl+C 复制选中的内容，等待 300 毫秒，再用 Ctrl+F 打开查找并粘贴。	Copy the selection with Ctrl+C, wait 300 ms, open Find with Ctrl+F and paste.	Ctrl+C で選択内容をコピーし、300 ミリ秒待ってから Ctrl+F で検索を開き、貼り付けてください。	Ctrl+C로 선택한 내용을 복사하고 300밀리초 후 Ctrl+F로 찾기를 열어 붙여 넣어 주세요.

@@ -1,0 +1,13 @@
+保存到云端	Save to cloud	クラウドに保存	클라우드에 저장
+确认保存动作页到云端	Save this action page to the cloud?	アクションページをクラウドに保存しますか？	이 액션 페이지를 클라우드에 저장할까요?
+动作数 {0} → {1}，共 {2} 个位置变化。	Actions: {0} → {1}. Changed slots: {2}.	アクション数 {0} → {1}、変更位置 {2} か所。	액션 수 {0} → {1}, 변경된 위치 {2}개.
+仅同步动作位置和排列方式。其他设置仍在本地，移除位置不会删除动作本身。	Only action positions and layout will sync. Other settings stay local. Removing a slot keeps the action itself.	アクションの位置と並び方のみ同期します。他の設定は端末に残り、配置を外してもアクション自体は削除されません。	액션 위치와 정렬 방식만 동기화합니다. 다른 설정은 로컬에 남으며 위치에서 제거해도 액션 자체는 삭제되지 않습니다.
+「{0}」确认后将同步到其他设备。	“{0}” will sync to your other devices after confirmation.	確認後、「{0}」を他の端末と同期します。	확인하면 ‘{0}’ 페이지가 다른 기기와 동기화됩니다.
+保存到云端后才会同步，移除位置不会删除动作本身。	Changes sync when you save to the cloud. Removing a slot keeps the action itself.	クラウドに保存すると同期します。配置を外してもアクション自体は削除されません。	클라우드에 저장하면 동기화됩니다. 위치에서 제거해도 액션 자체는 삭제되지 않습니다.
+动作页布局已保存到云端。	Action page layout saved to the cloud.	アクションページの配置をクラウドに保存しました。	액션 페이지 레이아웃을 클라우드에 저장했습니다.
+云端已保存，请刷新目录查看新版本。	Saved to the cloud. Refresh the catalog to see the new version.	クラウドに保存しました。一覧を更新すると新しいバージョンを確認できます。	클라우드에 저장했습니다. 목록을 새로 고쳐 새 버전을 확인하세요.
+动作页位置或排列方式无效，请在桌面端检查后重试。	Invalid action page slots or layout. Check the page in the desktop app and retry.	アクションページの位置または並び方が無効です。デスクトップアプリで確認してからやり直してください。	액션 페이지의 위치나 정렬 방식이 유효하지 않습니다. 데스크톱 앱에서 확인한 후 다시 시도하세요.
+无法确认动作页是否已保存，请刷新目录核对后再操作。	Unable to verify the save. Refresh the catalog and check the action page before continuing.	アクションページの保存を確認できませんでした。一覧を更新し、内容を確認してから操作してください。	액션 페이지가 저장되었는지 확인할 수 없습니다. 목록을 새로 고쳐 내용을 확인한 후 계속하세요.
+动作页同步信息不完整，请重新拉取云端目录。	Action page sync information is incomplete. Reload the cloud catalog.	アクションページの同期情報が不足しています。クラウドの一覧を再取得してください。	액션 페이지 동기화 정보가 불완전합니다. 클라우드 목록을 다시 불러오세요.
+动作位置和排列方式与云端相同。	Action positions and layout already match the cloud version.	アクションの位置と並び方はクラウドと同じです。	액션 위치와 정렬 방식이 클라우드 버전과 같습니다.
+动作页预览已过期，请重新确认。	The action page preview has expired. Review the changes again.	アクションページのプレビューの期限が切れました。再度確認してください。	액션 페이지 미리 보기가 만료되었습니다. 다시 확인하세요.

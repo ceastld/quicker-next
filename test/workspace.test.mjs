@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quickMatches } from '../public/explorer.js';
+import { explorerTypes, quickMatches } from '../public/explorer.js';
 
 const entries = [
   { title: '清理文本', type: 2, source: '已打开', description: '去除两端空白' },
@@ -19,4 +19,10 @@ test('跨类型匹配支持程序名、标签、说明和本机草稿', () => {
     assert.deepEqual(quickMatches(entries, text), [entries[i]]);
   }
   assert.deepEqual(quickMatches(entries, '无此条目'), []);
+});
+
+test('资源管理只列出动作、子程序和动作页，快速打开仍可按类型或内容搜索文本指令', () => {
+  assert.deepEqual(explorerTypes, [1, 2, 11]);
+  assert.deepEqual(quickMatches(entries, '文本指令'), [entries[2]]);
+  assert.deepEqual(quickMatches(entries, '/sign'), [entries[2]]);
 });

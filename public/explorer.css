@@ -111,7 +111,7 @@
 .explorer-alert .scene-note { margin: 0 10px 4px; }
 .explorer-segments {
   display: grid;
-  grid-template-columns: .84fr 1fr 1fr 1.22fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
   margin: 0 12px 7px;
@@ -119,16 +119,27 @@
   background: var(--hover);
 }
 html:not(:lang(zh)) .explorer-segments {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: .78fr 1.08fr 1.14fr;
   flex-shrink: 0;
   gap: 3px;
   padding: 3px;
 }
 html:not(:lang(zh)) .explorer-segments .explorer-segment {
-  padding: 0 3px;
+  min-width: 0;
+  padding: 0 1px;
   height: 27px;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+html:lang(ja) .explorer-segments {
+  grid-template-columns: 5fr 7fr 8fr;
+  margin-inline: 6px;
+  gap: 2px;
+}
+html:lang(ja) .explorer-segments .explorer-segment {
+  padding: 0;
+  letter-spacing: -.04em;
 }
 .resource-explorer .explorer-segment {
   height: 28px;

@@ -1,5 +1,8 @@
-import { t, locale, sourceLabel } from './i18n.js';
+import { t, sourceLabel } from './i18n.js';
 import { kinds, pageTitle } from './model.js';
+
+// 这里只限制侧栏分类。快速打开和直达链接仍然支持文本指令。
+export const explorerTypes = Object.freeze([1, 2, 11]);
 
 export function displayGroup(item) {
   if (item.type === 11 && item.exe === '_global') return t('全局面板');

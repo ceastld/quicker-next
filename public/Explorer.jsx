@@ -1,12 +1,11 @@
 import { createRef, useEffect, useRef, useState } from 'react';
 import { t, locale } from './i18n.js';
-import { displayGroup } from './explorer.js';
+import { displayGroup, explorerTypes } from './explorer.js';
 import { actionView, markerStyle, sceneIndex, sceneRows } from './scenes.js';
 import { kinds, pageTitle } from './model.js';
 import { Icon, renderInto } from './ui.js';
 
 const pageSize = 100;
-const types = [1, 2, 11, 3];
 const prefs = 'quicker.explorer.actions.v1';
 const groupings = [['sceneGroup', '场景与分组'], ['scene', '按场景'], ['none', '不分组'], ['tag', '按标签'], ['edited', '编辑时间']];
 const orders = [['panel', '面板顺序'], ['updated', '最近编辑'], ['name', '名称排序']];
@@ -207,7 +206,7 @@ function Explorer({ commands, items, type, config, scene, custom, result, epoch 
   const expandLabel = scene?.allClosed ? t('展开全部场景和分组') : t('收起全部场景和分组');
   return <>
     <nav className="explorer-segments" aria-label={t('资源类型')}>
-      {types.map((id) => <button type="button" key={id} className="explorer-segment" data-kind={id}
+      {explorerTypes.map((id) => <button type="button" key={id} className="explorer-segment" data-kind={id}
         title={kinds[id].name + ' · ' + items.filter((item) => item.type === id).length} aria-pressed={type === id}
         onClick={() => selectType(id)}>{kinds[id].name}</button>)}
     </nav>
@@ -317,11 +316,11 @@ export function createExplorer(container, actions) {
       [item.title, item.description, item.id, item.group, displayGroup(item), item.exe,
         type === 11 ? pageTitle(item.title) : '', ...(item.tags ?? [])]
         .some((part) => part?.toLowerCase().includes(query))));
-    const grouped = type === 11 || type === 3;
+    const grouped = type === 11;
     const collator = new Intl.Collator(locale(), { numeric: true, sensitivity: 'base' });
     const category = (item) => (grouped ? item.group : item.tags?.[0]) || null;
     const categoryLabel = (item) => grouped
-      ? displayGroup(item) || (type === 11 ? t('其他动作页') : t('未分组')) : category(item) || t('未分类');
+      ? displayGroup(item) || t('其他动作页') : category(item) || t('未分类');
     const byName = (a, b) => collator.compare(a.title, b.title);
     const rank = (item) => item.exe === '_global' ? 2 : item.exe === 'common' ? 0 : 1;
     visible.sort((a, b) => (grouped && (rank(a) - rank(b) || collator.compare(categoryLabel(a), categoryLabel(b))))
@@ -377,7 +376,7 @@ export function createExplorer(container, actions) {
       if (previous && previous.item?.key !== selectedKey) selectedPlacement = undefined;
       lastSelection = selectedKey;
       if (selectedChild?.owner !== selectedKey) selectedChild = undefined;
-      if (current && type !== current.type) {
+      if (current && type !== current.type && explorerTypes.includes(current.type)) {
         type = current.type;
         clearSearch();
       }
@@ -416,6 +415,7 @@ export function createExplorer(container, actions) {
     if (list.current) list.current.scrollTop = 0;
   }
   function selectType(next) {
+    if (!explorerTypes.includes(next)) return;
     type = next;
     clearSearch();
     render();
@@ -498,6 +498,7 @@ export function createExplorer(container, actions) {
     },
     focusSearch() { search.current.focus(); search.current.select(); },
     reveal(item) {
+      if (!explorerTypes.includes(item.type)) return;
       type = item.type;
       clearSearch();
       selectedChild = undefined;

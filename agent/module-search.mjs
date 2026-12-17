@@ -170,6 +170,11 @@ export function moduleHints(catalog, prompt) {
   const query = normalize(prompt).slice(0, 4096);
   if (!query) return [];
   const keys = rank(catalog, query).filter(({ score }) => score >= 80).map(({ key }) => key);
+  // 自由演示没有功能关键词，按编写指南预查单步通知的真实参数。具体需求仍以检索结果为准。
+  if (!keys.length && Object.hasOwn(catalog, 'sys:notify')
+      && /(?:随便|随手|随机|任意|测试|示例|演示).{0,12}动作|\b(?:sample|example|demo|test|random) (?:quicker )?action\b/.test(query)) {
+    keys.push('sys:notify');
+  }
   // 列表结果要交给文本模块时，提示可用的类型转换模块，不预设完整工作流。
   if (keys.some((key) => ['sys:regexextract', 'sys:listoperations', 'sys:splitstring'].includes(key))
       && keys.some((key) => ['sys:writeclipboard', 'sys:writetextfile', 'sys:outputtext', 'sys:showtext'].includes(key))

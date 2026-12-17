@@ -28,6 +28,16 @@ test('整句、短词与多语言同义词能找到列表去重，独立枚举�
   assert.deepEqual(moduleHints(catalog, '谢谢'), []);
 });
 
+test('自由演示使用目录中的通知参数，明确功能、缺少通知模块时不补入无关候选', () => {
+  const demo = moduleHints(catalog, '随便写个测试动作');
+  assert.deepEqual(demo.map((item) => item.key), ['sys:notify']);
+  assert.equal(demo[0].inputs.msg, 'Text');
+  assert.deepEqual(moduleHints({}, '随便写个测试动作'), []);
+  const specific = moduleHints(catalog, '写个测试动作，先读取剪贴板文本');
+  assert.ok(specific.some((item) => item.key === 'sys:getclipboardtext'));
+  assert.ok(!specific.some((item) => item.key === 'sys:notify'));
+});
+
 test('查阅缺失的独立模块会建议目录候选，保留名称、参数和真实枚举，忽略非系统模块', () => {
   const unknown = describe(catalog, 'sys:distinct');
   assert.ok(unknown.error);

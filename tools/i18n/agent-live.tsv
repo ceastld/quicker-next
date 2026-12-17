@@ -1,6 +1,10 @@
 「{0}」不能用 {1} 接收脚本结果。返回值应绑定到 {2}，执行是否成功则看 isSuccess。	In “{0}”, {1} can’t receive the script result. Bind the return value to {2} and check isSuccess to see if the script succeeded.	「{0}」では {1} でスクリプトの結果を受け取れません。戻り値は {2} にバインドし、実行の成否は isSuccess で確認してください。	「{0}」에서는 {1}로 스크립트 결과를 받을 수 없습니다. 반환값은 {2}에 연결하고 실행 성공 여부는 isSuccess로 확인하세요.
 「{0}」只编译代码。程序集对象绑定到 rtnAssembly，文件路径绑定到 assemblyPath。	“{0}” only compiles the code. Bind the assembly object to rtnAssembly and the file path to assemblyPath.	「{0}」ではコードのコンパイルのみを行います。アセンブリオブジェクトは rtnAssembly に、ファイルパスは assemblyPath にバインドしてください。	「{0}」에서는 코드만 컴파일합니다. 어셈블리 개체는 rtnAssembly에, 파일 경로는 assemblyPath에 연결하세요.
 「{0}」请将代码填入 {1}，并移除 {2}。	In “{0}”, enter the code in {1} and remove {2}.	「{0}」では {1} にコードを入力し、{2} を削除してください。	「{0}」에서는 {1}에 코드를 입력하고 {2} 항목을 삭제하세요.
+正在加载写动作专家…	Loading the action expert…	アクション作成エキスパートを読み込み中…	동작 작성 전문가를 불러오는 중…
+已加载写动作专家 · {0} 个可用模块	Action expert loaded · {0} modules available	アクション作成エキスパートを読み込みました · 利用可能なモジュール {0} 件	동작 작성 전문가 로드 완료 · 사용 가능한 모듈 {0}개
+候选模块 · {0}	Candidate modules · {0}	候補のモジュール · {0}	후보 모듈 · {0}
+只收到了说明，已请求补交完整方案	Only an explanation came through. Requested the full proposal.	説明のみ届いたため、完全な提案を再度依頼しました	설명만 받아서 전체 제안을 다시 요청했습니다
 匹配到 {0} 个相关模块	Matching modules · {0}	関連するモジュールが {0} 件見つかりました	관련 모듈 {0}개 찾음
 搜索「{0}」 · {1} 个结果	Search results for “{0}” · {1}	「{0}」の検索結果 · {1} 件	「{0}」 검색 결과 · {1}개
 查阅了 {0}	Reviewed {0}	{0} を確認しました	{0} 확인 완료

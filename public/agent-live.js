@@ -265,8 +265,11 @@ function modules(items) {
 
 function entry(event, catalog) {
   switch (event.type) {
+    case 'expert': return toolRow('Bolt', t('已加载写动作专家 · {0} 个可用模块', event.count));
     case 'hints':
+      if (event.items) return toolRow('LayerGroup', t('候选模块 · {0}', join(event.items.map((m) => m.name))), modules(event.items));
       return toolRow('LayerGroup', t('匹配到 {0} 个相关模块', event.names.length), [join(event.names)]);
+    case 'resubmit': return toolRow('Redo', t('只收到了说明，已请求补交完整方案'));
     case 'search':
       return toolRow('Search', t('搜索「{0}」 · {1} 个结果', event.query, event.matches.length),
         [event.matches.length ? join(event.matches) : t('没有找到匹配的模块')]);
@@ -305,10 +308,12 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
   tick();
   const timer = setInterval(tick, 1000);
   let follow = true, frame = 0, prev = log.scrollTop, line, text = '', ended = false, received = false;
-  let toolCount = 0, steps, write, dirty = false, painted = 0;
+  let toolCount = 0, group, steps, write, dirty = false, painted = 0;
+  let lastProgress = '', validated = false;
   function processRows() {
     if (!steps) {
-      const group = el('details', 'live-work');
+      group = el('details', 'live-work');
+      group.open = true;
       const summary = el('summary', 'live-summary');
       summary.append(label(el('span'), '工作过程'));
       steps = el('div', 'live-steps');
@@ -348,6 +353,7 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
     line.classList.remove('writing');
     if (intermediate) {
       processRows().append(line);
+      lastProgress = text.trim();
       text = '';
     }
     line = null;
@@ -355,6 +361,8 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
   }
   function onEvent(event) {
     if (ended) return;
+    if (event.type === 'routing') return label(state, '正在分析需求…');
+    if (event.type === 'loading') return label(state, '正在加载写动作专家…');
     if (event.type === 'text') {
       if (!line) {
         line = el('div', 'agent-reply writing');
@@ -381,7 +389,8 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
       // 最后一条错误会由诊断区显示。
       toolCount++;
     } else {
-      if (['search', 'modules', 'validated', 'repair'].includes(event.type)) toolCount++;
+      if (event.type === 'validated') validated = true;
+      if (['search', 'modules', 'repair'].includes(event.type) || (event.type === 'validated' && !event.fromText)) toolCount++;
       const row = el('div', 'live-row');
       processRows().append(bind(row, () => {
         const open = row.firstElementChild?.open;
@@ -401,6 +410,10 @@ export function createLiveTurn({ message, progress, log, catalog, bind, label })
     clearInterval(timer);
     cancelAnimationFrame(frame);
     log.removeEventListener('scroll', scrolled);
+    // 有方案时保留可回看的过程和用户的折叠选择。纯问答、失败时突出正文或错误。
+    if (group && !validated) group.open = false;
+    // SDK 的末轮文字可能是已经显示在工具行上方的进度说明。
+    if (validated && !line && reply?.trim() === lastProgress) reply = '';
     if (reply && text.trim() !== reply.trim()) {
       if (line) {
         text = reply;

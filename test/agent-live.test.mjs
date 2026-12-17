@@ -133,7 +133,49 @@ test('流式代码保留已完成的段落、代码容器和横向滚动，复�
   assert.ok(buttons.every((b) => b.title === '已复制'));
 });
 
-test('非流式回复共用正文与复制操作，工具记录和修复诊断集中在默认折叠的工作过程中', async (t) => {
+test('生成时工作过程默认展开，先显示模块，逐段展示公开说明，调用工具后说明仍然可见且不重复', (t) => {
+  const { message, turn, tick } = view(t);
+  const live = turn();
+  live.onEvent({ type: 'expert', count: 178 });
+  live.onEvent({ type: 'hints', items: [{ key: 'sys:notify', name: '提示消息', inputs: ['msg'] }] });
+  live.onEvent({ type: 'round', round: 1 });
+  const work = message.all('live-work')[0];
+  assert.equal(work.open, true);
+  assert.match(work.textContent, /写动作专家.*178.*提示消息.*msg/);
+  const note = '我会用一条通知来演示。';
+  live.onEvent({ type: 'text', text: note.slice(0, 4) });
+  tick();
+  assert.ok(message.textContent.includes(note.slice(0, 4)));
+  live.onEvent({ type: 'text', text: note.slice(4) });
+  live.onEvent({ type: 'tool', name: 'proposeAction' });
+  assert.ok(work.open && work.textContent.includes(note));
+  live.onEvent({ type: 'validated' });
+  live.finish('done', 30, note);
+  assert.equal(work.open, true);
+  assert.match(work.textContent, /一条通知.*已检查步骤和变量/);
+  assert.equal(message.all('agent-reply').length, 1);
+});
+
+test('补交、查阅和纠错实时可见，手动收起后不被下一轮强行展开', (t) => {
+  const { message, turn } = view(t);
+  const live = turn();
+  live.onEvent({ type: 'text', text: '这就提交。' });
+  live.onEvent({ type: 'resubmit' });
+  live.onEvent({ type: 'round', round: 2 });
+  live.onEvent({ type: 'modules', items: [{ name: '提示消息', key: 'sys:notify' }] });
+  live.onEvent({ type: 'repair', repeated: 1, message: '缺少参数' });
+  const work = message.all('live-work')[0];
+  assert.equal(work.open, true);
+  assert.match(work.textContent, /这就提交.*完整方案.*查阅了 提示消息.*缺少参数/);
+  work.open = false;
+  live.onEvent({ type: 'round', round: 3, correcting: true });
+  live.onEvent({ type: 'validated', fromText: true });
+  live.finish('done', 40);
+  assert.equal(work.open, false);
+  assert.match(message.textContent, /已完成 2 次工具调用/);
+});
+
+test('非流式回复共用正文与复制操作，纯文字答复结束后折叠查阅和修复记录', async (t) => {
   const { message, copied, turn } = view(t);
   const live = turn();
   live.onEvent({ type: 'round', round: 1 });
@@ -176,6 +218,7 @@ test('未兑现的提交说明只归入工作过程，失败时不把它作为�
   live.finish('error');
   const work = message.all('live-work')[0];
   assert.equal(work.all('agent-reply').length, 2);
+  assert.ok(!work.open);
   assert.equal(message.all('BUTTON').length, 0);
 });
 

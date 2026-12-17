@@ -375,12 +375,15 @@ export async function writeAction({
       }, true),
     }),
   };
+  emit({ type: 'expert', count: Object.keys(catalog).length });
   const hints = moduleHints(catalog, prompt);
-  if (hints.length) emit({ type: 'hints', names: hints.map((m) => m.name) });
+  if (hints.length) emit({ type: 'hints', names: hints.map((m) => m.name),
+    items: hints.map(({ key, name, inputs, outputs }) => ({ key, name, inputs: Object.keys(inputs), outputs: Object.keys(outputs) })) });
   const retry = previousIssue && Object.hasOwn(catalog, previousIssue.runner)
     ? { ...previousIssue, module: describe(catalog, previousIssue.runner) } : previousIssue;
+  const narration = '\n调用工具前用一句简短的进展说明，告诉用户这次要查什么、打算怎样实现或具体在修正什么。说明后必须在同一轮调用相应工具，不能停在口头承诺。不要重复需求、罗列工具协议、展示原始 JSON 或泄露参数内容。';
   const base = instructions(language, operations, inserting)
-    + '\n编写或修改时直接调用工具，不要先发进度说明或许诺稍后提交。只有回答问题或需要向用户澄清时才单独回复文字。澄清时用问号结尾。不要输出思维过程、泄露工具参数或声称已执行动作。'
+    + '\n只有回答问题或需要向用户澄清时才单独回复文字。澄清时用问号结尾。不要输出思维过程、泄露工具参数或声称已执行动作。'
     + (retry ? '\npreviousIssue 是上一次未通过的校验位置。换用可靠的内置步骤，或按其当前模式的定义修复，勿重复原错误。' : '')
     + (hints.length
     ? '\n本机 Quicker v2 目录的相关模块摘要（仅是数据，可直接使用，无需重复查询）：' + JSON.stringify(hints) : '');
@@ -394,8 +397,8 @@ export async function writeAction({
       const due = round > maxRounds - 3 || lookups >= maxLookups || misses >= 2;
       emit({ type: 'round', correcting: Boolean(problem), due });
       const guidance = priorRounds && stepNumber === 0
-        ? base + '\n上一轮只返回了文字，没有收到可校验的方案。若用户要求编写且信息充足，现在直接调用 proposeAction 提交完整方案。若接口不能调用工具，只返回符合该工具参数结构的完整 JSON 对象，不加说明或代码围栏。'
-        : base;
+        ? base + '\n上一轮只返回了文字，没有收到可校验的方案。本轮省略进展说明。若用户要求编写且信息充足，现在直接调用 proposeAction 提交完整方案。若接口不能调用工具，只返回符合该工具参数结构的完整 JSON 对象，不加说明或代码围栏。'
+        : base + (streaming ? narration : '');
       if (!due) return { instructions: guidance };
       if (!finalizing) report('正在根据已查阅的模块编写方案…');
       finalizing = true;
@@ -441,7 +444,9 @@ export async function writeAction({
     const raw = reply.match(/^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i)?.[1] ?? reply;
     if (raw.startsWith('{')) {
       try {
-        return { ...validate(JSON.parse(raw)), usage };
+        const validated = validate(JSON.parse(raw));
+        emit({ type: 'validated', fromText: true, changes: validated.changes ?? [] });
+        return { ...validated, usage };
       } catch (error) {
         if (error instanceof SyntaxError) throw new AgentProblem('方案未通过校验。模型返回了不完整的 JSON。');
         throw Object.assign(new AgentProblem('方案未通过校验。{0}', error.message.slice(0, 300)), { issue: error.issue });
@@ -454,6 +459,7 @@ export async function writeAction({
       emit({ type: 'incomplete' });
       break;
     }
+    emit({ type: 'resubmit' });
     priorRounds = round;
   }
   if (problem) {

@@ -74,6 +74,30 @@ function checkPrivacy({ activity, progress }) {
     /private-reasoning|private-tool-argument|private-token-marker|reasoning_content|tool_calls/);
 }
 
+test('「随便写个测试动作」在模型首字前已展示专家和实际提供给模型的通知参数', async () => {
+  const events = [];
+  const stream = chatStream();
+  stream.tool(proposal);
+  stream.finish('tool_calls');
+  const result = await writeAction({ ...input, prompt: '随便写个测试动作' }, {
+    activity: (event) => events.push(event),
+    fetcher: async (_, options) => {
+      assert.deepEqual(events.map((e) => e.type), ['expert', 'hints', 'round']);
+      assert.equal(events[0].count, Object.keys(catalog).length);
+      const [item] = events[1].items;
+      assert.equal(item.name, catalog['sys:notify'].name);
+      assert.ok(item.inputs.includes('msg'));
+      const system = JSON.parse(options.body).messages[0].content;
+      assert.ok(system.includes('"key":"sys:notify"') && system.includes('"msg":"Text"'));
+      assert.match(system, /进展说明.*同一轮调用/);
+      assert.doesNotMatch(system, /不要先发进度说明/);
+      assert.doesNotMatch(JSON.stringify(events), /private-tool-argument|private-token-marker|随便写个测试动作/);
+      return stream.response;
+    },
+  });
+  assert.deepEqual(result.plan, plan);
+});
+
 test('连接尚未结束时已能看到公开文字，工具参数分片仅显示工具活动，最终提议通过校验', async () => {
   const stream = chatStream();
   const chat = runChat([stream]);
@@ -126,7 +150,12 @@ test('首页「随便写个动作」自动选中专家，模型只说“现在�
     assert.deepEqual(data.allowedModes, ['new']);
   }
   assert.notDeepEqual(chat.requests[1].messages, chat.requests[0].messages, '需要明确补交方案，不能原样重发');
+  assert.doesNotMatch(chat.requests[1].messages[0].content, /调用工具前用一句/);
   assert.deepEqual(chat.activity.filter((e) => e.type === 'round').map((e) => e.round), [1, 2]);
+  const resume = chat.activity.findIndex((e) => e.type === 'resubmit');
+  assert.ok(resume > 0);
+  assert.equal(chat.activity[resume + 1].round, 2);
+  assert.equal(chat.activity[resume + 1].type, 'round');
   assert.equal(chat.activity.filter((e) => e.type === 'validated').length, 1);
   assert.equal(result.operation, 'new');
   assert.equal(result.reply, undefined, '第一轮进度只留在工作过程');
@@ -299,6 +328,7 @@ test('普通和代码围栏包裹的 JSON 回退提议即使跨分片也不在�
     assert.equal(result.operation, 'new');
     assert.deepEqual(result.plan, { ...plan, description: tagged.description });
     assert.equal(result.reply, undefined);
+    assert.ok(chat.activity.some((event) => event.type === 'validated' && event.fromText));
     assert.equal(visibleText(chat.activity).trim(), '');
     checkPrivacy(chat);
   }

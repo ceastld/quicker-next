@@ -407,17 +407,19 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
     prompt.value = '';
     flushSync(refresh);
     log.scrollTop = log.scrollHeight;
-    let stream, preview;
+    let stream, preview, reveal;
     try {
       // 只有发送后才加载流式排版和高亮。普通聊天始终无需下载编辑器和步骤目录。
       const live = await import('./agent-live.js');
       signal.throwIfAborted();
       stream = live.createLiveTurn({ message: message.feed, progress, log, catalog, bind, label });
+      if (draft.kind === 'route') stream.onEvent({ type: 'routing' });
       const turn = await decideTurn(draft, config, signal, requestWorker);
       signal.throwIfAborted();
       writing = turn.kind === 'write';
       if (writing) {
         if (draft.kind === 'route') publish({ expert: true });
+        stream.onEvent({ type: 'loading' });
         const [editor, planModule, components] = await Promise.all([
           ensureEditor(), import('./agent-plan.js'), import('./AgentPreview.jsx'),
         ]);
@@ -450,7 +452,7 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
       followUp = writing;
       history.push({ role: 'user', text: draft.prompt }, { role: 'assistant', text: result.plan ? t('已生成 {0}', plan.title) : result.reply });
       history = history.slice(-6);
-      stream.reveal(result.plan ? lastCard.card.current : null);
+      reveal = result.plan ? lastCard.card.current : null;
     } catch (error) {
       stream?.finish(signal.aborted ? 'stopped' : error.issue ? 'invalid' : 'error');
       const ref = { current: null };
@@ -465,7 +467,7 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
           : error.key || error.message;
         publish({ failure: { key, args: error.args || [], ref } });
       }
-      if (!signal.aborted) stream?.reveal(ref.current);
+      if (!signal.aborted) reveal = ref.current;
       if (turns.some((row) => row.id === id) && !prompt.value && (!pending || pending === controller)) {
         selection = chosen;
         prompt.value = text;
@@ -476,7 +478,11 @@ export function createActionAgent({ getStudio, ensureEditor, catalog, closeDrawe
         pending = null;
         progress.hidden = true;
       }
-      refresh();
+      // 确认栏会占用对话区高度。等它和恢复的输入框都渲染后，再定位到本轮结果。
+      if (reveal !== undefined && stream) {
+        flushSync(refresh);
+        stream.reveal(reveal);
+      } else refresh();
     }
   }
 

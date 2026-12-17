@@ -39,7 +39,7 @@ Quicker Next 与其他项目的协作仅限 Quicker 兼容动作的更新、校�
 
 ## 改完如何验证
 
-- 网站改动验证通过后，默认直接部署到 [线上工作台](https://quicker.alinko.cc/)，再用线上地址复测本次操作。保留可回退的上一版和实例数据，发布包排除本地 `.data/` 以及不相关的在研改动。仅在用户明确要求时提交或推送 Git。
+- 网站通过 [GitHub Actions](.github/workflows/main.yml) 在推送到 main 后自动发布。获得推送授权时跟进测试、部署，并对照 [线上版本](https://quicker.alinko.cc/version.json) 复测本次操作。发布与回退见 [部署说明](deploy/README.md)。保留可回退的上一版和实例数据，发布包排除本地 `.data/` 以及不相关的在研改动。仅在用户明确要求时提交或推送 Git。
 - 改页面、样式或浏览器模块后运行 `npm run build:web` 再刷新。`npm start`、`npm run demo` 和 `npm test` 会自动构建。改服务端后重启。界面改动在浏览器走一遍对应操作，检查浅色和深色。
 - React 组件从入口或懒加载模块引入，样式分组在 `tools/build-web.mjs` 登记。生产交付包含 `public/dist/`。独立提供的非打包文件须在 `server.mjs` 的 `assets` 表登记。用 `node --test --test-name-pattern="首页引用" test/workflow.test.mjs` 检查首页依赖能否加载。
 - 改界面文案时同步 `tools/i18n/*.tsv`，依次执行 `npm run build:i18n` 和 `node --test test/i18n.test.mjs`。

@@ -389,6 +389,8 @@ MCP 账号权限可以随网页登录，也可以单独授权 30 天或 90 天�
 
 ## 运行配置
 
+网页工作台由 [GitHub Actions](https://github.com/ceastld/quicker-next/actions/workflows/main.yml) 测试和发布。部署配置、版本核验与回退方法见[发布说明](deploy/README.md)。
+
 使用 Nginx 反代时，在本站的 HTTPS server 中设置 `proxy_cache off;`，以免继承共享代理缓存后丢失浏览器的 `If-None-Match`。入口 HTML 未变时应收到 HTTP 304 和零字节正文。`/dist/` 中带指纹的脚本、样式、字体和数据文件缓存一年，内容改变后自动换 URL。登录、目录、场景和正文接口应始终返回 `Cache-Control: no-store`。
 
 | 环境变量 | 用途 |

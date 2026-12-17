@@ -1,0 +1,75 @@
+name: Quicker Next CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 测试、构建与打包
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: 检查生产机入口与回滚
+        run: |
+          bash -n deploy/install.sh
+          node --check deploy/publish.mjs
+          /usr/bin/python3 -c "import jwt, cryptography" || sudo apt-get install -y python3-jwt python3-cryptography
+          /usr/bin/python3 -B -m unittest discover -s deploy
+      - name: 构建前端并运行完整测试
+        run: npm test
+      - run: node deploy/package.mjs "$GITHUB_SHA" site.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.repository == 'ceastld/quicker-next' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: quicker-next-${{ github.sha }}
+          path: site.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  deploy:
+    name: 发布并验证 quicker.alinko.cc
+    needs: check
+    if: github.repository == 'ceastld/quicker-next' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: production
+      url: https://quicker.alinko.cc/
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: quicker-next-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/publish.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: quicker-next-${{ github.sha }}
+      - name: 上传已通过测试的发布包并核对线上提交
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSH_KEY: ${{ secrets.QUICKER_CI_KEY }}
+          HOST_KEYS: ${{ secrets.QUICKER_HOST_KEYS }}
+          RELAY_HOST: ${{ secrets.QUICKER_RELAY_HOST }}
+        run: node deploy/publish.mjs

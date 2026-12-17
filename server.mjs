@@ -28,6 +28,7 @@ import { relayCustomModel } from './custom-model-relay.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
+  ['/assets.js', ['assets.js', 'text/javascript; charset=utf-8']],
   ['/mcp.css', ['mcp.css', 'text/css; charset=utf-8']],
   ['/workspace-api.js', ['workspace-api.js', 'text/javascript; charset=utf-8']],
   ['/release.js', ['release.js', 'text/javascript; charset=utf-8']],
@@ -380,6 +381,16 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         return response.end('<!doctype html><meta charset="utf-8"><title>Alinko · Quicker</title>'
           + '<p id="result">Alinko…</p><script type="module" src="/alinko-callback.js"></script>');
+      }
+      if (request.method === 'GET' && path === '/version.json') {
+        // 仅发布包带提交号。保留 no-store，防止回滚后仍读到旧版本。
+        const file = new URL('./version.json', import.meta.url);
+        const data = await readFile(file, 'utf8').catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+          return '{}';
+        });
+        const { commit } = JSON.parse(data);
+        return json(response, 200, { commit: /^[a-f0-9]{40}$/.test(commit) ? commit : null });
       }
       if (request.method === 'GET' && path === '/favicon.ico') {
         response.writeHead(204);

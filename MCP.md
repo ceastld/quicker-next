@@ -45,14 +45,16 @@ bearer_token_env_var = "QUICKER_NEXT_MCP_KEY"
 
 | 工具 | 参数和结果 |
 | --- | --- |
-| `search_modules` | 按 `query` 搜索步骤模块。 |
+| `search_modules` | 按 `query` 搜索步骤模块。将结果的 `key` 用作 `runner`。 |
 | `describe_module` | 用 `runner` 查询输入、输出、枚举和使用条件。 |
 | `validate_action` | 校验 `plan`，返回风险提示，不保存。 |
 | `write_action` | 新建时传 `plan`。更新时同时传 `id`、`revision` 和完整的 `plan`。成功后返回编辑器链接 `editorUrl`。 |
 | `list_actions` | 列出当前密钥的草稿、版本和链接。 |
 | `get_action` | 用 `id` 取得最新提议。加 `includeNative: true` 可取原生动作 JSON。 |
 
-下列参数适用于 `validate_action` 和 `write_action`。
+`describe_module` 返回的 `when` 表示参数适用的模式，`|` 分隔可选值。`required: true` 只在该参数适用时生效。`requiredWhen` 表示仅在指定模式下必填。例如 `sys:writeclipboard` 在 `type=text` 时需要 `text`，在 `type=html` 时需要 `html`，可附带 `text` 作为纯文本备选。
+
+`validate_action` 和 `write_action` 返回的 `steps` 是动作中定义的步骤总数，包含条件本身和所有分支。以下参数可用于这两个工具。
 
 ```json
 {

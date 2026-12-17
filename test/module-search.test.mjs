@@ -48,6 +48,37 @@ test('查阅缺失的独立模块会建议目录候选，保留名称、参数�
   assert.deepEqual(moduleHints(small, '去重'), []);
 });
 
+test('列表和剪贴板按所选操作说明并检查必填项', () => {
+  const fields = (key) => Object.fromEntries(describe(catalog, key).inputs.map((p) => [p.key, p]));
+  const list = fields('listoperations');
+  assert.equal(list.list.required, true);
+  assert.equal(list.list2.when, 'type=concat');
+  assert.equal(list.list2.required, true);
+  assert.match(describe(catalog, 'listoperations').note, /distinct.*value.*List.*length/);
+  const copy = fields('writeclipboard');
+  assert.equal(copy.input.when, 'type=auto');
+  assert.equal(copy.html.when, 'type=html');
+  assert.equal(copy.customFormat.when, 'type=custom');
+  assert.equal(copy.imageVar.when, 'type=image');
+  assert.equal(copy.imageVar.required, true);
+  assert.equal(copy.successMsg.required, undefined);
+  assert.match(copy.text.when, /html/);
+  assert.equal(copy.text.requiredWhen, 'type=text|rtf|csv|custom');
+
+  const compile = (runner, inputs) => compileProposal({
+    title: '条件参数', variables: [{ name: '条目', type: 'List' }], steps: [{ runner, inputs }],
+  }, catalog);
+  const concat = { type: 'concat', list: { var: '条目' } };
+  assert.throws(() => compile('sys:listoperations', concat), /list2/);
+  assert.doesNotThrow(() => compile('sys:listoperations', { ...concat, list2: concat.list }));
+  const write = (inputs) => compile('sys:writeclipboard', inputs);
+  assert.doesNotThrow(() => write({ type: 'html', html: '<b>测试</b>' }));
+  assert.doesNotThrow(() => write({ type: 'clearHistory' }));
+  assert.throws(() => write({ type: 'custom', text: '值' }), /customFormat/);
+  assert.throws(() => write({ type: 'custom', customFormat: '格式' }), /text/);
+  assert.throws(() => write({ type: 'image' }), /imageVar/);
+});
+
 test('选中文本清理优先推荐内置文本模块，支持逐行裁剪后去空行和回填原选区', () => {
   const prompt = '获取选中的文本，删除空行和每行首尾的空格，再替换原文。';
   const hints = moduleHints(catalog, prompt);

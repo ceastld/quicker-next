@@ -1,5 +1,22 @@
 import { t } from './i18n.js';
 
+// 目录混合了多个操作的字段。true 表示始终必填，数组列出必填或可选的 type。
+export const typeInputs = {
+  listoperations: {
+    list: { required: true },
+    list2: { required: ['concat'] },
+  },
+  writeclipboard: {
+    customFormat: { required: ['custom'] },
+    input: { required: ['auto'] },
+    html: { required: ['html'] },
+    text: { required: ['text', 'rtf', 'csv', 'custom'], optional: ['html'] },
+    imageVar: { required: ['image'] },
+    fastMode: { optional: ['image'] },
+    successMsg: { required: false },
+  },
+};
+
 // v2 的目录包含所有模式的并集。普通模式的 Exec 即便返回字符串也绑定 rtn。
 function mode(script, inputs, outputs, result = null) {
   return { script, inputs: ['mode', 'reference', 'stopIfFail', script, ...inputs],

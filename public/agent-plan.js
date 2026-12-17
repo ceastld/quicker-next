@@ -1,7 +1,7 @@
 import { record, variableTypes, rawVariableTypes } from './model.js';
 import { t } from './i18n.js';
 import { newStep, setParam } from './studio-model.js';
-import { csharpMode, csharpModes, PlanIssue } from './agent-contract.js';
+import { csharpMode, csharpModes, PlanIssue, typeInputs } from './agent-contract.js';
 
 const forbidden = /^(?:__proto__|constructor|prototype)$/i;
 const identifier = /^[\p{L}_][\p{L}\p{Nd}_]*$/u;
@@ -77,11 +77,12 @@ function checkInputs(key, runner, step, path, location) {
     case 'jsscript': case 'pythonscript': case 'automationscript': return require('script');
     case 'csharpfileapp': return require('code');
     case 'reactui': return require('source');
-    case 'writeclipboard': {
+    case 'listoperations': case 'writeclipboard': {
       const type = mode('type');
-      if (!type || type === 'clear' || type === 'clearHistory') return;
-      if (type === 'custom') require('customFormat');
-      return require(type === 'auto' ? 'input' : type === 'image' ? 'imageVar' : type === 'html' ? 'html' : 'text');
+      for (const [field, { required }] of Object.entries(typeInputs[key])) {
+        if (required === true || (Array.isArray(required) && required.includes(type))) require(field);
+      }
+      return;
     }
     case 'writetextfile': case 'writeimagefile': return require('filePath', 'content');
     case 'strreplace':
@@ -269,5 +270,5 @@ export function compileProposal(raw, catalog, context = {}) {
   if (!Array.isArray(raw.steps) || !raw.steps.length) throw new Error(t('请至少提供一个步骤。'));
   const steps = compileSteps(raw.steps, 1, 'steps');
   if (new TextEncoder().encode(JSON.stringify(raw)).length > 128 * 1024) throw new Error(t('提议超过 128 KiB，请分批生成。'));
-  return { title, description, variables, steps, warnings: [...warnings], checks };
+  return { title, description, variables, steps, stepCount: count, warnings: [...warnings], checks };
 }

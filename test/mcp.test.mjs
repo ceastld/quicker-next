@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mockWorkspace } from '../fixtures/workspace.mjs';
+import { clipboardPlan } from '../fixtures/clipboard-urls.mjs';
+import { compileAction, createMemoryHost } from '../linux/runtime.mjs';
 import { openMcpStore, mcpStore } from '../mcp-store.mjs';
 import { openDocument } from '../public/studio-model.js';
 
@@ -159,6 +161,39 @@ test('Agent 查模块、校验、写草稿并以原生格式进入编辑器，�
   assert.equal((await manage('remove', { id, revision: 2 })).status, 200);
   assert.deepEqual((await call('list_actions')).actions, []);
   assert.equal(writes.length, 0);
+});
+
+test('MCP 校验和写入统计全部分支，回读的去重动作只在匹配时写剪贴板', async (t) => {
+  const { call } = await setup(t);
+  const args = { plan: clipboardPlan };
+  const checked = await call('validate_action', args);
+  assert.equal(checked.steps, 8);
+  const draft = await call('write_action', args);
+  assert.equal(draft.steps, checked.steps);
+  const { action } = await call('get_action', { id: draft.id, includeNative: true });
+  const run = compileAction(action);
+  const host = createMemoryHost({ clipboard: 'https://a.cn https://b.cn https://a.cn' });
+  const result = await run({ host });
+  assert.equal(host.readClipboard(), 'https://a.cn\r\nhttps://b.cn');
+  assert.equal(result.variables.数量, 2);
+  const empty = createMemoryHost({ clipboard: '无网址' });
+  await run({ host: empty });
+  assert.equal(empty.readClipboard(), '无网址');
+});
+
+test('MCP 在校验和写入时均拒绝缺少列表的分支并指明参数位置', async (t) => {
+  const { call } = await setup(t);
+  const plan = structuredClone(clipboardPlan);
+  const inputs = plan.steps[2].ifSteps[0].inputs;
+  delete inputs.list;
+  for (const tool of ['validate_action', 'write_action']) {
+    const { status, issue } = await call(tool, { plan });
+    assert.equal(status, 422);
+    assert.equal(issue.path, '3.1');
+    assert.equal(issue.kind, 'required');
+    assert.equal(issue.field, 'list');
+  }
+  assert.deepEqual((await call('list_actions')).actions, []);
 });
 
 test('MCP 密钥过期、隔离和配额，其他账号不可撤销或打开', () => {

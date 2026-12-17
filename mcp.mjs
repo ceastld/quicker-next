@@ -110,8 +110,8 @@ function call(store, space, origin, tool, args, accounts, authorization) {
     problem.issue = error.issue;
     throw problem;
   }
-  const { title, description, variables, steps, warnings, checks } = compiled;
-  const summary = { title, steps: steps.length, variables: variables.length, warnings, checks };
+  const { title, description, variables, steps, stepCount, warnings, checks } = compiled;
+  const summary = { title, steps: stepCount, variables: variables.length, warnings, checks };
   if (tool.name === 'validate_action') return { valid: true, ...summary };
   const action = newAction();
   if (id) action.id = store.get(space, id).action.id;

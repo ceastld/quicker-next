@@ -1,14 +1,22 @@
 import { t } from '../public/i18n.js';
-import { csharpModes } from '../public/agent-contract.js';
+import { csharpModes, typeInputs } from '../public/agent-contract.js';
 import { distinct, emptyLines, moduleKey, normalize, rank } from '../public/module-search.js';
 
 const encoder = new TextEncoder();
 const bytes = (data) => encoder.encode(JSON.stringify(data)).byteLength;
 const modes = Object.entries(csharpModes);
+const distinctNote = 'type=distinct 时 value 为去重后的 List，length 为去重后数量。';
+const clipboardNote = 'type=text 使用 text，type=auto 使用 input。';
 
 // 补充目录中没有明确区分的运行条件。C# 模式与提议校验共用一份端口表。
-function usage(id) {
+function usage(id, detailed = false) {
   switch (id) {
+    case 'listoperations':
+      if (detailed) return distinctNote;
+      return;
+    case 'writeclipboard':
+      if (detailed) return clipboardNote + 'type=html 可附带纯文本 text。成功提示 successMsg 可省略。';
+      return;
     case 'getselectedtext':
       return '选中的纯文本由 output 返回。trim 只修剪整段首尾。保留 stopIfFail=true 可避免读取失败后继续回填。';
     case 'strreplace':
@@ -37,6 +45,18 @@ function when(id, direction, key) {
   }
 }
 
+function inputConditions(id, port) {
+  const rule = typeInputs[id]?.[port.key];
+  if (!rule) return { required: port.required || undefined, when: when(id, 'inputs', port.key) };
+  const { required, optional = [] } = rule;
+  const types = Array.isArray(required) ? required : [];
+  const active = [...types, ...optional];
+  if (!active.length) return { required: required || undefined };
+  const condition = 'type=' + active.join('|');
+  if (types.length && optional.length) return { when: condition, requiredWhen: 'type=' + types.join('|') };
+  return { when: condition, required: types.length ? true : undefined };
+}
+
 function shortDefault({ key, defaultValue }) {
   if (/script|code|source|prompt|command|password|secret|token|header|credential|apikey/i.test(key)) return;
   if (defaultValue == null || typeof defaultValue === 'object') return;
@@ -57,12 +77,12 @@ export function describe(catalog, requested) {
   const module = catalog[key];
   const id = key.slice(4);
   const result = {
-    key, name: module.name, note: usage(id),
+    key, name: module.name, note: usage(id, true),
     description: id === 'csscript' ? '运行 C# 代码。普通模式支持 Exec(context) 或纯脚本，返回值绑定 rtn。'
       : module.description?.slice(0, 220),
     inputs: (module.inputDefinitions ?? []).map((port) => ({
-      key: port.key.trim(), name: port.name, type: port.type, required: port.required || undefined,
-      when: when(id, 'inputs', port.key), defaultValue: shortDefault(port),
+      key: port.key.trim(), name: port.name, type: port.type, ...inputConditions(id, port),
+      defaultValue: shortDefault(port),
       options: module.inputEnums?.[port.key] && Object.keys(module.inputEnums[port.key]).slice(0, 48),
     })),
     outputs: (module.outputDefinitions ?? []).map(({ key, name, type }) => ({
@@ -134,13 +154,13 @@ function hint(key, entry, query) {
       if (Object.hasOwn(values, 'removeEmptyLine') && emptyLines.test(query)) matches.unshift('removeEmptyLine');
     }
     options[input] = [...new Set([...matches, ...Object.keys(values)])].slice(0, 4);
-    if (distinctList && outputs.value && outputs.length) result.note = 'type=distinct 时 value 为去重后的 List，length 为去重后数量。';
+    if (distinctList && outputs.value && outputs.length) result.note = distinctNote;
     if (id === 'regexextract' && input === 'getGroup' && Object.hasOwn(values, '0') && outputs.matches && outputs.isSuccess) {
       result.note = 'getGroup=0 将全部匹配文本写到 matches。无匹配时 isSuccess=false，不写 matches。';
     }
   }
   if (id === 'writeclipboard' && inputs.text && inputs.input && options.type?.includes('text') && options.type.includes('auto')) {
-    result.note = 'type=text 使用 text，type=auto 使用 input。';
+    result.note = clipboardNote;
   }
   if (Object.keys(options).length) result.options = options;
   return result;

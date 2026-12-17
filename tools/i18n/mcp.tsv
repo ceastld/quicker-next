@@ -121,3 +121,26 @@ MCP 工作台	MCP workspace	MCP ワークスペース	MCP 작업 공간
 Quicker 授权已过期，请重新登录。	Your Quicker authorization has expired. Sign in again.	Quicker の認証が切れました。再度ログインしてください。	Quicker 인증이 만료되었습니다. 다시 로그인하세요.
 独立授权在退出网页或服务重启后仍有效，可随时取消。	Independent access survives sign-out and server restarts. You can revoke it at any time.	独立した許可はログアウトやサービス再起動後も有効です。いつでも取り消せます。	독립 권한은 로그아웃 및 서비스 재시작 후에도 유효하며 언제든지 취소할 수 있습니다.
 可随本次登录授权，或独立授权 30 天、90 天。密钥或 Quicker 授权提前到期时需重新授权。	Grant access for this session or independently for 30 or 90 days. Access ends sooner if the key or Quicker authorization expires.	今回のログイン中、または独立して 30 日間、90 日間の許可を選べます。キーや Quicker の認証が先に失効した場合は再度許可してください。	이번 로그인 또는 별도로 30일, 90일 동안 승인할 수 있습니다. 키 또는 Quicker 인증이 먼저 만료되면 다시 승인하세요.
+权限范围	Access scope	権限の範囲	권한 범위
+仅创建和编辑草稿，无法访问账号动作。	Can only create and edit drafts. No access to account actions.	下書きの作成と編集のみ可能です。アカウントのアクションにはアクセスできません。	초안만 만들고 편집할 수 있습니다. 계정 동작에는 접근할 수 없습니다.
+可读写账号动作，不能发布分享。	Can read and edit account actions but cannot publish them.	アカウントのアクションを読み書きできますが、公開はできません。	계정 동작을 읽고 수정할 수 있지만 게시할 수는 없습니다.
+可读写账号动作、发布新分享和更新已有分享。	Can read and edit account actions, publish new releases and update existing ones.	アカウントのアクションの読み書き、新規公開、既存の共有の更新ができます。	계정 동작을 읽고 수정하며 새 공유를 게시하거나 기존 공유를 업데이트할 수 있습니다.
+调整权限	Edit permissions	権限を変更	권한 변경
+保存权限	Save permissions	権限を保存	권한 저장
+创建并授权	Create and grant access	作成して許可	생성 및 권한 부여
+密钥到期 {0}	Key expires {0}	キーの有効期限 {0}	키 만료일 {0}
+授权至 {0}	Access until {0}	{0} まで許可	권한 만료일 {0}
+未授权访问账号	No account access	アカウントへのアクセス未許可	계정 접근 권한 없음
+账号授权有效期	Account access duration	アカウントへのアクセス許可期間	계정 권한 유효 기간
+退出登录或服务重启后，账号权限失效。	Account access ends when you sign out or the service restarts.	ログアウトまたはサービスの再起動でアカウントへのアクセス権が失効します。	로그아웃하거나 서비스가 다시 시작되면 계정 권한이 만료됩니다.
+预计授权至 {0}	Access expected to expire {0}	アクセス期限の見込み {0}	권한 만료 예정일 {0}
+验证原密钥	Verify original key	元のキーを確認	원본 키 확인
+独立授权需要验证这把密钥的原文。	Independent access requires verification of the original key.	独立した許可を設定するには、元のキーの値を確認する必要があります。	독립 권한을 부여하려면 이 키의 원래 값을 확인해야 합니다.
+授权到期后，密钥仍可用于草稿，直至密钥到期。	After account access expires, you can still use the key for drafts until the key itself expires.	アカウントへのアクセス権が失効しても、キーの有効期限までは下書きに使用できます。	계정 권한이 만료된 후에도 키가 만료될 때까지 초안 작업에 키를 사용할 수 있습니다.
+密钥已创建，账号授权未能确认。请检查权限后重试。	Key created, but account access could not be confirmed. Check the permissions and try again.	キーを作成しましたが、アカウントへのアクセス許可を確認できませんでした。権限を確認して再度お試しください。	키를 만들었지만 계정 접근 권한을 확인하지 못했습니다. 권한을 확인한 후 다시 시도하세요.
+密钥已创建	Key created	キーを作成しました	키가 생성되었습니다
+处理中…	Processing…	処理中…	처리 중…
+随登录	This session	ログイン中のみ	로그인 중에만
+续期授权	Renew access	許可を延長	권한 갱신
+未收到授权结果，已刷新列表，请核对当前权限。	No confirmation received. Check the current permissions in the refreshed list.	許可の結果を受信できませんでした。更新した一覧で現在の権限を確認してください。	승인 결과를 받지 못했습니다. 새로 고친 목록에서 현재 권한을 확인하세요.
+权限状态未知，请刷新。	Permission status unknown. Refresh to check.	権限が不明です。再読み込みしてください。	권한 상태를 알 수 없습니다. 새로 고침하세요.

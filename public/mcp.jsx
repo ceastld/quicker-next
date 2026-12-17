@@ -1,67 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { renderInto, unmountFrom } from './ui.js';
-import { t, locale } from './i18n.js';
-
+import { t } from './i18n.js';
+import { Button, Card, Confirm, Copy, Glyph, stamp } from './McpControls.jsx';
+import { Keys } from './McpKeys.jsx';
+import { saveKeyAccess, validKey } from './mcp-access.js';
 import { endpoint, formats, tools, writeLabels, pages, readWithKey, manageWithKey } from './mcp.js';
-
-const paths = {
-  plug: 'M9 3v5m6-5v5M5 8h14m-12 0v4a5 5 0 0 0 10 0V8m-5 9v4',
-  key: 'M14 13a5.5 5.5 0 1 0-3-3L3 18v3h4v-3h3v-2zM17 7h.01',
-  copy: 'M9 8h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 16H3V5a2 2 0 0 1 2-2h10v2',
-  plus: 'M12 5v14M5 12h14', arrow: 'M4 12h16m-6-6 6 6-6 6', right: 'm9 6 6 6-6 6',
-  check: 'm5 12 5 5L20 7', link: 'm10 14 4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3',
-  reload: 'M20 9a8.5 8.5 0 1 0 .2 5M20 4v5h-5', code: 'm6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16',
-  bolt: 'M14 2 4 14h7l-1 8 10-12h-7z', shield: 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5',
-  eye: 'M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-  close: 'M6 6l12 12M6 18 18 6', search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
-};
-
-function Glyph({ name }) {
-  return <svg viewBox="0 0 24 24" className="mcp-line" aria-hidden="true"><path d={paths[name]} /></svg>;
-}
-
-function stamp(time, full = false) {
-  return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', ...(full && { timeStyle: 'short' }) }).format(time);
-}
-
-function Button({ className = '', icon, label, children, ...props }) {
-  return <button type="button" className={'mc-btn ' + className} {...props}>
-    {icon && <Glyph name={icon} />}{label && t(label)}{children}
-  </button>;
-}
-
-function Card({ title, action, className = '', children }) {
-  return <div className={'mc-card ' + className}>
-    <div className="mc-heading"><h2>{t(title)}</h2>{action}</div>{children}
-  </div>;
-}
-
-function Copy({ label, text, report, className = 'mc-quiet' }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      report(t('已复制'));
-      setCopied(true);
-    } catch { report(t('复制失败，请检查剪贴板权限。')); }
-  }
-  return <Button label={label} title={t(label)} className={className} onClick={copy} icon={copied ? 'check' : 'copy'} />;
-}
-
-function Confirm({ label, text, confirm }) {
-  const [asked, setAsked] = useState(false);
-  const trigger = useRef(null);
-  if (!asked) return <button ref={trigger} type="button" className="mc-btn mc-danger" onClick={() => setAsked(true)}>{t(label)}</button>;
-  return <div className="mc-confirm"><span>{t(text)}</span>
-    <Button autoFocus label="取消" onClick={() => { setAsked(false); requestAnimationFrame(() => trigger.current?.focus()); }} />
-    <Button label="确认" className="mc-danger" onClick={() => { setAsked(false); confirm(); }} />
-  </div>;
-}
 
 function Link({ tab, go, label }) {
   return <Button label={label} className="mc-link" onClick={() => go(tab)}><Glyph name="arrow" /></Button>;
@@ -116,75 +59,13 @@ function Catalog({ report }) {
   })}</div>;
 }
 
-function Permissions({ slot: { id, access, expires, label }, grant, fresh, sessionExpires, accountExpires }) {
-  const scope = access?.scope ?? 'draft';
-  const [next, setNext] = useState(scope);
-  const [duration, setDuration] = useState(access?.days ?? 0);
-  const days = next === 'draft' ? 0 : duration;
-  const unchanged = next === scope && days === (access?.days ?? 0);
-  const end = unchanged ? access?.expires : Math.min(expires,
-    days ? Date.now() + days * 86400_000 : sessionExpires, accountExpires ?? Infinity);
-  const secret = useRef(null);
-  const note = unchanged ? '' : t(next === 'publish' ? '允许持有密钥的 Agent 读取、修改账号动作，发布新分享或更新已有分享。'
-    : next === 'save' ? '允许持有密钥的 Agent 读取和修改账号动作。' : '取消后保留草稿，未提交的预览会失效。');
-  return <div className="mc-grant">
-    <div className="mc-control">
-      <select aria-label={t('{0} 的账号权限', label)} value={next} onChange={event => setNext(event.target.value)}>
-        <option value="draft">{t('仅草稿')}</option><option value="save">{t('账号读写')}</option>
-        <option value="publish">{t('账号读写与发布')}</option>
-      </select>
-      {Number.isFinite(sessionExpires) && next !== 'draft' && <>
-        <select aria-label={t('授权时长')} value={duration} onChange={event => setDuration(Number(event.target.value))}>
-          <option value="0">{t('随本次登录')}</option><option value="30">{t('最长 30 天')}</option><option value="90">{t('最长 90 天')}</option>
-        </select>
-        {!unchanged && !!days && fresh?.id !== id && <input type="password" ref={secret} autoComplete="off" spellCheck={false}
-          aria-label={t('粘贴这把 MCP 密钥')} placeholder={t('粘贴这把 MCP 密钥')} />}
-      </>}
-      <Button hidden={unchanged} label={next === 'draft' ? '取消授权' : '确认授权'}
-        onClick={() => grant(id, next, days, secret.current)} className="mc-primary" />
-    </div>
-    {next !== 'draft' && Number.isFinite(end) && <p className="mc-expiry">{t('账号权限至 {0}', stamp(end, true))}</p>}
-    {(note || !!days) && <p className="mc-hint">{note}{days ? ' ' + t('独立授权在退出网页或服务重启后仍有效，可随时取消。') : ''}</p>}
-  </div>;
-}
-
-function CreateKey({ fresh, loggedIn, login, create, hideKey, report }) {
-  const [visible, setVisible] = useState(false);
-  return <Card className="mc-create" title="创建密钥">
-    {!loggedIn ? <>
-      <p className="mc-hint">{t('登录 Quicker 后即可创建、查看和撤销密钥。')}</p>
-      <Button label="登录并创建密钥" onClick={login} className="mc-primary" icon="plus" />
-    </> : <>
-      {fresh ? <>
-        <p className="mc-banner">{t('密钥只显示一次，请立即复制并妥善保存。')}</p>
-        <div className="mc-control">
-          <input readOnly type={visible ? 'text' : 'password'} value={fresh.token} autoComplete="off" aria-label={t('新密钥')} />
-          <Button label={visible ? '隐藏' : '显示'} onClick={() => setVisible(!visible)} />
-          <Copy label="复制密钥" text={fresh.token} className="mc-primary" report={report} />
-        </div>
-        <Button label="已保存，隐藏密钥" onClick={hideKey} className="mc-link" icon="check" />
-      </> : <form className="mc-form" onSubmit={event => {
-        event.preventDefault();
-        const input = event.currentTarget.elements.label;
-        if (!input.value.trim()) return input.focus();
-        create(input.value.trim());
-      }}>
-        <label htmlFor="mc-key-name">{t('密钥名称')}</label>
-        <div className="mc-control"><input id="mc-key-name" name="label" placeholder={t('密钥名称，例如 Codex')} autoComplete="off" maxLength={48} required />
-          <Button type="submit" className="mc-primary" label="创建密钥" icon="plus" /></div>
-      </form>}
-      <p className="mc-hint">{t('每把密钥可存 30 个草稿，90 天后连同草稿一起过期。')}</p>
-    </>}
-  </Card>;
-}
-
 const warning = '撤销密钥会同时删除它的全部草稿。确定继续吗？';
-function UseKey({ connected, target, loggedIn, login, disconnect, revoke, connect }) {
+function UseKey({ connected, target, loggedIn, login, disconnect, revoke, connect, pending }) {
   return <Card className="mc-use" title="使用已有密钥打开草稿">
     {connected && !target ? <>
       <p className="mc-hint">{t('已连接。离开 MCP 工作台后会清除此处输入的密钥。')}</p>
-      <div className="mc-actions"><Button label="断开连接" onClick={disconnect} />
-        <Confirm label="撤销密钥" text={warning} confirm={() => revoke()} /></div>
+      <div className="mc-actions"><Button label="断开连接" disabled={pending} onClick={disconnect} />
+        <Confirm label="撤销密钥" disabled={pending} text={warning} confirm={() => revoke()} /></div>
     </> : <>
       {target && !loggedIn && <><p className="mc-hint">{t('请登录创建此草稿的账号，或使用对应的密钥。')}</p>
         <Button label="登录" onClick={login} icon="key" /></>}
@@ -196,7 +77,7 @@ function UseKey({ connected, target, loggedIn, login, disconnect, revoke, connec
         <label htmlFor="mc-existing">{t('已有密钥')}</label>
         <div className="mc-control">
           <input id="mc-existing" name="secret" type="password" autoComplete="off" spellCheck={false} required placeholder="qn_mcp_…" />
-          <Button type="submit" className="mc-primary" label={target ? '打开草稿' : '读取草稿'} icon="key" />
+          <Button type="submit" disabled={pending} className="mc-primary" label={target ? '打开草稿' : '读取草稿'} icon="key" />
         </div>
       </form>
       <p className="mc-hint">{t('密钥只在本页使用，不会写入浏览器存储。')}</p>
@@ -233,8 +114,8 @@ function Drafts({ rows, slots, initialScope, recent, go, refresh, loading, open,
 }
 
 function McpWorkspace(props) {
-  const { page, go, slots, spaces, rows, loggedIn, login, problem, loading, target, report, revoke, grant, showDrafts } = props;
-  const refresh = <Button label="刷新" className="mc-quiet" icon="reload" onClick={props.reload} />;
+  const { page, go, slots, spaces, rows, loggedIn, login, problem, loading, target, report } = props;
+  const refresh = <Button label="刷新" className="mc-quiet" icon="reload" disabled={props.pending} onClick={props.reload} />;
   const recent = rows.length > 0;
   const prompt = t('写一个动作，去掉选中文字首尾的空白并复制到剪贴板。先给我看保存预览，等我确认后保存到账号。');
   const hint = <p className="mc-hint">{t('正在加载…')}</p>;
@@ -249,7 +130,7 @@ function McpWorkspace(props) {
           <Button label={loggedIn ? '创建密钥' : '登录并创建密钥'} className="mc-primary" icon="plus" onClick={() => {
             go('keys');
             if (!loggedIn) login();
-            else document.getElementById('mc-key-name')?.focus();
+            else document.getElementById('mc-new-key')?.click();
           }} />
         </div>}
         {page === 'drafts' && !target && <Link tab="keys" go={go} label="管理密钥" />}
@@ -269,18 +150,7 @@ function McpWorkspace(props) {
           </Card>}
       </>}
       {page === 'keys' && <>
-        <CreateKey key={props.fresh?.id || 'create'} {...props} />
-        {loggedIn && <Card title="我的密钥" action={refresh}>
-          {!!spaces.length && <p className="mc-hint">{t(Number.isFinite(props.sessionExpires) ? '可随本次登录授权，或独立授权 30 天、90 天。密钥或 Quicker 授权提前到期时需重新授权。' : '账号权限随登录会话到期。退出登录或服务重启后需重新授权。')}</p>}
-          {loading ? hint : !spaces.length && !problem && <p className="mc-hint">{t('还没有密钥。')}</p>}
-          {spaces.map(slot => <div className="mc-record mc-key" key={slot.id}>
-            <Glyph name="key" /><div className="mc-name"><strong>{slot.label}</strong><small>{t('{0} 到期', stamp(slot.expires))}</small></div>
-            <Button className="mc-link" onClick={() => showDrafts(slot.id)}>{t('{0} 个草稿', slot.drafts.length)}</Button>
-            <Confirm label="撤销密钥" text={warning} confirm={() => revoke(slot.id)} />
-            <Permissions key={slot.access?.expires} slot={slot} grant={grant} fresh={props.fresh}
-              sessionExpires={props.sessionExpires} accountExpires={props.accountExpires} />
-          </div>)}
-        </Card>}
+        <Keys {...props} refresh={refresh} warning={warning} />
         <UseKey {...props} />
       </>}
       {page === 'drafts' && (target && loading ? hint : <>
@@ -312,27 +182,12 @@ export function createMcpWorkspace({ api, signedIn, go, openAction, login }) {
     const slots = manual ? [...spaces, manual] : spaces;
     const rows = slots.flatMap(slot => slot.drafts.map(draft => ({ ...draft, slot }))).sort((a, b) => b.updated - a.updated);
     renderInto(host, <McpWorkspace key={generation} {...{
-      page, go, slots, spaces, rows, loggedIn: signedIn(), login, problem, loading, target, report, status,
+      page, go, slots, spaces, rows, loggedIn: signedIn(), login, problem, loading, target, report, status, pending,
       initialScope: scope, connected: !!manual, fresh, sessionExpires, accountExpires, reload: () => run(reload),
       showDrafts(id) { scope = id; go('drafts'); },
       disconnect() { manual = null; scope = ''; render(); },
       hideKey() { fresh = null; render(); },
-      create: label => run(async current => {
-        const { token, id } = await command('issue', { label });
-        if (!current()) return;
-        fresh = { token, id };
-        render();
-        await reload(current);
-      }),
-      grant: (id, next, days, secret) => run(async current => {
-        const mcpKey = days ? (fresh?.id === id ? fresh.token : secret?.value.trim()) : undefined;
-        if (secret) secret.value = '';
-        if (days && !/^qn_mcp_[\w-]{43}$/.test(mcpKey ?? '')) throw new Error(t('请填写与该授权对应的 MCP 密钥。'));
-        await command('authorize', { id, scope: next, ...(Number.isFinite(sessionExpires) && { days, mcpKey }), confirmed: true });
-        if (!current()) return;
-        await reload(current);
-        if (current()) report(t('权限已更新'));
-      }),
+      saveKey: (params, onError) => run(current => updateKey(params, current, onError)),
       revoke: id => run(async current => {
         if (id) await command('revoke', { id });
         else await manageWithKey(manual.key, { action: 'revoke', confirmed: true });
@@ -353,7 +208,7 @@ export function createMcpWorkspace({ api, signedIn, go, openAction, login }) {
       connect(input) {
         if (pending) return;
         const key = input.value.trim();
-        if (!/^qn_mcp_[\w-]{43}$/.test(key)) {
+        if (!validKey(key)) {
           input.focus();
           problem = t('无法读取草稿，请检查密钥和链接。');
           return render();
@@ -380,27 +235,72 @@ export function createMcpWorkspace({ api, signedIn, go, openAction, login }) {
     render();
     host.setAttribute('aria-busy', 'true');
     try {
-      await task(current);
+      return await task(current);
     } catch (error) {
       if (current()) {
         loading = false;
         problem = error.message;
-        render();
       }
     } finally {
       if (current()) {
         pending = false;
         host.removeAttribute('aria-busy');
+        render();
       }
     }
   }
+  async function updateKey(params, current, onError) {
+    let issued;
+    try {
+      const result = await saveKeyAccess(params, {
+        command, current,
+        onIssued({ token, id, label, expires }) {
+          // 先保留一次性密钥。即使授权请求失败，也只需重试授权。
+          fresh = { token, id };
+          issued = { id, label, expires, drafts: [] };
+          spaces = [issued, ...spaces];
+        },
+      });
+      if (!result || !current()) return;
+      const slot = spaces.find(slot => slot.id === result.id);
+      slot.access = result.access;
+      if (fresh?.id === slot.id) delete fresh.warning;
+      if (!issued) report(t('权限已更新'));
+    } catch (error) {
+      if (!current()) return;
+      if (!issued && (!params.id || error.status < 500 || error.name === 'InvalidMcpKey')) {
+        onError(error.message);
+        return;
+      }
+      // 回执可能丢失，不能以原权限或用户的选择推断服务端实际状态。
+      if (issued) fresh.warning = t('密钥已创建，账号授权未能确认。请检查权限后重试。');
+      try {
+        await loadSpaces(current);
+        if (!current()) return;
+        const slot = spaces.find(slot => slot.id === (issued?.id ?? params.id));
+        const applied = slot && (slot.access?.scope ?? 'draft') === params.scope && (slot.access?.days ?? 0) === params.days;
+        if (issued && applied) delete fresh.warning;
+        if (!issued) problem = t('未收到授权结果，已刷新列表，请核对当前权限。');
+      } catch (readError) {
+        if (!current()) return;
+        const slot = issued ?? spaces.find(slot => slot.id === params.id);
+        slot.unverified = true;
+        problem = readError.message;
+      }
+    }
+    return true;
+  }
+  async function loadSpaces(current) {
+    const result = await command('list');
+    if (!current()) return;
+    spaces = result.spaces;
+    sessionExpires = result.sessionExpires;
+    accountExpires = result.accountExpires;
+  }
   async function reload(current) {
     if (signedIn()) {
-      const result = await command('list');
+      await loadSpaces(current);
       if (!current()) return;
-      spaces = result.spaces;
-      sessionExpires = result.sessionExpires;
-      accountExpires = result.accountExpires;
     }
     if (manual) {
       const result = await readWithKey(manual.key);
@@ -413,7 +313,6 @@ export function createMcpWorkspace({ api, signedIn, go, openAction, login }) {
       }
     }
     loading = false;
-    render();
   }
   function show(tab, id) {
     generation++;

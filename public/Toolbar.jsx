@@ -35,16 +35,15 @@ function Picker({ id, title, label, options, value, choose, children, disabled }
     event.preventDefault();
     event.stopPropagation();
   }
-  return <div className={id + '-picker'} ref={holder} onKeyDown={key}>
+  return <div className="preference-picker" ref={holder} onKeyDown={key}>
     <button type="button" id={id + '-toggle'} className="button text-button" aria-label={title} title={title} aria-haspopup="menu"
       disabled={disabled} aria-controls={id + '-options'} aria-expanded={open} onClick={() => setOpen(!open)}>{children}</button>
-    <div id={id + '-options'} role="menu" aria-label={label} hidden={!open}>
-      {id === 'theme' && <strong>{label}</strong>}
-      {Object.entries(options).map(([code, name]) =>
+    <div id={id + '-options'} className="preference-menu" role="menu" aria-label={label} hidden={!open}>
+      {open && Object.entries(options).map(([code, name]) =>
         <button type="button" role="menuitemradio" key={code} aria-checked={code === value} onClick={() => { close(); choose(code); }}
           lang={id === 'language' ? code : undefined} data-mode={id === 'theme' ? code : undefined}>
           {id === 'theme' ? <><Icon spec={'fa:Solid_' + symbols[code]} className="ui-icon" /><span className="theme-label">{t(name)}</span></> : name}
-          <Icon spec="fa:Solid_Check" className="ui-icon" />
+          {code === value && <Icon spec="fa:Solid_Check" className="ui-icon preference-check" />}
         </button>)}
     </div>
   </div>;

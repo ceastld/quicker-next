@@ -98,6 +98,11 @@ test('首页引用预渲染的工作台及带指纹的资源，延迟模块也�
     assert.match(reply.headers.get('cache-control'), /max-age=31536000, immutable/);
     if (path.endsWith('.js')) assert.match(reply.headers.get('content-type'), /^text\/javascript/);
     const content = await reply.text();
+    if (path.startsWith('/dist/main-') && path.endsWith('.css')) {
+      // 顶栏在首页和 MCP 页也可用，菜单定位与选中态不能依赖编辑器的延迟样式。
+      assert.match(content, /\.preference-menu[^{]*\{[^}]*position:absolute/);
+      assert.match(content, /\.preference-menu \[aria-checked=true\]/);
+    }
     for (const [, file] of content.matchAll(/["'](?:\.\/|\/dist\/)([\w-]+\.(?:js|css|json|woff2))["']/g)) {
       files.add('/dist/' + file);
     }

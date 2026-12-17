@@ -19,10 +19,10 @@ UNIT = 'quicker-web-sync.service'
 LIMIT = 12 * 1024 * 1024
 FILE = re.compile(
     r'LICENSE|package\.json|version\.json|[a-z-]+\.mjs|agent/module-search\.mjs|'
-    r'public/[a-z-]+\.js|public/assets/[\w-]+\.(?:json|txt)|'
+    r'public/[a-z0-9-]+\.js|public/assets/[\w-]+\.(?:json|txt)|'
     r'public/dist/(?:index\.html|[\w-]+-[a-f0-9]{8,16}\.(?:js|css|json|woff2))', re.ASCII)
 REQUIRED = ('server.mjs', 'public/dist/index.html', 'public/agent-worker.js',
-            'public/alinko-callback.js', 'public/assets.js', 'public/assets/step-catalog.json')
+            'public/alinko-callback.js', 'public/i18n.js', 'public/assets.js', 'public/assets/step-catalog.json')
 
 
 def extract(archive, stage, sha):

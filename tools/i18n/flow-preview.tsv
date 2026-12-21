@@ -1,0 +1,14 @@
+打开子程序	Open subprogram	サブプログラムを開く	서브프로그램 열기
+动态调用	Dynamic call	動的呼び出し	동적 호출
+未找到子程序	Subprogram not found	サブプログラムが見つかりません	서브프로그램을 찾을 수 없음
+子程序由运行时的参数决定。	The subprogram is chosen at runtime.	サブプログラムは実行時のパラメーターで決まります。	실행 시 매개변수에 따라 서브프로그램이 결정됩니다.
+当前目录中没有这个公共子程序。	This shared subprogram is missing from the current catalog.	この共有サブプログラムは現在の一覧にありません。	현재 목록에 이 공유 서브프로그램이 없습니다.
+当前流程中没有这个内嵌子程序。	This embedded subprogram is missing from the current flow.	この埋め込みサブプログラムは現在のフローにありません。	현재 흐름에 이 내장 서브프로그램이 없습니다.
+检测到递归调用，已停止展开。	Stopped expanding at a recursive call.	再帰呼び出しのため展開を停止しました。	재귀 호출이 감지되어 펼치기를 중지했습니다.
+嵌套层级过多，请单独打开子程序。	Nesting limit reached. Open the subprogram separately.	入れ子の上限に達しました。サブプログラムを個別に開いてください。	중첩 한도에 도달했습니다. 서브프로그램을 따로 열어 주세요.
+无法读取子程序流程，已保留调用参数。	Could not load the subprogram. Call arguments are still available.	サブプログラムを読み込めません。呼び出し引数は表示できます。	서브프로그램을 읽을 수 없습니다. 호출 인수는 계속 볼 수 있습니다.
+受保护的子程序没有可预览的步骤。	This protected subprogram has no steps available for preview.	保護されたサブプログラムにプレビューできるステップがありません。	보호된 서브프로그램에 미리 볼 수 있는 단계가 없습니다.
+收起子程序「{0}」	Collapse subprogram “{0}”	サブプログラム「{0}」を折りたたむ	서브프로그램 ‘{0}’ 접기
+展开子程序「{0}」	Expand subprogram “{0}”	サブプログラム「{0}」を展開	서브프로그램 ‘{0}’ 펼치기
+正在读取子程序流程…	Loading subprogram steps…	サブプログラムのステップを読み込み中…	서브프로그램 단계 불러오는 중…
+搜索步骤、子程序或参数	Search steps, subprograms or parameters	ステップ、サブプログラム、パラメーターを検索	단계, 서브프로그램 또는 매개변수 검색

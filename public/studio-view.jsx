@@ -7,6 +7,7 @@ import { branches } from './studio-model.js';
 import { parameterLanguage } from './syntax.js';
 import { keyOperationPreview } from './key-editor.js';
 import { stepInputPreview } from './field-editors.js';
+import { callPresentation } from './flow-preview.js';
 
 export function ScopeTabs({ doc, title, scope, scopes, positions, metaOpen, goScope, meta, close, manage, create }) {
   if (!doc.composite) return <>
@@ -69,7 +70,12 @@ export function FlowToolbar({ selected, index, length, disabled, canAsk, ask, ap
   </>;
 }
 
-function summary(step, scope, target) {
+function summary(step, model, target) {
+  if (step.key.toLowerCase() === 'sys:subprogram') {
+    const scope = target?.scope && model.scopes.find((s) => s.path === target.scope);
+    const call = callPresentation(step, target, scope);
+    return { title: call.title, text: [call.kind, call.hint].filter(Boolean).join(' · '), icon: scope?.icon };
+  }
   const output = step.outputs.map((p) => p.variable).filter(Boolean).join(locale() === 'zh-CN' || locale() === 'ja' ? '、' : ', ');
   const value = (param) => param.variable ? '{' + param.variable + '}' : string(param.value) || String(param.value ?? '');
   const primary = step.inputs.find((param) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(param.key))
@@ -94,21 +100,22 @@ function StepRow({ entry, rows, at, parts, closed, view, actions }) {
   const raw = entry.data;
   const path = displayPath(entry.path);
   const target = useMemo(() => resolveStepTarget(entry, scope, model, items), [entry, scope, model, items]);
-  const { text, language } = useMemo(() => summary(entry, scope, target), [entry, scope, target]);
+  const { text, language, title, icon } = useMemo(() => summary(entry, model, target), [entry, model, target]);
   const className = 'st-node' + (entry.disabled ? ' st-disabled' : '') + (hits.has(entry) ? ' st-match' : '');
   return <div className="st-node-row">
     {parts.length > 0 && <Tool iconOnly label={closed ? t('展开分支') : t('折叠分支')} className="st-tool st-fold"
       glyph={closed ? 'ChevronRight' : 'ChevronDown'} onClick={() => actions.fold(raw)} />}
     <button type="button" className={className} data-path={entry.path} aria-pressed={raw === selected}
-      data-kind={parts.length ? 'branch' : entry.key === 'sys:subprogram' ? 'sub' : 'step'}
-      aria-label={entry.name + ' · ' + path} title={text + '\n' + t('双击编辑参数 · 右键更多操作')}
+      data-kind={parts.length ? 'branch' : title ? 'sub' : 'step'}
+      aria-label={[entry.name, title, path].filter(Boolean).join(' · ')}
+      title={[title, text, t('双击编辑参数 · 右键更多操作')].filter(Boolean).join('\n')}
       onClick={(e) => actions.select(raw, e.altKey)} onDoubleClick={(e) => { if (!e.altKey) actions.doubleClick(); }}
       onContextMenu={(e) => actions.menu(raw, e)}
       draggable onDragStart={(e) => actions.startDrag(e, entry, rows)} {...actions.dropEvents(at)}>
       <span className="st-number">{at.index + 1}</span>
-      <Icon spec={entry.icon} fallback="fa:Solid_Cube" />
+      <Icon spec={icon || entry.icon} fallback="fa:Solid_Cube" />
       <div className="st-step-text">
-        <strong>{entry.name}</strong>
+        <strong>{title || entry.name}</strong>
         <span>{language && (language !== 'auto' || /^\$[=$]/.test(text))
           ? <Syntax text={text.slice(0, 350)} language={language} scope={scope} /> : text}</span>
       </div>
@@ -158,10 +165,11 @@ export function FlowCanvas({ scope, model, items, lookup, selected, folded, find
     const matches = new Set();
     if (query) for (const entry of lookup.values()) {
       const body = JSON.stringify(entry.data, (key, value) => /^(if|else)steps$/i.test(key) ? undefined : value);
-      if ((entry.name + entry.key + body).toLowerCase().includes(query)) matches.add(entry);
+      const target = resolveStepTarget(entry, scope, model, items);
+      if ([entry.name, entry.key, target?.title, body].join(' ').toLowerCase().includes(query)) matches.add(entry);
     }
     return matches;
-  }, [lookup, find]);
+  }, [lookup, find, scope, model, items]);
   const current = [...hits].indexOf(lookup.get(selected));
   return <div className="st-sheet">
     <div className="st-flow-caption">

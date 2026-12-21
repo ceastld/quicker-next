@@ -72,11 +72,11 @@ export function display(value) {
   return JSON.stringify(value, null, 2);
 }
 
-function lookup(items, target) {
+function lookup(items, target, label = 'name') {
   const needle = target.trim().toLowerCase();
   if (!needle) return null;
   return items.find((entry) => entry.id?.toLowerCase() === needle)
-    ?? items.find((entry) => entry.name?.toLowerCase() === needle) ?? null;
+    ?? items.find((entry) => entry[label]?.toLowerCase() === needle) ?? null;
 }
 
 export function normalizeParams(value, direction) {
@@ -271,14 +271,22 @@ export function flattenSteps(steps) {
   return steps.flatMap((step) => [step, ...step.branches.flatMap((branch) => flattenSteps(branch.steps))]);
 }
 
+export function subprogramReference(step) {
+  const param = step.inputs.find((p) => p.key.toLowerCase() === 'subprogram');
+  const raw = string(param?.value ?? field(step.data, 'subProgram')).trim();
+  const dynamic = param?.variable ? '{' + param.variable + '}' : /^\$[=$]/.test(raw) ? raw : '';
+  const external = !dynamic && raw.startsWith('%%');
+  return { raw, dynamic, external, target: external ? raw.slice(2).trim() : raw };
+}
+
 export function resolveStepTarget(step, scope, model, items) {
   const key = step.key.toLowerCase();
   if (key === 'sys:subprogram') {
-    const target = string(step.inputs.find((param) => param.key.toLowerCase() === 'subprogram' && !param.variable)?.value
-      ?? field(step.data, 'subProgram'));
-    if (target.startsWith('%%')) {
+    const { target, dynamic, external } = subprogramReference(step);
+    if (dynamic || !target) return null;
+    if (external) {
       const pool = items.filter((item) => item.type === 2);
-      const found = lookup(pool.map((item) => ({ ...item, name: item.title })), target.slice(2));
+      const found = lookup(pool, target, 'title');
       return found ? { key: found.key, title: found.title } : null;
     }
     const local = model.scopes.filter((entry) => entry.path !== 'main'

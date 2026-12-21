@@ -1,5 +1,6 @@
 import { makeViewer, resolveStepTarget } from './model.js';
 import { cloudKey } from './sync.js';
+import { locale } from './i18n.js';
 
 // 公共子程序的签名只在查看调用步骤时获取。复用当前版本的已打开文档和正文缓存。
 // 同步路径保持编辑器焦点及滚动位置，异步路径按条目版本合并并发请求。
@@ -8,10 +9,13 @@ export function createSubprogramLoader(state, request) {
   const signatures = new WeakMap();
   function signature(item, result) {
     if (!result?.content || result.truncated) return null;
-    if (signatures.get(result)?.content === result.content) return signatures.get(result).value;
-    const scope = makeViewer(item, result.content)?.scopes?.[0];
-    const value = scope ? { name: item.title, variables: scope.variables } : null;
-    signatures.set(result, { content: result.content, value });
+    const cached = signatures.get(result);
+    if (cached?.content === result.content && cached.locale === locale()) return cached.value;
+    // 同一份正文为参数编辑器提供签名，也为只读预览提供带模块定义的完整流程。
+    const model = makeViewer(item, result.content, state.moduleCatalog);
+    const scope = model?.scopes?.[0];
+    const value = scope ? { name: scope.name || item.title, variables: scope.variables, model } : null;
+    signatures.set(result, { content: result.content, locale: locale(), value });
     return value;
   }
   return function loadSubprogram(key, draft = true) {
@@ -25,7 +29,11 @@ export function createSubprogramLoader(state, request) {
     const current = () => state.items.includes(item) && state.session === session;
     const run = Promise.resolve().then(() => request(item, current)).then((result) => {
       if (!result || !current()) return null;
-      if (!state.cache.has(key) && state.cache.size >= 5) state.cache.delete(state.cache.keys().next().value);
+      // 连续展开多个公共子程序时保留正在预览的主文档，返回设计器仍要使用它的原文。
+      if (!state.cache.has(key) && state.cache.size >= 5) {
+        const oldest = [...state.cache.keys()].find((key) => key !== state.selected?.key);
+        state.cache.delete(oldest);
+      }
       state.cache.set(key, result);
       return signature(item, result);
     }).catch(() => null).finally(() => pending.delete(item));

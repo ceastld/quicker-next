@@ -144,7 +144,12 @@ export async function start(actions, update) {
   function setupEditor({ createStudio, createDesigner, createSceneBrowser, createPanelManager, bindProgramSave, bindManifest, bindRelease }) {
     designer = createDesigner(element('viewer'), {
       loadSubprogram: (key) => loadSubprogram(key, false),
-      items: () => state.items, open: (key) => openItem(key, { linked: true }), stage: () => state.viewerStage,
+      items: () => state.items,
+      stage: () => state.viewerStage,
+      open(key, path) {
+        if (state.selected) pinDocument(state.documents.get(cloudKey(state.selected)));
+        openItem(key, { linked: true, path });
+      },
     });
     studio = createStudio(element('studio'), {
       loadSubprogram,
@@ -1222,6 +1227,7 @@ export async function start(actions, update) {
       const tabsChanged = markVersions(state.documents.values(), state.active, next.changed, byKey);
       if (state.selected && !next.changed.has(state.selected.key)) {
         state.selected = byKey.get(state.selected.key);
+        if ([...next.changed].some((key) => key.startsWith('2:'))) designer?.refreshReferences();
       } else if (state.selected) {
         const latest = byKey.get(state.selected.key);
         const opening = Boolean(state.pending);

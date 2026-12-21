@@ -1,13 +1,13 @@
-import { createElement as h, Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createElement as h, Fragment, lazy, Suspense, useRef, useState } from 'react';
 import { Icon, renderInto } from './ui.js';
 import { Syntax } from './editor-ui.js';
-import { t, locale, sourceLabel } from './i18n.js';
-import { display, displayPath, field, flattenSteps, kinds, makeViewer, operationLabel, record, resolveStepTarget, string } from './model.js';
+import { t, locale } from './i18n.js';
+import { display, field, flattenSteps, kinds, makeViewer, operationLabel, record, string } from './model.js';
 import { PagePreview } from './panels.js';
 import { parameterLanguage } from './syntax.js';
 import { parameterFields } from './parameter-fields.js';
-import { subprogramTarget } from './subprogram-target.js';
-import { stepInputPreview } from './field-editors.js';
+
+const FlowPreview = lazy(() => import('./FlowPreview.jsx'));
 
 const tabNames = {
   flow: '流程预览', vars: '变量', scopes: '子程序', meta: '属性', source: '源码',
@@ -108,43 +108,41 @@ function ParamValue({ step, def, scope, direction }) {
 }
 
 function ParamList({ title, step, scope, direction, target }) {
-  const params = parameterFields(step, direction, target).filter((definition) => definition.param);
+  const call = step.key.toLowerCase() === 'sys:subprogram';
+  const params = parameterFields(step, direction, target).filter((def) =>
+    (def.param && !(call && direction === 'input' && def.key.toLowerCase() === 'subprogram'))
+    || (call && direction === 'input' && /^var:/i.test(def.key) && def.defaultValue != null));
   const labels = step.runner?.[direction + 'Labels'];
   return h('section', { className: 'property-section' }, h('h4', null, title),
     !params.length ? h('p', { className: 'muted' }, t('无')) :
       h('dl', { className: 'param-list' }, params.map((def) =>
-        h('div', { key: def.param.key },
-          h('dt', { title: [def.param.key, def.type, def.description].filter(Boolean).join(' · ') },
-            def.name || field(labels, def.param.key) || def.param.key),
-          h('dd', null, h(ParamValue, { step, def, scope, direction }))))));
+        h('div', { key: def.key },
+          h('dt', { title: [def.key, def.type, def.description].filter(Boolean).join(' · ') },
+            def.name || field(labels, def.key) || def.key),
+          h('dd', null, !def.param && h('small', { className: 'param-default' }, t('默认值')),
+            h(ParamValue, { step, def: def.param ? def : { ...def, param: { key: def.key, value: def.defaultValue } }, scope, direction }))))));
 }
 
-function StepInspector({ step, scope, model, actions, focusFlow }) {
-  const [signature, setSignature] = useState(null);
-  useLayoutEffect(() => {
-    let active = true;
-    const next = subprogramTarget({ step, scope, model, items: actions.items(), loadSubprogram: actions.loadSubprogram });
-    if (next?.then) next.then((value) => { if (active) setSignature(value); });
-    setSignature(next);
-    return () => { active = false; };
-  }, [step, scope, model, actions]);
-  const target = resolveStepTarget(step, scope, model, actions.items());
+function StepInspector({ row, actions, focusFlow, loading }) {
+  const { step, scope, signature, link: target, call } = row;
   const reason = string(field(step.data, 'unsupportedReason'));
   return h(Fragment, null,
     h('div', { className: 'inspector-heading' }, h('p', { className: 'pane-label' }, t('步骤详情')),
       h('button', { type: 'button', onClick: focusFlow, className: 'button text-button small inspector-back' }, t('返回流程'))),
-    h('div', { className: 'inspector-title' }, h(Icon, { spec: step.icon, fallback: 'fa:Solid_ArrowRight' }),
-      h(Heading, { title: step.name, description: step.key })),
-    step.runner?.description && step.runner.description !== step.name
+    h('div', { className: 'inspector-title' }, h(Icon, { spec: row.icon, fallback: 'fa:Solid_ArrowRight' }),
+      h(Heading, { title: row.title, description: call?.kind || step.key })),
+    call && signature?.description && h('p', { className: 'muted inspect-description' }, signature.description),
+    call && !target && call.raw && !call.dynamic && h('code', { className: 'unresolved-ref' }, call.raw),
+    !call && step.runner?.description && step.runner.description !== step.name
       && h('p', { className: 'muted inspect-description' }, step.runner.description),
-    step.note && h('p', { className: 'inspect-note' }, step.note),
+    (call?.note || step.note) && h('p', { className: 'inspect-note' }, call?.note || step.note),
     (step.disabled || step.delay > 0) && h('div', { className: 'viewer-badges' },
       step.disabled && h('span', { className: 'badge warning' }, t('已禁用')),
       step.delay > 0 && h('span', { className: 'badge' }, t('延迟 {0} ms', step.delay))),
     target && h('button', { type: 'button', className: 'button secondary follow-link', onClick: () => actions.follow(target) },
-      t('查看 {0}', target.title)),
+      h(Icon, { spec: 'fa:Solid_ExternalLinkAlt', className: 'ui-icon' }), call ? t('打开子程序') : t('查看 {0}', target.title)),
     h(DocsLink, { raw: step.runner?.helpLink }),
-    signature?.then ? h('p', { className: 'muted' }, t('正在读取子程序参数…'))
+    loading ? h('p', { className: 'muted' }, t('正在读取子程序参数…'))
       : h(Fragment, null,
         h(ParamList, { title: t('输入参数'), step, scope, direction: 'input', target: signature }),
         h(ParamList, { title: t('输出到变量'), step, scope, direction: 'output', target: signature })),
@@ -154,69 +152,7 @@ function StepInspector({ step, scope, model, actions, focusFlow }) {
     h('details', { className: 'raw-details' }, h('summary', null, t('步骤原始数据')), h(Code, { value: step.data, language: 'json' })));
 }
 
-function matches(step, query) {
-  return [step.name, sourceLabel(step.name), step.note, step.key].some((value) => value.toLowerCase().includes(query));
-}
-
-function stepHint(step) {
-  if (step.note) return step.note;
-  const preview = stepInputPreview(step);
-  if (preview) return preview.slice(0, 110);
-  const sub = step.key.toLowerCase() === 'sys:subprogram';
-  const first = step.inputs.find((entry) => !sub || entry.key.toLowerCase() !== 'summary') ?? step.outputs[0];
-  if (!first) return '';
-  const value = first.variable ? '{' + first.variable + '}' : display(first.value);
-  const label = field(step.runner?.inputLabels, first.key) || (sub ? first.key.replace(/^var:/i, '') : first.key);
-  return label + ' · ' + value.replace(/\s+/g, ' ').slice(0, 110);
-}
-
-function StepList({ steps, view, depth = 0 }) {
-  const { query, visible, hits, selected, select, opened, toggle } = view;
-  return h('ol', { className: 'step-list' }, steps.map((step) => {
-    if (query && !visible.has(step)) return null;
-    const hint = stepHint(step);
-    return h('li', { key: step.path, className: 'step-block' },
-      h('button', { className: hits.has(step) ? 'step-row search-hit' : 'step-row', type: 'button',
-        'data-path': step.path, 'aria-pressed': selected === step, onClick: () => select(step) },
-      h('span', { className: 'step-number', title: displayPath(step.path) }, step.path.split('.').at(-1)),
-      h(Icon, { spec: step.icon, fallback: 'fa:Solid_ArrowRight' }),
-      h('span', { className: 'step-name-group' }, h('strong', { className: 'step-name' }, step.name),
-        hint && h('span', { className: 'step-hint' }, hint)),
-      step.disabled && h('span', { className: 'badge warning' }, t('已禁用'))),
-      step.branches.map((branch) => {
-        if (query && !branch.steps.some((child) => visible.has(child))) return null;
-        const path = branch.steps[0].path;
-        const open = opened.get(path) ?? !step.collapsed;
-        return h('details', { key: path, className: depth > 4 ? 'flow-branch flat' : 'flow-branch', 'data-path': path,
-          open: query ? true : open, onToggle(e) { if (!query) toggle(path, e.currentTarget.open); } },
-        h('summary', { className: 'branch-caption' }, h('span', null, branch.name),
-          h('small', { className: 'branch-count' }, branch.steps.length)),
-        h(StepList, { steps: branch.steps, view, depth: depth + 1 }));
-      }));
-  }));
-}
-
-function filterSteps(steps, query) {
-  const hits = new Set(), visible = new Set();
-  const visit = (steps) => {
-    for (const step of steps) {
-      const hit = matches(step, query);
-      if (hit) hits.add(step);
-      for (const branch of step.branches) visit(branch.steps);
-      if (hit || step.branches.some((branch) => branch.steps.some((child) => visible.has(child)))) visible.add(step);
-    }
-  };
-  if (query) visit(steps);
-  return { hits, visible };
-}
-
-function Flow({ scope, model, state, actions }) {
-  const flow = useRef(null), details = useRef(null);
-  const [text, setText] = useState(state.query);
-  const [path, setPath] = useState(state.step);
-  const all = useMemo(() => flattenSteps(scope.steps), [scope]);
-  const query = text.trim().toLowerCase();
-  const { hits, visible } = useMemo(() => filterSteps(scope.steps, query), [scope, query]);
+function Flow({ scope, model, state, actions, owner }) {
   if (model.source && scope.path === 'main') {
     const data = field(model.root, 'operationPayload') ?? field(field(model.root, 'operation'), 'operationPayload');
     const labels = [
@@ -227,40 +163,9 @@ function Flow({ scope, model, state, actions }) {
       h(Code, { value: model.source, language: 'csharp', scope }),
       h(Properties, { title: t('脚本配置'), data: selected(data, labels), labels }));
   }
-  if (!all.length) return h('p', { className: 'viewer-empty' }, t('这个作用域没有步骤。'));
-  const current = all.find((step) => step.path === path) ?? all[0];
-  const view = {
-    query, visible, hits, selected: current, opened: state.branches,
-    toggle(key, open) { state.branches.set(key, open); },
-    select(step) {
-      state.step = step.path;
-      setPath(step.path);
-      if (matchMedia('(max-width: 1000px)').matches) details.current.focus({ preventScroll: false });
-    },
-  };
-  const openAll = (open) => {
-    for (const branch of flow.current.querySelectorAll('details.flow-branch')) {
-      if (!query) state.branches.set(branch.dataset.path, open);
-      branch.open = open;
-    }
-  };
-  const utility = (label, name, glyph, open) => h('button', { type: 'button', className: 'button text-button small',
-    'aria-label': label, onClick: () => openAll(open) }, h(Icon, { spec: glyph, className: 'ui-icon' }), name);
-  return h('div', { className: 'designer-body' },
-    h('section', { className: 'flow-panel', ref: flow, tabIndex: -1, 'aria-label': t('流程') },
-      h('div', { className: 'flow-heading' }, h('h3', null, t('流程')),
-        h('span', { className: 'figure' }, query ? t('{0} / {1} 步', hits.size, all.length) : t('{0} 步', all.length))),
-      h('div', { className: 'flow-toolbar' },
-        h('input', { type: 'search', value: text, placeholder: t('搜索步骤、模块或备注'), 'aria-label': t('搜索步骤'),
-          onChange(e) { state.query = e.target.value; setText(state.query); } }),
-        h('div', { className: 'flow-utilities' },
-          utility(t('展开全部分支'), t('展开'), 'fa:Solid_ExpandAlt', true),
-          utility(t('折叠全部分支'), t('折叠'), 'fa:Solid_CompressAlt', false))),
-      h('div', { className: 'flow-tree' }, query && !visible.size ? h('p', { className: 'viewer-empty' }, t('没有匹配的步骤。'))
-        : h(StepList, { steps: scope.steps, view }))),
-    h('aside', { ref: details, className: 'step-inspector', tabIndex: -1, 'aria-label': t('步骤详情') },
-      h(StepInspector, { key: current.path, step: current, model, scope, actions,
-        focusFlow: () => flow.current.focus({ preventScroll: false }) })));
+  if (!scope.steps.length) return h('p', { className: 'viewer-empty' }, t('这个作用域没有步骤。'));
+  return h(Suspense, { fallback: h('p', { className: 'viewer-empty', role: 'status' }, t('正在加载…')) },
+    h(FlowPreview, { model, scope, owner, actions, state, Inspector: StepInspector }));
 }
 
 const variableLabels = [
@@ -362,9 +267,10 @@ function Viewer({ current, model, state, actions }) {
   const scope = model?.scopes?.find((entry) => entry.path === path);
   const picker = useRef(null);
   function follow(target) {
-    if (target.key) return actions.open(target.key);
+    if (target.key) return actions.open(target.key, target.scope);
     state.step = state.query = '';
     state.branches.clear();
+    state.expanded = new Map();
     state.scope = target.scope;
     setPath(target.scope);
     if (tab === 'scopes') setTab('flow');
@@ -374,7 +280,8 @@ function Viewer({ current, model, state, actions }) {
     switch (tab) {
       case 'source': return h(Source, { current });
       case 'page': return h(Page, { model, actions });
-      case 'flow': return h(Flow, { key: scope.path, scope, model, state, actions: { ...actions, follow } });
+      case 'flow': return h(Flow, { key: locale() + scope.path + '@' + current.references, scope, model, state,
+        owner: item.key, actions: { ...actions, follow } });
       case 'vars': return h(Variables, { key: scope.path, scope });
       case 'scopes': return h(Scopes, { model, state, follow });
       case 'meta': return h(Metadata, { item, model, scope });
@@ -402,13 +309,18 @@ export function createDesigner(container, actions) {
   let current;
   let model;
   let generation = 0;
-  const state = { tab: 'flow', scope: 'main', step: '', query: '', branches: new Map() };
+  const state = { tab: 'flow', scope: 'main', step: '', query: '', branches: new Map(), expanded: new Map() };
 
   function render() {
     renderInto(container, current && h(Viewer, { key: generation, current, model, actions, state }));
   }
 
   return {
+    refreshReferences() {
+      if (!current) return;
+      current.references++;
+      render();
+    },
     refreshLanguage(catalog = current?.catalog) {
       if (!current) return;
       const scroll = [...container.querySelectorAll('.viewer-panel,.flow-tree,.step-inspector,.viewer-code')]
@@ -427,9 +339,9 @@ export function createDesigner(container, actions) {
     },
     set(item, result, catalog) {
       generation++;
-      Object.assign(state, { tab: item.type === 3 ? 'command' : 'flow', scope: 'main', step: '', query: '' });
+      Object.assign(state, { tab: item.type === 3 ? 'command' : 'flow', scope: 'main', step: '', query: '', expanded: new Map() });
       state.branches.clear();
-      current = { item, ...result, catalog };
+      current = { item, ...result, catalog, references: 0 };
       model = result.truncated ? null : makeViewer(item, result.content, catalog);
       render();
       return model?.presentation;

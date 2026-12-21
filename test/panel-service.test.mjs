@@ -29,7 +29,7 @@ function fixture() {
   };
   const snapshot = () => ({
     generation: remote.generation, baseline: 100 + remote.row.revision,
-    sceneNames: new Map(), panels: new Map([[panelId, { ...remote.row }]]),
+    sceneNames: new Map(), panels: new Map([remote.row, remote.target].filter(Boolean).map((row) => [row.id, { ...row }])),
     items: new Map(remote.actions.map((id) => ['1:' + id, { id, type: 1, revision: 1, title: '测试' }])),
   });
   const client = {
@@ -126,6 +126,68 @@ async function setup() {
   const apply = (ticket) => panelCommand(client, session, 'apply', confirmed(ticket));
   return { session, client, remote, prepare, apply };
 }
+
+async function transferSetup() {
+  const { client, remote } = fixture();
+  const session = {};
+  remote.target = {
+    ...remote.row, id: randomUUID(), logicalId: 'panel:common',
+    data: JSON.stringify({ schemaVersion: 2, sceneExe: 'common', entries: [], protected: 'private-target' }),
+  };
+  client.savePlacements = async (_, writes) => {
+    remote.saves.push(writes.map(({ item }) => item.id));
+    return writes.map(({ item, raw }) => {
+      const row = item.id === panelId ? remote.row : remote.target;
+      row.revision++;
+      if (remote.mismatch !== item.id) row.data = raw;
+      return { id: row.id, revision: row.revision };
+    });
+  };
+  await refresh(client, session);
+  const tag = session.catalog.panels.get(panelId).etag;
+  const targetTag = session.catalog.panels.get(remote.target.id).etag;
+  const prepare = (patch) => panelCommand(client, session, 'prepare', { tag, transfer: { targetTag, ids: [action] }, ...patch });
+  const apply = (ticket, owner = session) => panelCommand(client, owner, 'apply', { ...confirmed(ticket), transfer: { ids: [extra] } });
+  return { remote, session, prepare, apply, tag };
+}
+
+test('跨面板预览只透露两份投影，确认票据绑定会话、入口和双方版本，同批提交后分别回读', async () => {
+  const { remote, session, prepare, apply, tag } = await transferSetup();
+  await assert.rejects(prepare({ changes }), { status: 422 });
+  await assert.rejects(prepare({ transfer: { targetTag: tag, ids: [action] } }), { status: 422 });
+  const result = await prepare();
+  assert.doesNotMatch(JSON.stringify(result), /private-/);
+  assert.deepEqual(result.preview.entries, []);
+  assert.deepEqual(result.targetPreview.entries, [{ actionId: action, groupId: null, isPinned: false }]);
+  await assert.rejects(apply(result.ticket, { ...session }), { status: 409 });
+  assert.deepEqual(remote.saves, []);
+  const saved = await apply(result.ticket);
+  assert.equal(saved.targetTag, session.catalog.panels.get(remote.target.id).etag);
+  assert.equal(saved.tag, session.catalog.panels.get(panelId).etag);
+  assert.deepEqual(remote.reads, [4, 4, 4, 4, 5, 5]);
+  assert.equal(JSON.parse(remote.target.data).entries[0].Notes, 'private-note');
+  assert.equal(JSON.parse(remote.target.data).protected, 'private-target');
+  await assert.rejects(apply(result.ticket), { status: 409 });
+  assert.deepEqual(remote.saves, [[remote.target.id, panelId]]);
+});
+
+test('跨面板任一版本变化、正文变化、动作失效时拒写，任一回读不符时不重试', async () => {
+  for (const update of [(r) => r.row.revision++, (r) => r.target.revision++, (r) => r.target.data += ' ', (r) => r.actions = []]) {
+    const { remote, prepare, apply } = await transferSetup();
+    const result = await prepare();
+    update(remote);
+    await assert.rejects(apply(result.ticket), { status: 409 });
+    assert.equal(remote.saves.length, 0);
+  }
+  for (const key of ['row', 'target']) {
+    const { remote, prepare, apply } = await transferSetup();
+    remote.mismatch = remote[key].id;
+    const result = await prepare();
+    await assert.rejects(apply(result.ticket), { status: 502 });
+    await assert.rejects(apply(result.ticket), { status: 409 });
+    assert.equal(remote.saves.length, 1);
+  }
+});
 
 test('外置面板在同版本同路径返回不同正文时不覆盖', async () => {
   const { client, remote } = fixture();

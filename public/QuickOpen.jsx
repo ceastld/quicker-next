@@ -19,6 +19,7 @@ function Result({ row, index, active, activate, highlight }) {
   const kind = kinds[row.type];
   const title = row.type === 11 ? pageTitle(row.title) : row.title;
   return <div className="quick-result" id={'quick-result-' + index} role="option" aria-selected={active}
+    onContextMenu={row.panelAction ? (event) => actions.panelMenu(event, row) : undefined}
     title={[title, row.description, row.id].filter(Boolean).join('\n')}
     onMouseDown={(event) => event.preventDefault()} onClick={() => activate(index)}
     onPointerMove={() => { if (!active) highlight(index); }}>

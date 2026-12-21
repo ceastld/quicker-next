@@ -6,11 +6,12 @@ import { Icon, renderInto } from './ui.js';
 
 const pageSize = 160;
 
-function Tiles({ rows, open }) {
+function Tiles({ rows, open, panelMenu }) {
   return <div className="scene-grid">
     {rows.map((row) => {
       const { item } = row;
       return <button type="button" key={row.id} className="scene-tile" onClick={() => open(row)}
+        onContextMenu={(event) => panelMenu(event, item, row.sceneExe)}
         title={[item.title, row.path, item.description, t('在设计器中打开')].filter(Boolean).join('\n')}
         aria-label={row.isPinned ? t('{0}（置顶）', item.title) : undefined}>
         <Icon spec={item.icon} fallback={kinds[1].icon} />
@@ -57,7 +58,7 @@ function SceneBrowser({ view, opts: { active, status }, actions, position }) {
   function tiles(entries) {
     const rows = entries.slice(0, limit - shown);
     shown += rows.length;
-    return <Tiles rows={rows} open={actions.open} />;
+    return <Tiles rows={rows} open={actions.open} panelMenu={actions.panelMenu} />;
   }
   for (const section of view.sections) {
     if (shown >= limit || loading) break;

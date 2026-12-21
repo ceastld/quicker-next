@@ -1,4 +1,5 @@
 import { Problem, guid, parseObject } from './quicker.mjs';
+import { reorderPanelEntry } from './public/panel-model.js';
 
 // PanelSceneConfigPersistenceCodec 还为 2.1.20 双写一份按分组名定位的入口。
 const alias = 'CSkYkHa6XKc';
@@ -163,6 +164,15 @@ function editGroup({ groups, entries }, change) {
 
 function editEntries({ groups, entries, removed }, change) {
   const { type, ids, pinned } = change;
+  if (type === 'reorder') {
+    parameter(Array.isArray(ids) && ids.length === 1 && typeof change.after === 'boolean');
+    const id = guid(ids[0]), target = guid(change.targetId);
+    parameter(id && target && id !== target);
+    const entry = entries.get(id), anchor = entries.get(target);
+    expected(entry && anchor && guid(entry.groupId) === guid(anchor.groupId) && !!entry.isPinned === !!anchor.isPinned);
+    reorderPanelEntry(entries, id, target, change.after);
+    return;
+  }
   parameter(['remove', 'pin', 'move', 'add'].includes(type) && Array.isArray(ids) && ids.length);
   if (type === 'pin' || pinned !== undefined) parameter(typeof pinned === 'boolean');
   const target = guid(change.groupId);
@@ -235,4 +245,25 @@ export function editPanelData(raw, changes) {
     }
   }
   return serialize(panel);
+}
+
+// 跨面板移动沿用原入口及其旧版副本。浏览器只指定 ID，不能构造或覆盖入口属性。
+export function transferPanelData(sourceRaw, targetRaw, { ids, groupId }) {
+  parameter(Array.isArray(ids) && ids.length && ids.length <= 3000);
+  const source = readPanel(sourceRaw);
+  const target = readPanel(targetRaw);
+  const group = guid(groupId);
+  parameter(groupId == null || group);
+  if (group) expected(target.groups.has(group));
+  for (const value of ids) {
+    const id = guid(value);
+    parameter(id);
+    const entry = source.entries.get(id);
+    expected(entry && !target.entries.has(id));
+    source.entries.delete(id);
+    entry.groupId = group;
+    target.entries.set(id, entry);
+    if (source.legacy.has(id)) target.legacy.set(id, source.legacy.get(id));
+  }
+  return [serialize(source), serialize(target)];
 }

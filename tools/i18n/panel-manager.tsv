@@ -1,4 +1,28 @@
 面板管理	Panel manager	パネル管理	패널 관리
+面板位置	Panel locations	パネル上の位置	패널 위치
+单击多选，双击打开，拖动可排序或跨组移动。	Click to select, double-click to open, drag to reorder or move between groups.	クリックで複数選択、ダブルクリックで開く、ドラッグで並べ替えやグループ間の移動ができます。	클릭해 다중 선택, 두 번 클릭해 열기, 끌어서 순서 변경 또는 그룹 간 이동.
+组内顺序 {0} → {1}	Group order {0} → {1}	グループ内の順序 {0} → {1}	그룹 내 순서 {0} → {1}
+置顶与普通动作分别排序，保留桌面端的手动布局。	Pinned and other actions are ordered separately. Manual desktop layouts are preserved.	固定したアクションと他のアクションは別々に並べ替えます。デスクトップの手動配置は維持されます。	고정 동작과 일반 동작은 별도로 정렬됩니다. 데스크톱의 수동 배치는 유지됩니다.
+在面板中定位	Show in panel	パネルで表示	패널에서 찾기
+移动到…	Move to…	移動先…	다음으로 이동…
+定位「{0}」到 {1}	Show “{0}” in {1}	「{0}」を {1} で表示	{1}에서 ‘{0}’ 찾기
+查看全部位置（{0}）	View all locations ({0})	すべての位置を表示（{0}）	모든 위치 보기({0})
+管理「{0}」的面板位置	Manage panel locations for “{0}”	「{0}」のパネル上の位置を管理	‘{0}’의 패널 위치 관리
+已有所选动作	Selection already present	選択したアクションがあります	선택한 동작이 이미 있음
+请先保存面板修改	Save pending changes first	先にパネルの変更を保存してください	먼저 패널 변경 사항을 저장하세요
+当前位置	Current location	現在の位置	현재 위치
+搜索面板或分组	Search panels or groups	パネルまたはグループを検索	패널 또는 그룹 검색
+没有匹配的面板或分组。	No matching panels or groups.	一致するパネルやグループはありません。	일치하는 패널이나 그룹이 없습니다.
+移动动作	Move actions	アクションを移動	동작 이동
+预览跨面板移动	Preview transfer	パネル間の移動を確認	패널 간 이동 미리 보기
+确认跨面板移动	Confirm transfer	パネル間の移動を確定	패널 간 이동 확인
+从「{0}」移出 {1} 个动作，移入「{2}」。	Move {1} action(s) from “{0}” to “{2}”.	「{0}」から「{2}」へ {1} 件のアクションを移動します。	‘{0}’에서 ‘{2}’(으)로 동작 {1}개를 이동합니다.
+确认后将同时保存两个面板，其他位置不变。	Confirm to save both panels. Other locations stay unchanged.	確定すると両方のパネルが保存されます。他の位置は変わりません。	확인하면 두 패널이 함께 저장됩니다. 다른 위치는 유지됩니다.
+取消选择	Clear selection	選択を解除	선택 해제
+选择动作可查看位置、移动或添加到面板。	Select an action to locate, move or add it to a panel.	アクションを選ぶと位置の確認、移動、パネルへの追加ができます。	동작을 선택해 위치를 찾거나 이동하거나 패널에 추가할 수 있습니다.
+搜索名称、场景、分组或标签	Search names, scenes, groups or tags	名前、シーン、グループ、タグを検索	이름, 장면, 그룹 또는 태그 검색
+快速定位分组	Jump to group	グループに移動	그룹 바로 가기
+在全部动作中搜索	Search all actions	すべてのアクションを検索	모든 동작에서 검색
 关闭面板管理	Close panel manager	パネル管理を閉じる	패널 관리 닫기
 管理面板 · {0}	Manage panel · {0}	パネルを管理 · {0}	패널 관리 · {0}
 管理	Manage	管理	관리

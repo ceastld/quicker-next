@@ -105,7 +105,8 @@ export function actionView(index, {
       if (isPinned && !first.isPinned) Object.assign(first, placement);
       continue;
     }
-    const row = { ...placement, id: spatial ? idOf('placed', owner?.key ?? free, item.key) : item.key };
+    const row = { ...placement, sceneExe: spatial ? owner?.exe : undefined,
+      id: spatial ? idOf('placed', owner?.key ?? free, item.key) : item.key };
     if (order === 'updated' || grouping === 'edited') {
       const time = Date.parse(item.updated);
       row.time = Number.isFinite(time) ? time : -Infinity;
@@ -183,7 +184,7 @@ export function sceneRows(view, { limit, closed, selectedKey, selectedRow, revea
       rendered++;
       const row = {
         id: entry.id, item, parent: folder, label: item.title, glyph: item.icon, depth: folder ? folder.depth + 1 : 0,
-        pinned: entry.isPinned, path: entry.path, meta: '',
+        pinned: entry.isPinned, path: entry.path, sceneExe: entry.sceneExe, meta: '',
       };
       rows.push(row, ...children(row));
     }

@@ -66,6 +66,7 @@ export function Documents({ actions, tabs, active, latest }) {
               <button className="st-tool" id="st-undo" title="撤销 (Ctrl+Z)" aria-label="撤销"><Icon spec="fa:Solid_Undo" className="ui-icon" /></button>
               <button className="st-tool" id="st-redo" title="重做 (Ctrl+Y)" aria-label="重做"><Icon spec="fa:Solid_Redo" className="ui-icon" /></button>
               <span className="st-divider"></span>
+              <button className="st-tool" id="action-positions" aria-label="面板位置" title="面板位置" hidden><Icon spec="fa:Solid_LocationCrosshairs" className="ui-icon" /><span>面板位置</span></button>
               <button className="st-tool" id="view-item" aria-controls="detail" aria-label="云端详情" title="查看云端原版和发布选项" hidden><Icon spec="fa:Solid_Cloud" className="ui-icon" /><span>云端详情</span></button>
               <button className="st-tool" id="publish-open" aria-label="发布动作" title="发布动作" hidden><Icon spec="fa:Solid_ShareAlt" className="ui-icon" /><span>发布动作</span></button>
               <button className="st-tool" id="st-export" aria-label="导出 JSON" title="导出 JSON"><Icon spec="fa:Solid_Download" className="ui-icon" /><span>导出</span></button>
@@ -100,6 +101,7 @@ export function Documents({ actions, tabs, active, latest }) {
                   <button className="button secondary" id="prepare" type="button"><Icon spec="fa:Solid_CloudUploadAlt" className="ui-icon" /><span data-button-label="">准备发布</span></button>
                 </div>
               </div>
+              <div id="panel-locations" />
               <div id="editor-start">
                 <button type="button" id="start-search" className="button secondary" aria-controls="quick-query">
                   <Icon spec="fa:Solid_Search" className="ui-icon" />搜索资源和草稿<kbd aria-hidden="true">Ctrl K</kbd>

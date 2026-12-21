@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,35 @@ async function workspace(t) {
   }
   return { ...site, signIn };
 }
+
+test('面板移动通过共享 HTTP 操作预览和确认，一次同步两个面板，刷新后保留置顶和入口扩展', async (t) => {
+  const site = await workspace(t);
+  const groupId = randomUUID();
+  for (const sceneExe of ['common', 'desktop']) {
+    const ItemId = randomUUID();
+    const root = { sceneExe, schemaVersion: 2, groupDefinitions: [{ id: groupId, name: '工具' }],
+      entries: sceneExe === 'common' ? [{ actionId, isPinned: true, extra: 'private-field' }] : [] };
+    site.rows.set(ItemId, { ItemId, ItemType: 14, ItemData: JSON.stringify(root), BaseRevision: 7, ServerTimestamp: 95,
+      ItemMetadata: JSON.stringify({ LogicalId: 'panel:' + sceneExe }), ReferencedItems: '[]' });
+  }
+  const { api } = await site.signIn();
+  const { scenesVersion, version } = await api.catalog();
+  const { scenes } = await api.panels(scenesVersion);
+  const tag = (exe) => scenes.find((s) => s.exe === exe).panelTag;
+  const plan = await api.previewPanel(tag('common'), undefined, { targetTag: tag('desktop'), ids: [actionId], groupId });
+  assert.deepEqual(plan.preview.entries, []);
+  assert.deepEqual(plan.targetPreview.entries, [{ actionId, groupId, isPinned: true }]);
+  assert.doesNotMatch(JSON.stringify(plan), /private-field/);
+  assert.equal(site.writes.length, 0);
+  const reply = await api.savePanel(plan.ticket, version);
+  assert.deepEqual(site.writes.map((row) => row.ItemType), [14, 14]);
+  const target = site.writes.map((row) => JSON.parse(row.ItemData)).find((p) => p.sceneExe === 'desktop');
+  assert.equal(target.entries[0].extra, 'private-field');
+  const updated = await api.panels(reply.catalog.scenesVersion);
+  assert.deepEqual(updated.scenes.find((s) => s.exe === 'desktop').entries, plan.targetPreview.entries);
+  assert.deepEqual(updated.scenes.find((s) => s.exe === 'common').entries, []);
+  await assert.rejects(api.savePanel(plan.ticket, version), { status: 409 });
+});
 
 test('CLI 登录、列表、导出、预览、写回、发布、更新与退出均走网页接口', async (t) => {
   const site = await workspace(t);

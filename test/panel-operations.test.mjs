@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { editPanelData, supportsPanelData } from '../panel-operations.mjs';
+import { editPanelData, supportsPanelData, transferPanelData } from '../panel-operations.mjs';
 import { Problem } from '../quicker.mjs';
 
 const a = randomUUID();
@@ -33,6 +33,24 @@ const scene = {
 const raw = JSON.stringify(scene);
 const pin = { type: 'pin', ids: [a], pinned: false };
 const edit = (...changes) => JSON.parse(editPanelData(raw, changes));
+
+test('跨面板移动保留入口原文、兼容副本、手动布局和置顶，禁止重复或覆盖', () => {
+  const target = JSON.stringify({ ...scene, sceneExe: 'common', entries: [scene.entries[1]], [alias]: [scene[alias][1]] });
+  const original = raw.replace('"原样"', '9223372036854775807');
+  const [from, to] = transferPanelData(original, target, { ids: [c, a], groupId: second });
+  assert.deepEqual(JSON.parse(from).entries, [scene.entries[1]]);
+  assert.deepEqual(JSON.parse(from).groupDefinitions[0].layout.positions, {});
+  assert.deepEqual(JSON.parse(from).ungroupedLayout.positions, {});
+  assert.ok(to.includes('"extra":9223372036854775807'));
+  const result = JSON.parse(to);
+  assert.deepEqual(result.entries.map((e) => e.actionId), [b, c, a]);
+  assert.equal(result.entries[2].sourceActionPageId, source);
+  assert.deepEqual(result[alias][2], { ...scene[alias][0], group: '文档' });
+  assert.deepEqual(result.groupDefinitions[1], scene.groupDefinitions[1]);
+  for (const params of [{ ids: [a, b] }, { ids: [a, a] }, { ids: [randomUUID()] }, { ids: [a], groupId: randomUUID() }, { ids: [] }]) {
+    assert.throws(() => transferPanelData(raw, target, params), Problem);
+  }
+});
 
 test('置顶和重命名双写兼容字段，保留机器范围、颜色、来源、未知字段和大数', () => {
   const original = raw.replace('"value":1', '"value":9223372036854775807')

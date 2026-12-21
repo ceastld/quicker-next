@@ -114,6 +114,7 @@ function Options({ type, config, update, reset, scene, custom }) {
 
 function Row({ row, selected, active, focus, toggle, activate, actions, search }) {
   const { item, child, folder, expanded, expandable } = row;
+  const menu = !child && item?.type === 1 ? (event) => actions.panelMenu(event, item, row.sceneExe) : undefined;
   const attach = actions.attach && item && !child && [1, 2].includes(item.type);
   const fallback = item ? kinds[child ? 2 : item.type].icon : 'fa:Solid_Folder';
   const action = item?.sample ? t('单击打开示例') : t('单击预览，双击或按 Enter 固定打开');
@@ -158,6 +159,7 @@ function Row({ row, selected, active, focus, toggle, activate, actions, search }
     role="treeitem" tabIndex={active ? 0 : -1} title={title} data-key={item?.key} data-row={row.id} data-path={child?.path}
     aria-selected={selected} aria-expanded={expandable ? expanded : undefined} aria-level={row.depth + 1}
     aria-keyshortcuts={attach ? 'Alt+Enter' : undefined} onKeyDown={keydown} onFocus={() => focus(row.id)}
+    onContextMenu={menu} aria-haspopup={menu ? 'dialog' : undefined}
     style={{ ...markerStyle(folder?.group), paddingLeft: 4 + Math.min(row.depth, 6) * 13 }}
     draggable={!child && item?.type === 1 && Boolean(actions.canDrag?.())}
     onDragStart={(event) => {
@@ -172,7 +174,7 @@ function Row({ row, selected, active, focus, toggle, activate, actions, search }
       else activate(row, false);
     }}
     onDoubleClick={(event) => {
-      if (item && !child && !event.target.closest('.explorer-arrow, .explorer-attach')) activate(row, true);
+      if (item && !child && !event.target.closest('.explorer-arrow, .explorer-attach, .explorer-menu')) activate(row, true);
     }}>
     <span className="explorer-arrow" title={expandable ? expanded ? t('折叠') : t('展开') : ''}>
       <Icon spec="fa:Solid_ChevronRight" className="ui-icon" />
@@ -181,6 +183,10 @@ function Row({ row, selected, active, focus, toggle, activate, actions, search }
     <span className="explorer-label">{row.label}</span>
     {row.pinned && <Icon spec="fa:Solid_Thumbtack" className="ui-icon pinned-icon" />}
     <span className="explorer-meta">{row.meta}</span>
+    {menu && <button type="button" tabIndex={-1} className="explorer-menu" title={t('面板位置')}
+      aria-label={t('管理「{0}」的面板位置', row.label)} onClick={menu}>
+      <Icon spec="fa:Solid_EllipsisH" className="ui-icon" />
+    </button>}
     {attach && <button type="button" className="explorer-attach" tabIndex={-1} title={t('添加到 Agent 对话') + ' (Alt+Enter)'}
       aria-label={t('将「{0}」添加到对话', row.label)} onClick={(event) => {
         event.stopPropagation();

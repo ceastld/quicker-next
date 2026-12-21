@@ -38,6 +38,7 @@ test('场景索引只收动作，场景内忽略大小写去重，跨场景保�
   assert.deepEqual(index.byAction.get('1:a').map((r) => [r.path, r.isPinned]),
     [['全局 / B', false], ['桌面 / 工具', true]]);
   const grouped = actionView(index);
+  assert.deepEqual(tree(grouped).rows.filter((row) => row.item?.id === 'a').map((row) => row.sceneExe), ['_global', 'desktop']);
   assert.deepEqual([grouped.unique, grouped.count, grouped.total], [6, 7, 6]);
   assert.deepEqual(titles(grouped.sections), ['全局', '桌面', '未分类']);
   const sceneOnly = actionView(index, { grouping: 'scene' });
@@ -49,6 +50,7 @@ test('场景索引只收动作，场景内忽略大小写去重，跨场景保�
 test('扁平与标签视图按动作去重，合并置顶状态时不污染原位置', () => {
   const index = sceneIndex(items, scenes);
   const flat = actionView(index, { grouping: 'none' });
+  assert.equal(tree(flat).rows.find((row) => row.item?.id === 'a').sceneExe, undefined);
   assert.deepEqual([flat.unique, flat.count], [6, 6]);
   assert.deepEqual(ids(flat.sections[0].rows), ['a', 'c', 'd', 'b', 'e', 'f']);
   assert.equal(flat.sections[0].rows[0].isPinned, true);

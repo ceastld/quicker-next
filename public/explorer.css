@@ -176,16 +176,16 @@ html:lang(ja) .explorer-segments .explorer-segment {
   user-select: none;
 }
 .explorer-row:hover { background: var(--hover); }
-.resource-explorer .explorer-attach {
+.resource-explorer :is(.explorer-attach,.explorer-menu) {
   border-radius: 6px; width: 26px; height: 26px; flex: none; color: var(--muted);
   display: inline-grid; place-items: center;
 }
-.resource-explorer .explorer-attach:hover { color: var(--accent-ink); background: var(--accent-soft); }
+.resource-explorer :is(.explorer-attach,.explorer-menu):hover { color: var(--accent-ink); background: var(--accent-soft); }
 @media (hover:hover) {
-  .explorer-row:not(:hover,:focus-within) .explorer-attach { visibility: hidden; }
+  .resource-explorer .explorer-row:not(:hover,:focus-within) :is(.explorer-attach,.explorer-menu) { display: none; }
 }
 @media (pointer:coarse) {
-  .resource-explorer .explorer-attach { width: 38px; height: 38px; }
+  .resource-explorer :is(.explorer-attach,.explorer-menu) { width: 36px; height: 38px; }
 }
 .explorer-row[aria-selected=true] {
   background: var(--accent-soft);

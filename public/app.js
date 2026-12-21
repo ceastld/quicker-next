@@ -103,7 +103,8 @@ export async function start(actions, update) {
   function ensureExplorer() {
     return explorerRequest ??= import('./Explorer.jsx').then(({ createExplorer }) => {
       explorer = createExplorer(element('resource-tree'), {
-        scenes: sceneData,
+        scenes: () => panels?.projection() ?? sceneData(),
+        panelMenu,
         retryScenes: loadScenes,
         showScenes(view, opts) {
           if (panels?.active()) panels?.update();
@@ -225,6 +226,7 @@ export async function start(actions, update) {
     });
     gallery = createSceneBrowser(galleryHost, {
       manage: showPanels,
+      panelMenu,
       open(row) {
         explorer.choosePlacement(row);
         openItem(row.item.key, { pin: true, edit: true });
@@ -239,30 +241,39 @@ export async function start(actions, update) {
 
     panels = createPanelManager(galleryHost, {
       data: sceneData,
+      detail: element('panel-locations'),
+      reveal(exe, ids) {
+        navigate('panels', { opening: true });
+        showBrowser(true, exe, ids);
+      },
       items: directory,
       sample: () => !state.user,
       notify: (text, error = false) => showNotice('notice', text, error),
-      open: (key) => openItem(key, { pin: true, edit: true }),
+      open: (key) => openResource(key, { pin: true, edit: true }),
       actionApi: (path, input) => serialize(async () => {
         const result = await api(path, input ? { ...input, version: state.version } : undefined);
         if (result.catalog) setCatalog(result.catalog);
         return result;
       }),
       changedLocally: (id) => [...state.documents.values()].some((doc) => doc.dirty && doc.item?.id === id),
-      changed: () => renderDocuments(),
+      changed() {
+        renderDocuments();
+        explorer.render();
+      },
       refresh: async () => {
         if (await refreshCatalog(false)) loadScenes();
       },
-      prepare: (tag, changes) => serialize(() => api('/api/panel/prepare', { tag, changes })),
-      save: (ticket, planned) => serialize(async () => {
-        const result = await api('/api/panel/apply', { ticket, confirmed: true, version: state.version });
-        // 服务器已核对原文，先替换这一份投影，避免重新加载全部场景期间闪回旧面板。
+      prepare: (tag, changes, transfer) => serialize(() => workspaceApi.previewPanel(tag, changes, transfer)),
+      save: (ticket, planned, target) => serialize(async () => {
+        const result = await workspaceApi.savePanel(ticket, state.version);
+        // 服务器已核对原文，先替换涉及的面板投影，避免重新加载全部场景期间闪回旧位置。
         state.sceneData = { ...state.sceneData, scenes: (state.sceneData.scenes ?? []).map((scene) =>
-          scene.exe === planned.exe ? { ...planned, panelTag: result.tag } : scene) };
+          scene.exe === planned.exe ? { ...planned, panelTag: result.tag }
+            : scene.exe === target?.exe ? { ...target, panelTag: result.targetTag } : scene) };
         setCatalog(result.catalog);
       }),
-      saveSample: (next) => {
-        sampleScenes = { ...sampleScenes, scenes: sampleScenes.scenes.map((s) => s.exe === next.exe ? next : s) };
+      saveSample: (...plans) => {
+        sampleScenes = { ...sampleScenes, scenes: sampleScenes.scenes.map((s) => plans.find((p) => p.exe === s.exe) ?? s) };
         explorer?.render();
       },
     });
@@ -310,7 +321,26 @@ export async function start(actions, update) {
     showBrowser(true, exe);
   }
 
-  function showBrowser(manage, exe) {
+  function panelMenu(event, item, exe) {
+    event.preventDefault();
+    event.stopPropagation();
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = { x: event.clientX || box.left, y: event.clientY || box.bottom };
+    openPanelAction(item.id, 'menu', exe, at);
+  }
+
+  function openPanelAction(id, mode, exe, at) {
+    const open = () => panels.action(id, mode, exe, at);
+    if (!panels || state.sceneRequest && !sceneData().scenes) {
+      return transition(async () => {
+        await ensureEditor();
+        if (!sceneData().scenes) await state.sceneRequest?.promise;
+      }, open);
+    }
+    open();
+  }
+
+  function showBrowser(manage, exe, ids) {
     if (state.active) {
       pinDocument(state.active);
       pauseStudio();
@@ -323,7 +353,7 @@ export async function start(actions, update) {
     element('detail').hidden = true;
     galleryHost.hidden = false;
     state.sceneTab = true;
-    panels.activate(manage, exe);
+    panels.activate(manage, exe, ids);
     closeDrawer();
     changeMode();
     renderDocuments();
@@ -334,6 +364,8 @@ export async function start(actions, update) {
     if (!panels.discard()) return;
     panels?.clear();
     state.sceneTab = false;
+    explorer.render();
+    panels.detail(state.selected);
     if (!galleryHost.hidden) {
       const last = [...state.documents.values()].at(-1);
       if (last) showDocument(last);
@@ -353,17 +385,18 @@ export async function start(actions, update) {
       state.sceneData = { status: 'loading' };
       explorer?.render();
     }
-    serialize(async () => {
+    request.promise = serialize(async () => {
       if (state.sceneRequest !== request) return;
       let result;
       try {
-        result = await api('/api/scenes?manage=1&version=' + encodeURIComponent(version));
+        result = await workspaceApi.panels(version);
       } catch {
         result = { ...state.sceneData, status: 'error' };
       }
       if (state.sceneRequest !== request) return;
       state.sceneRequest = null;
       state.sceneData = result;
+      panels?.detail(state.selected);
       explorer?.render();
     });
   }
@@ -509,6 +542,8 @@ export async function start(actions, update) {
 
   function changeMode() {
     actionAgent?.refresh();
+    const active = state.active;
+    element('action-positions').hidden = active?.type !== 1 || !(active.sample || active.cloud && !active.removed);
     const result = state.cache.get(state.selected?.key);
     element('view-item').hidden = !state.active?.cloud || !state.selected || state.offline || !result
       || state.active.key !== cloudKey(state.selected);
@@ -575,10 +610,12 @@ export async function start(actions, update) {
   }
 
   element('edit-item').onclick = openEditor;
+  element('action-positions').onclick = () => openPanelAction(state.active.item.id, 'locations');
   element('view-item').onclick = showCloudDetail;
   function showCloudDetail() {
     closeDrawer();
     pauseStudio();
+    panels.detail(state.selected);
     element('detail').hidden = false;
     changeMode();
     renderDocuments();
@@ -665,9 +702,10 @@ export async function start(actions, update) {
       if (state.documents.has(item.sample ? item.key : cloudKey(item))) continue;
       rows.push({ ...item, source: item.sample ? t('示例') : t('云端') });
     }
-    const placements = sceneIndex(resources(), sceneData().scenes).byAction;
+    const placements = sceneIndex(resources(), (panels?.projection() ?? sceneData()).scenes).byAction;
     for (const row of rows) {
       if (row.type !== 1) continue;
+      row.panelAction = !row.draftKey && (!row.session || row.session.sample || row.session.cloud && !row.session.removed);
       const list = placements.get(row.key || row.session?.item?.key);
       if (list?.length) {
         row.locations = list.map((p) => [p.path, p.sourcePath, p.scene.exe].join(' ')).join(' ');
@@ -695,7 +733,7 @@ export async function start(actions, update) {
       showNotice('notice', error.message, true);
     }
   }
-  const quickOpen = createQuickOpen({ entries: searchEntries, open: openEntry });
+  const quickOpen = createQuickOpen({ entries: searchEntries, open: openEntry, panelMenu });
   element('start-search').onclick = () => element('quick-query').focus();
   element('start-search').querySelector('kbd').textContent = document.querySelector('.quick-field kbd').textContent;
   element('start-new').onclick = () => studio.newResource(1);
@@ -1242,6 +1280,7 @@ export async function start(actions, update) {
   }
 
   function updateDetailHeader(item) {
+    panels?.detail(item);
     element('workspace').classList.toggle('showing-item', Boolean(item));
     element('detail-title').textContent = item?.title ?? t('未打开文档');
     element('detail-description').textContent = item?.description ?? '';
@@ -1527,6 +1566,7 @@ export async function start(actions, update) {
     if (state.active) studio?.refreshLanguage();
     gallery?.refreshLanguage();
     panels?.update(true);
+    panels?.detail(state.selected);
     designer?.refreshLanguage(state.moduleCatalog);
     explorer?.refreshLanguage();
     quickOpen.refreshLanguage();

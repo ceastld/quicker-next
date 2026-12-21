@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { flowContent, programId, pageId, actionId, actionContent } from '../fixtures/quicker.mjs';
 import { icon, iconChoices, imageSrc, loadIconAssets } from '../public/icons.js';
-import { field, flattenSteps, makeViewer, resolveStepTarget } from '../public/model.js';
+import { field, flattenSteps, makeViewer, resolveStepTarget, subprogramSignature } from '../public/model.js';
 import { callPresentation, previewTree, searchPreview } from '../public/flow-preview.js';
 import { createSubprogramLoader } from '../public/subprogram-target.js';
 import { parameterFields } from '../public/parameter-fields.js';
@@ -13,10 +13,10 @@ const catalog = JSON.parse(readFileSync(new URL('../public/assets/step-catalog.j
 const sub = { type: 2, id: programId, key: '2:' + programId, title: '文本助手' };
 const call = (value, extra = {}) => ({ StepRunnerKey: 'sys:subprogram', InputParams: { SubProgram: { Value: value } }, ...extra });
 const preview = (model, options) => previewTree({
-  model, scope: model.scopes[0], owner: '1:' + actionId, items: [sub], loaded: new Map(), expanded: new Map(), ...options,
+  model, scope: model.scopes[0], items: [sub], expanded: new Map(), ...options,
 });
 
-test('单步公共调用先用目录名称，读取正文后原位展开，传参别名、选项、变量和备注可同时查看', () => {
+test('单步公共调用只显示名称和传参，已有签名可补全别名和选项，展开和搜索都不进入正文', () => {
   const raw = { operationPayload: { steps: [{
     StepRunnerKey: 'SYS:SubProgram', Note: '按所选格式保存',
     InputParams: { subProgram: { value: '  %%' + programId.toUpperCase() + '  ' }, 'var:mode': { Value: 'file' },
@@ -25,51 +25,66 @@ test('单步公共调用先用目录名称，读取正文后原位展开，传�
   }] } };
   const before = structuredClone(raw);
   const model = makeViewer({ type: 1 }, raw, catalog);
-  const pending = preview(model).rows[0];
-  assert.equal(pending.call.request, sub.key);
-  assert.ok(pending.call.open);
-  assert.equal(pending.title, '文本助手');
-  assert.doesNotMatch(pending.hint, /%%|stopIfFail|内部摘要/);
-  const child = makeViewer(sub, { Name: '文本助手', Description: '写入文本', Variables: [
+  const first = preview(model).rows[0];
+  assert.equal(first.call.request, undefined);
+  assert.equal(first.call.open, undefined);
+  assert.equal(first.title, '文本助手');
+  assert.equal(first.link.key, sub.key);
+  assert.doesNotMatch(first.hint, /%%|stopIfFail|内部摘要/);
+  const signature = subprogramSignature(sub, { Name: '文本助手', Description: '写入文本', Variables: [
     { Key: 'mode', IsInput: true, ParamName: '保存方式', InputParamInfo: { SelectionItems: '文件|file\n剪贴板|clip' } },
     { Key: 'txt', IsInput: true, ParamName: '内容' }, { Key: 'out', IsOutput: true, ParamName: '文件路径' },
-  ], Steps: [{ StepRunnerKey: 'sys:if', IfSteps: [call('inner')] }],
-  SubPrograms: [{ Id: 'inner', Name: '写文件', Steps: [{ StepRunnerKey: 'sys:assign' }] }] }, catalog);
-  const loaded = new Map([[sub.key, { model: child }]]);
-  const { rows, all } = preview(model, { loaded });
+    { Key: '内部变量' },
+  ], get Steps() { assert.fail('不应访问公共子程序内部步骤'); },
+  get SubPrograms() { assert.fail('不应遍历公共子程序引用'); } });
+  assert.equal(signature.variables.length, 3);
+  const { rows, all } = preview(model, { cachedSignature: () => signature, expanded: new Map([['1', true]]) });
   const row = rows[0];
   assert.deepEqual(row.call.params, [{ name: '保存方式', value: '文件' }, { name: '内容', value: '{原文}' }]);
   assert.equal(row.call.result, '{结果}');
   assert.equal(row.call.note, '按所选格式保存');
-  assert.equal(row.call.count, 2);
-  assert.equal(row.call.rows[0].title, catalog['sys:if'].name);
-  assert.deepEqual(all.map((e) => e.id), ['1', '1/1', '1/1.1']);
-  assert.deepEqual(all[2].link, { scope: 'main/0', key: sub.key, title: '写文件' });
+  assert.equal(row.call.count, undefined);
+  assert.equal(row.call.rows, undefined);
+  assert.deepEqual(all.map((e) => e.id), ['1']);
   assert.equal(parameterFields(row.step, 'output', row.signature)[0].name, '文件路径');
-  assert.equal(searchPreview(all, '写文件').visible.size, 3);
+  assert.equal(searchPreview(all, '内部变量').visible.size, 0);
   assert.equal(searchPreview(all, '保存方式 原文').hits.size, 1);
   assert.equal(searchPreview(all, '文本助手').hits.size, 1);
-  assert.equal(searchPreview(all, '文本助手').visible.size, 3);
-  assert.equal(preview(model, { loaded, expanded: new Map([['1', false]]) }).all.length, 1);
+  assert.equal(searchPreview(all, '文本助手').visible.size, 1);
   assert.deepEqual(raw, before);
 });
 
-test('调用路径区分同一子程序的多处引用，阻断内嵌递归和跨文档回环', () => {
+test('公共子程序直接自调用或相互调用时始终只有一条引用，不加载下一级', () => {
+  const other = { type: 2, id: 'other', key: '2:other', title: '另一程序' };
+  for (const [source, target] of [[sub, sub], [sub, other], [other, sub]]) {
+    const model = makeViewer(source, { Steps: [call('%%' + target.id)] }, catalog);
+    const state = { items: [sub, other], cache: new Map(), documents: new Map(), user: {} };
+    const loader = createSubprogramLoader(state, assert.fail);
+    const { all } = preview(model, { items: state.items, cachedSignature: loader.cachedSignature,
+      expanded: new Map([['1', true], ['1/1', true]]) });
+    assert.equal(all.length, 1);
+    assert.equal(all[0].link.key, target.key);
+    assert.equal(all[0].call.rows, undefined);
+    assert.equal(all[0].call.request, undefined);
+  }
+});
+
+test('内嵌子程序默认收起，手动展开按调用路径隔离，阻断内嵌递归且不展开内部公共调用', () => {
   const model = makeViewer({ type: 1 }, { Steps: [call('local'), call('local')],
     SubPrograms: [{ Id: 'local', Name: '转换', Steps: [call('local'), call('%%' + programId)] }] }, catalog);
-  const child = makeViewer(sub, { Steps: [call('%%' + programId)] }, catalog);
-  const loaded = new Map([[sub.key, { model: child }]]);
+  assert.equal(preview(model).all.length, 2);
+  assert.equal(preview(makeViewer(sub, { Steps: [call('one')], SubPrograms: [{ Id: 'one', Steps: [call('one')] }] })).all.length, 1);
   const expanded = new Map([['1', true], ['1/2', true], ['2', true]]);
-  const { all } = preview(model, { loaded, expanded });
-  assert.deepEqual(all.map((row) => row.id), ['1', '1/1', '1/2', '1/2/1', '2', '2/1', '2/2']);
+  const { all } = preview(model, { expanded });
+  assert.deepEqual(all.map((row) => row.id), ['1', '1/1', '1/2', '2', '2/1', '2/2']);
   assert.match(all[1].call.message, /递归/);
-  assert.match(all[3].call.message, /递归/);
-  assert.equal(all[3].call.request, undefined);
-  assert.equal(all.at(-1).call.open, false);
+  assert.equal(all[2].call.rows, undefined);
+  assert.equal(all[2].call.open, undefined);
+  assert.match(all[4].call.message, /递归/);
   assert.equal(searchPreview(all, '转换').hits.size, 4);
 });
 
-test('动态目标、未同步引用、读取失败与保护状态各有提示，不把标识符当作名称', () => {
+test('动态目标、未同步引用与保护状态各有提示，不把标识符当作名称', () => {
   const model = makeViewer({ type: 1 }, { Steps: [call('%%' + programId), call('missing'),
     { Key: 'sys:subprogram', Inputs: { 'subProgram.var': '选中的工具' }, SubProgram: '%%' + programId },
     call('$={工具名}')] }, catalog);
@@ -81,24 +96,30 @@ test('动态目标、未同步引用、读取失败与保护状态各有提示�
   assert.equal(rows[2].link, null);
   assert.equal(rows[3].call.kind, '动态调用');
   assert.ok(rows.every(({ call }) => !call.request));
-  assert.equal(preview(model, { loaded: new Map([[sub.key, null]]) }).rows[0].call.retry, sub.key);
-  const hidden = makeViewer(sub, { IsProtected: true, Steps: [] });
-  assert.match(preview(model, { loaded: new Map([[sub.key, { model: hidden }]]) }).rows[0].call.message, /受保护/);
+  const hidden = makeViewer(sub, { Steps: [call('inner')], SubPrograms: [{ Id: 'inner', IsProtected: true, Steps: [] }] });
+  assert.match(preview(hidden).rows[0].call.message, /受保护/);
   const step = makeViewer({ type: 2 }, { Steps: [call('%%' + programId)] }).scopes[0].steps[0];
   assert.equal(callPresentation(step, { title: programId }, { name: '真实名称' }).title, '真实名称');
 });
 
-test('公共子程序预览复用模块目录和同版正文，展开多个引用不挤掉主文档缓存', async () => {
+test('预览只复用已缓存的参数签名，编辑器加载多个签名不挤掉主文档', async () => {
   const selected = { key: '1:' + actionId };
   const items = Array.from({ length: 7 }, (_, i) => ({ ...sub, key: '2:' + i, id: String(i) }));
   const cache = new Map([[selected.key, { content: flowContent }]]);
   const state = { items, selected, cache, documents: new Map(), moduleCatalog: catalog, user: {}, session: 'first' };
-  const loader = createSubprogramLoader(state, async () => ({ content: JSON.stringify({ Steps: [{ StepRunnerKey: 'sys:assign' }] }) }));
+  let requests = 0;
+  const loader = createSubprogramLoader(state, async () => {
+    requests++;
+    return { content: JSON.stringify({ Name: '文本助手', Steps: [{ StepRunnerKey: 'sys:assign' }] }) };
+  });
   for (const item of items) {
+    assert.equal(loader.cachedSignature(item), null);
     const result = await loader(item.key, false);
-    assert.equal(result.model.scopes[0].steps[0].name, catalog['sys:assign'].name);
+    assert.deepEqual(result, { name: '文本助手', variables: [] });
+    assert.equal(loader.cachedSignature(item), result);
     assert.equal(loader(item.key, false), result);
   }
+  assert.equal(requests, items.length);
   assert.equal(cache.size, 5);
   assert.equal(cache.get(selected.key).content, flowContent);
 });

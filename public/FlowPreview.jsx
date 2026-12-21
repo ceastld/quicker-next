@@ -1,20 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Icon } from './ui.js';
 import { t } from './i18n.js';
 import { displayPath, flattenSteps } from './model.js';
 import { previewTree, searchPreview } from './flow-preview.js';
-
-function LoadProgram({ program, load, update }) {
-  useEffect(() => {
-    let active = true;
-    const save = (result) => {
-      if (active) update((previous) => new Map(previous).set(program, result));
-    };
-    Promise.resolve(load(program)).then(save, () => save(null));
-    return () => { active = false; };
-  }, [program, load, update]);
-  return null;
-}
 
 function CallHint({ call }) {
   return <>
@@ -30,15 +18,14 @@ function CallHint({ call }) {
 }
 
 function StepList({ rows, view, depth = 0 }) {
-  const { query, visible, hits, selected, select, opened, expand, retry } = view;
+  const { query, visible, hits, selected, select, opened, expand } = view;
   return <ol className="step-list">{rows.map((row) => {
     if (query && !visible.has(row)) return null;
     const { id, step, call, hint } = row;
     const active = selected === row;
-    const expandable = call && (call.count > 0 || call.request);
+    const expandable = call?.count > 0;
     const expanded = call?.open;
     const label = expandable && t(expanded ? '收起子程序「{0}」' : '展开子程序「{0}」', row.title);
-    const progress = call?.request && (active || expanded);
     return <li key={id} className="step-block">
       <div className={'preview-row' + (call ? ' preview-call' : '') + (step.disabled ? ' preview-disabled' : '')}>
         <button className={'step-row' + (hits.has(row) ? ' search-hit' : '')} type="button"
@@ -61,11 +48,8 @@ function StepList({ rows, view, depth = 0 }) {
           <Icon spec={expanded ? 'fa:Solid_ChevronDown' : 'fa:Solid_ChevronRight'} className="ui-icon" />
         </button>}
       </div>
-      {progress && <p className="call-status" role="status">{t('正在读取子程序流程…')}</p>}
       {call?.message && (active || expanded || !row.link || call.count == null) &&
-        <div className="call-status" role="status">{call.message}
-          {call.retry && <button className="button text-button small" type="button" onClick={() => retry(call.retry)}>{t('重试')}</button>}
-        </div>}
+        <div className="call-status" role="status">{call.message}</div>}
       {call?.rows && (!query || call.rows.some((child) => visible.has(child))) &&
         <div className={'call-steps' + (depth > 3 ? ' flat' : '')}>
           <StepList rows={call.rows} view={view} depth={depth + 1} />
@@ -84,23 +68,20 @@ function StepList({ rows, view, depth = 0 }) {
   })}</ol>;
 }
 
-export default function FlowPreview({ model, scope, owner, actions, state, Inspector }) {
+export default function FlowPreview({ model, scope, actions, state, Inspector }) {
   const flow = useRef(null), details = useRef(null);
   const [text, setText] = useState(state.query);
   const [path, setPath] = useState(state.step);
   const [expanded, setExpanded] = useState(state.expanded);
-  const [loaded, setLoaded] = useState(new Map());
   const items = actions.items();
-  const tree = useMemo(() => previewTree({ model, scope, owner, items, loaded, expanded }),
-    [model, scope, owner, items, loaded, expanded]);
+  const { cachedSignature } = actions;
+  const tree = useMemo(() => previewTree({ model, scope, items, cachedSignature, expanded }),
+    [model, scope, items, cachedSignature, expanded]);
   const total = useMemo(() => flattenSteps(scope.steps).length, [scope]);
   const query = text.trim();
   const { hits, visible } = useMemo(() => searchPreview(tree.all, query), [tree, query]);
   const selected = tree.all.find((row) => row.id === path && (!query || visible.has(row)))
     ?? (query ? hits.values().next().value : tree.all[0]);
-  // 检索只检查已经展开的调用。用户明确选中或展开后才取公共子程序正文。
-  const requests = new Set(tree.all.filter((row) => row.call?.request && (row.call.open || path === row.id
-    || (!query && !path && row === selected))).map((row) => row.call.request));
   function pick(row) {
     state.step = row.id;
     setPath(row.id);
@@ -112,16 +93,10 @@ export default function FlowPreview({ model, scope, owner, actions, state, Inspe
   }
   function select(row) {
     pick(row);
-    if (row.call && !row.call.open) expand(row, true);
     if (details.current) {
       details.current.scrollTop = 0;
-      if (!row.call && getComputedStyle(details.current).position === 'static') details.current.focus();
+      if (getComputedStyle(details.current).position === 'static') details.current.focus();
     }
-  }
-  function retry(key) {
-    const next = new Map(loaded);
-    next.delete(key);
-    setLoaded(next);
   }
   function openAll(open) {
     for (const branch of flow.current.querySelectorAll('details.flow-branch')) {
@@ -129,9 +104,8 @@ export default function FlowPreview({ model, scope, owner, actions, state, Inspe
       branch.open = open;
     }
   }
-  const view = { query, hits, visible, selected, select, expand, retry, opened: state.branches };
+  const view = { query, hits, visible, selected, select, expand, opened: state.branches };
   return <div className="designer-body">
-    {[...requests].map((key) => <LoadProgram key={key} program={key} load={actions.loadSubprogram} update={setLoaded} />)}
     <section className="flow-panel" ref={flow} tabIndex={-1} aria-label={t('流程')}>
       <div className="flow-heading">
         <h3>{t('流程')}</h3>
@@ -156,7 +130,7 @@ export default function FlowPreview({ model, scope, owner, actions, state, Inspe
       </div>
     </section>
     {selected && <aside ref={details} className="step-inspector" tabIndex={-1} aria-label={t('步骤详情')}>
-      <Inspector key={selected.id} row={selected} actions={actions} loading={requests.has(selected.call?.request)}
+      <Inspector key={selected.id} row={selected} actions={actions}
         focusFlow={() => flow.current.focus()} />
     </aside>}
   </div>;

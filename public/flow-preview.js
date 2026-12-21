@@ -42,75 +42,64 @@ function stepHint(step, link) {
   return [step.note || input, output && '→ ' + output].filter(Boolean).join('  ');
 }
 
-// 一个定义可被多处调用。用调用路径区分选中和折叠，用所属文档与作用域判断递归。
-// 只展开用户打开的调用，单步包装动作自动展开第一层。构建树和检索都不会请求正文。
-export function previewTree({ model, scope, owner, items, loaded, expanded }) {
+// 公共调用只显示目录信息和已有参数签名。只有当前文档的内嵌作用域可以手动展开。
+export function previewTree({ model, scope, items, cachedSignature, expanded }) {
   const all = [];
   const programs = new Map(items.filter((entry) => entry.type === 2).map((entry) => [entry.key, entry]));
-  const rootOwner = owner;
-  const ancestors = new Set();
+  const ancestors = new Set([scope.path]);
   const counts = new Map();
   let remaining = 2400;
   let branchCount = 0;
-  const identity = (key, path) => JSON.stringify([key, path]);
-  function visit(frame, steps, prefix, parent, depth) {
+  function visit(scope, steps, prefix, parent, depth) {
     return steps.map((step) => {
       const id = prefix + step.path;
-      const { model, scope, owner } = frame;
       const link = resolveStepTarget(step, scope, model, items);
       const row = { step, id, parent, scope, link, title: step.name, icon: step.icon };
       all.push(row);
       row.branches = step.branches.map((branch) => {
         branchCount++;
-        return { name: branch.name, id: prefix + branch.steps[0].path, rows: visit(frame, branch.steps, prefix, row, depth) };
+        return { name: branch.name, id: prefix + branch.steps[0].path, rows: visit(scope, branch.steps, prefix, row, depth) };
       });
       if (step.key.toLowerCase() !== 'sys:subprogram') {
         row.hint = stepHint(step, link);
         return row;
       }
       const item = programs.get(link?.key);
-      const key = item?.key ?? owner;
-      const path = link?.scope ?? 'main';
-      const token = identity(key, path);
-      const targetModel = item ? loaded.get(item.key)?.model : model;
-      const signature = link && targetModel?.scopes.find((s) => s.path === path);
+      const local = link?.scope && model.scopes.find((s) => s.path === link.scope);
+      const signature = local || (item && cachedSignature?.(item));
       const call = callPresentation(step, link, signature);
       row.call = call;
       row.title = call.title;
       row.icon = signature?.icon || item?.icon || step.icon;
       row.hint = call.hint;
       row.signature = signature;
-      if (link?.scope && owner !== rootOwner) row.link = { ...link, key: owner };
       if (call.dynamic) call.message = t('子程序由运行时的参数决定。');
       else if (!link) call.message = t(call.external ? '当前目录中没有这个公共子程序。' : '当前流程中没有这个内嵌子程序。');
-      else if (ancestors.has(token)) call.message = t('检测到递归调用，已停止展开。');
+      if (!local) return row;
+
+      if (ancestors.has(local.path)) call.message = t('检测到递归调用，已停止展开。');
       else if (depth >= 8) call.message = t('嵌套层级过多，请单独打开子程序。');
-      else if (item && !loaded.has(item.key)) call.request = item.key;
-      else if (!signature) {
-        call.message = t('无法读取子程序流程，已保留调用参数。');
-        call.retry = item?.key;
-      } else {
-        if (!counts.has(signature)) counts.set(signature, flattenSteps(signature.steps).length);
-        call.count = counts.get(signature);
-        if (!call.count) call.message = field(signature.data, 'isProtected')
+      else {
+        if (!counts.has(local)) counts.set(local, flattenSteps(local.steps).length);
+        call.count = counts.get(local);
+        if (!call.count) call.message = field(local.data, 'isProtected')
           ? t('受保护的子程序没有可预览的步骤。') : t('这个作用域没有步骤。');
       }
-      call.open = expanded.get(id) ?? (depth === 0 && !parent && steps.length === 1);
+      call.open = expanded.get(id) === true;
       if (call.open && call.count) {
-        if (call.count > remaining || targetModel.truncated) {
+        if (call.count > remaining || model.truncated) {
           call.message = t('部分内容超过网页预览上限。下载 JSON 可查看完整数据。');
         } else {
           remaining -= call.count;
-          ancestors.add(token);
-          call.rows = visit({ model: targetModel, scope: signature, owner: key }, signature.steps, id + '/', row, depth + 1);
-          ancestors.delete(token);
+          ancestors.add(local.path);
+          call.rows = visit(local, local.steps, id + '/', row, depth + 1);
+          ancestors.delete(local.path);
         }
       }
       return row;
     });
   }
-  ancestors.add(identity(owner, scope.path));
-  const rows = visit({ model, scope, owner }, scope.steps, '', null, 0);
+  const rows = visit(scope, scope.steps, '', null, 0);
   return { rows, all, branchCount };
 }
 

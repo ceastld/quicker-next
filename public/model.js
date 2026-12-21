@@ -183,6 +183,16 @@ function normalizeVariables(raw) {
   });
 }
 
+// 只取调用方所需的签名，不解析子程序内部的步骤或被调用项。
+export function subprogramSignature(item, content) {
+  const root = parse(content);
+  if (!record(root)) return null;
+  return {
+    name: string(field(root, 'name') ?? field(root, 'title')) || item.title,
+    variables: normalizeVariables(field(root, 'variables')).filter(({ data }) => field(data, 'isInput') || field(data, 'isOutput')),
+  };
+}
+
 export function slotId(value) {
   const id = string(value).trim().toLowerCase();
   return id === '00000000-0000-0000-0000-000000000000' ? '' : id;

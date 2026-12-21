@@ -1,4 +1,4 @@
-import { makeViewer, resolveStepTarget } from './model.js';
+import { resolveStepTarget, subprogramSignature } from './model.js';
 import { cloudKey } from './sync.js';
 import { locale } from './i18n.js';
 
@@ -11,14 +11,11 @@ export function createSubprogramLoader(state, request) {
     if (!result?.content || result.truncated) return null;
     const cached = signatures.get(result);
     if (cached?.content === result.content && cached.locale === locale()) return cached.value;
-    // 同一份正文为参数编辑器提供签名，也为只读预览提供带模块定义的完整流程。
-    const model = makeViewer(item, result.content, state.moduleCatalog);
-    const scope = model?.scopes?.[0];
-    const value = scope ? { name: scope.name || item.title, variables: scope.variables, model } : null;
+    const value = subprogramSignature(item, result.content);
     signatures.set(result, { content: result.content, locale: locale(), value });
     return value;
   }
-  return function loadSubprogram(key, draft = true) {
+  function loadSubprogram(key, draft = true) {
     const item = state.items.find((entry) => entry.key === key && entry.type === 2);
     if (!item) return null;
     const existing = (draft && state.documents.get(cloudKey(item))) || state.cache.get(key);
@@ -29,7 +26,7 @@ export function createSubprogramLoader(state, request) {
     const current = () => state.items.includes(item) && state.session === session;
     const run = Promise.resolve().then(() => request(item, current)).then((result) => {
       if (!result || !current()) return null;
-      // 连续展开多个公共子程序时保留正在预览的主文档，返回设计器仍要使用它的原文。
+      // 连续编辑多个调用的参数时保留主文档。
       if (!state.cache.has(key) && state.cache.size >= 5) {
         const oldest = [...state.cache.keys()].find((key) => key !== state.selected?.key);
         state.cache.delete(oldest);
@@ -39,7 +36,10 @@ export function createSubprogramLoader(state, request) {
     }).catch(() => null).finally(() => pending.delete(item));
     pending.set(item, run);
     return run;
-  };
+  }
+  // 流程预览只使用已有云端缓存，不发请求，也不读取编辑器中的本地草稿。
+  loadSubprogram.cachedSignature = (item) => signature(item, state.cache.get(item.key));
+  return loadSubprogram;
 }
 
 // 步骤切换时原占位元素会被移除，迟到的请求不能覆盖当前步骤或关闭后的弹窗。
@@ -49,6 +49,6 @@ export function subprogramTarget({ step, scope, model, items, loadSubprogram }) 
   if (!link) return null;
   if (link.scope) return model.scopes.find((entry) => entry.path === link.scope);
   const sample = items.find((entry) => entry.key === link.key && entry.sample);
-  if (sample) return makeViewer(sample, sample.content)?.scopes?.[0] ?? null;
+  if (sample) return subprogramSignature(sample, sample.content);
   return loadSubprogram?.(link.key) ?? null;
 }

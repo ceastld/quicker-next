@@ -143,12 +143,12 @@ export async function start(actions, update) {
 
   function setupEditor({ createStudio, createDesigner, createSceneBrowser, createPanelManager, bindProgramSave, bindManifest, bindRelease }) {
     designer = createDesigner(element('viewer'), {
-      loadSubprogram: (key) => loadSubprogram(key, false),
+      cachedSignature: loadSubprogram.cachedSignature,
       items: () => state.items,
       stage: () => state.viewerStage,
-      open(key, path) {
+      open(key) {
         if (state.selected) pinDocument(state.documents.get(cloudKey(state.selected)));
-        openItem(key, { linked: true, path });
+        openItem(key, { linked: true });
       },
     });
     studio = createStudio(element('studio'), {
@@ -620,6 +620,7 @@ export async function start(actions, update) {
   function showCloudDetail() {
     closeDrawer();
     pauseStudio();
+    designer.refreshReferences();
     panels.detail(state.selected);
     element('detail').hidden = false;
     changeMode();

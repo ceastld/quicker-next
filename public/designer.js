@@ -123,7 +123,7 @@ function ParamList({ title, step, scope, direction, target }) {
             h(ParamValue, { step, def: def.param ? def : { ...def, param: { key: def.key, value: def.defaultValue } }, scope, direction }))))));
 }
 
-function StepInspector({ row, actions, focusFlow, loading }) {
+function StepInspector({ row, actions, focusFlow }) {
   const { step, scope, signature, link: target, call } = row;
   const reason = string(field(step.data, 'unsupportedReason'));
   return h(Fragment, null,
@@ -142,17 +142,15 @@ function StepInspector({ row, actions, focusFlow, loading }) {
     target && h('button', { type: 'button', className: 'button secondary follow-link', onClick: () => actions.follow(target) },
       h(Icon, { spec: 'fa:Solid_ExternalLinkAlt', className: 'ui-icon' }), call ? t('打开子程序') : t('查看 {0}', target.title)),
     h(DocsLink, { raw: step.runner?.helpLink }),
-    loading ? h('p', { className: 'muted' }, t('正在读取子程序参数…'))
-      : h(Fragment, null,
-        h(ParamList, { title: t('输入参数'), step, scope, direction: 'input', target: signature }),
-        h(ParamList, { title: t('输出到变量'), step, scope, direction: 'output', target: signature })),
+    h(ParamList, { title: t('输入参数'), step, scope, direction: 'input', target: signature }),
+    h(ParamList, { title: t('输出到变量'), step, scope, direction: 'output', target: signature }),
     step.source && h(Fragment, null, h(Heading, { title: t('代码或脚本行') }),
       h(Code, { value: step.source, language: (step.op || step.key).toLowerCase() === 'script.csharp' ? 'csharp' : 'auto', scope })),
     reason && h('p', { className: 'viewer-warning' }, reason),
     h('details', { className: 'raw-details' }, h('summary', null, t('步骤原始数据')), h(Code, { value: step.data, language: 'json' })));
 }
 
-function Flow({ scope, model, state, actions, owner }) {
+function Flow({ scope, model, state, actions }) {
   if (model.source && scope.path === 'main') {
     const data = field(model.root, 'operationPayload') ?? field(field(model.root, 'operation'), 'operationPayload');
     const labels = [
@@ -165,7 +163,7 @@ function Flow({ scope, model, state, actions, owner }) {
   }
   if (!scope.steps.length) return h('p', { className: 'viewer-empty' }, t('这个作用域没有步骤。'));
   return h(Suspense, { fallback: h('p', { className: 'viewer-empty', role: 'status' }, t('正在加载…')) },
-    h(FlowPreview, { model, scope, owner, actions, state, Inspector: StepInspector }));
+    h(FlowPreview, { model, scope, actions, state, Inspector: StepInspector }));
 }
 
 const variableLabels = [
@@ -267,7 +265,7 @@ function Viewer({ current, model, state, actions }) {
   const scope = model?.scopes?.find((entry) => entry.path === path);
   const picker = useRef(null);
   function follow(target) {
-    if (target.key) return actions.open(target.key, target.scope);
+    if (target.key) return actions.open(target.key);
     state.step = state.query = '';
     state.branches.clear();
     state.expanded = new Map();
@@ -281,7 +279,7 @@ function Viewer({ current, model, state, actions }) {
       case 'source': return h(Source, { current });
       case 'page': return h(Page, { model, actions });
       case 'flow': return h(Flow, { key: locale() + scope.path + '@' + current.references, scope, model, state,
-        owner: item.key, actions: { ...actions, follow } });
+        actions: { ...actions, follow } });
       case 'vars': return h(Variables, { key: scope.path, scope });
       case 'scopes': return h(Scopes, { model, state, follow });
       case 'meta': return h(Metadata, { item, model, scope });

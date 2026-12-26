@@ -1,6 +1,41 @@
 import { asset } from './assets.js';
 const imageHosts = new Set(['files.getquicker.net', 'api.iconify.design', 'img.icons8.com']);
 let glyphs = {};
+let choiceIndex;
+
+// 仅供选择器检索。词条挂在本地字形名上，不增加图标，也不改写文档中的规格。
+const searchWords = {
+  vial: '试管 小瓶 实验', vials: '试管 小瓶 多支 实验', flaskvial: '烧瓶试管 化学 实验',
+  vialcirclecheck: '试管检测 检验 合格', vialvirus: '试管病毒 检测', flask: '烧瓶 化学 实验',
+  microscope: '显微镜 科研 放大', atom: '原子 物理', dna: '基因 遗传',
+  yinyang: '太极 阴阳 太极图', language: '翻译 解释 语言 多语言', globe: '地球 全球 网络',
+  folder: '文件夹 目录', folderopen: '打开 文件夹 目录', folderclosed: '关闭 文件夹 目录',
+  folderplus: '新建 文件夹 目录 添加', folderminus: '移除 文件夹 目录', foldertree: '文件夹 目录树 层级',
+  file: '文件 文档', filelines: '文件 文本 文档', filepdf: '文件 文档 便携文档',
+  fileword: '文档 文件', fileexcel: '表格 文件', fileimage: '图片 文件', filecode: '代码 文件',
+  filezipper: '压缩包 文件 归档', floppydisk: '保存 存储 软盘', download: '下载 保存到本地',
+  upload: '上传', paperclip: '附件 回形针', print: '打印 打印机', trash: '删除 垃圾桶 回收站',
+  trashcan: '删除 垃圾桶 回收站', clipboard: '剪贴板 剪切板', paste: '粘贴 剪贴板 剪切板',
+  copy: '复制 拷贝 副本', scissors: '剪切 裁剪 剪刀', pen: '笔 编辑 书写', pentosquare: '编辑 修改',
+  notesticky: '便签 便利贴 笔记', bookmark: '书签 收藏', star: '星 星星 收藏 五角星',
+  heart: '心 爱心 喜欢 收藏', thumbtack: '固定 置顶 图钉', tag: '标签 标记', tags: '标签 分类',
+  code: '代码 编程', codebranch: '分支 条件 判断', terminal: '终端 命令行 控制台',
+  gear: '齿轮 设置 配置', gears: '齿轮 设置 自动化', wrench: '扳手 工具 维修',
+  magnifyingglass: '搜索 查找 放大镜', magnifyingglassplus: '放大 放大镜', magnifyingglassminus: '缩小 放大镜',
+  keyboard: '键盘 按键 输入 快捷键', computermouse: '鼠标 点击', arrowpointer: '鼠标 光标 指针',
+  desktop: '桌面 显示器 电脑 屏幕', laptop: '笔记本电脑', windows: '窗口 系统', mobile: '手机 移动',
+  image: '图片 图像 照片', images: '图片 图像 相册', camera: '相机 拍照 截图', palette: '调色板 颜色',
+  music: '音乐 音符', video: '视频 摄像机', microphone: '麦克风 录音 话筒', volumehigh: '音量 扬声器 声音',
+  play: '播放 启动 运行', pause: '暂停', stop: '停止 结束', repeat: '重复 循环', rotate: '刷新 同步 旋转',
+  bolt: '闪电 快捷 动作', clock: '时钟 时间 定时', calendar: '日历 日期', bell: '通知 提醒 铃铛',
+  link: '链接 网址', qrcode: '二维码 扫码', wifi: '无线 网络', cloud: '云 云端', database: '数据库 存储',
+  house: '首页 主页 房子', user: '用户 个人 头像', users: '用户 群组 团队', envelope: '邮件 信封 邮箱',
+  comment: '评论 对话 消息', message: '消息 聊天 对话', paperplane: '发送 纸飞机', robot: '机器人 助手',
+  lock: '锁 加锁 锁定', unlock: '解锁', key: '钥匙 密钥', eye: '查看 可见 眼睛', eyeslash: '隐藏 不可见',
+  check: '勾 确认 完成 对号', xmark: '叉 关闭 取消', plus: '加 新增 添加', minus: '减 移除',
+  circleinfo: '信息 提示', circlequestion: '帮助 疑问 问号', triangleexclamation: '警告 注意 感叹号',
+  arrowup: '箭头 向上', arrowdown: '箭头 向下', arrowleft: '箭头 向左 返回', arrowright: '箭头 向右 前进',
+};
 
 // 只映射图标标识。导入、编辑和导出始终沿用文档中的原始值。
 const stepIcons = {
@@ -40,15 +75,36 @@ export async function loadIconAssets() {
   } catch {
     glyphs = {};
   }
+  choiceIndex = undefined;
 }
 
-export function iconChoices() {
+function buildChoiceIndex() {
   const entries = new Map();
   for (const [name, [unicode, style]] of Object.entries(glyphs)) {
     const id = style + unicode;
-    if (!entries.has(id)) entries.set(id, 'fa:' + style + '_' + name);
+    const spec = 'fa:' + style + '_' + name;
+    if (!entries.has(id)) entries.set(id, { spec, words: [] });
+    // 多个英文别名可能共用字形，返回值仍取资源顺序中的第一个规格。
+    const { words } = entries.get(id);
+    words.push(spec, name);
+    if (Object.hasOwn(searchWords, name)) words.push(...searchWords[name].split(' '));
   }
-  return [...entries.values(), ...Array.from(aliases.values(), ({ id }) => id)];
+  const resources = Array.from(aliases.values(), ({ id }) => ({ spec: id, words: [id.toLowerCase()] }));
+  return [...entries.values(), ...resources];
+}
+
+export function iconChoices(query = '') {
+  choiceIndex ??= buildChoiceIndex();
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    .map((term) => term.replaceAll('-', '') || term);
+  if (!terms.length) return choiceIndex.map(({ spec }) => spec);
+  const exact = [];
+  const partial = [];
+  for (const { spec, words } of choiceIndex) {
+    if (!terms.every((term) => words.some((word) => word.includes(term)))) continue;
+    (terms.every((term) => words.includes(term)) ? exact : partial).push(spec);
+  }
+  return [...exact, ...partial];
 }
 
 function colorValue(hex) {

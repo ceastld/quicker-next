@@ -215,7 +215,7 @@ common 表示通用面板，_global 表示全局面板，也可填写程序名�
 图标规格	Icon specification	アイコンの指定	아이콘 지정
 显示更多	Show more	さらに表示	더 보기
 搜索图标	Search icons	アイコンを検索	아이콘 검색
-搜索图标英文名，例如 folder、star、code	Search by English name, e.g. folder, star, code	英語名で検索（例：folder、star、code）	영문 이름으로 검색(예: folder, star, code)
+搜索图标，如试管、文件夹、star	Search icons, e.g. vial, folder, star	アイコンを検索（例：vial、folder、star）	아이콘 검색(예: vial, folder, star)
 无匹配图标	No matching icons	一致するアイコンはありません	일치하는 아이콘이 없습니다
 更换图标	Change icon	アイコンを変更	아이콘 변경
 点击图标更换	Click the icon to change it	アイコンをクリックして変更	아이콘을 클릭하여 변경

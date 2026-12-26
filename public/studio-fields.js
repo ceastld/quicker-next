@@ -171,13 +171,13 @@ export function editVariable(scope, previous, commit, model, initial = {}) {
   name.select();
 }
 
-function IconPicker({ initial, options, update }) {
+function IconPicker({ initial, update }) {
   const [chosen, setChosen] = useState(initial);
   const [color, setColor] = useState(initial.match(/:([#][0-9a-f]{6})$/i)?.[1] ?? '#2874cf');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(120);
   const grid = useRef(null);
-  const matches = options.filter((entry) => entry.toLowerCase().includes(query));
+  const matches = iconChoices(query);
   function select(spec) {
     setChosen(spec);
     update(spec);
@@ -191,9 +191,9 @@ function IconPicker({ initial, options, update }) {
           setColor(e.target.value);
           select(chosen.replace(/:#[0-9a-f]+$/i, '') + ':' + e.target.value);
         } })),
-    h('input', { autoFocus: true, 'aria-label': t('搜索图标'), placeholder: t('搜索图标英文名，例如 folder、star、code'),
+    h('input', { autoFocus: true, 'aria-label': t('搜索图标'), placeholder: t('搜索图标，如试管、文件夹、star'),
       onInput(e) {
-        setQuery(e.currentTarget.value.trim().toLowerCase());
+        setQuery(e.currentTarget.value);
         setLimit(120);
         grid.current.scrollTop = 0;
       } }),
@@ -209,7 +209,7 @@ function IconPicker({ initial, options, update }) {
 function chooseIcon(value, apply) {
   let chosen = value || 'fa:Solid_Bolt';
   const body = dialog(t('选择图标'), () => apply(chosen), t('使用图标'));
-  renderDialog(body, h(IconPicker, { initial: chosen, options: iconChoices(), update: (value) => { chosen = value; } }));
+  renderDialog(body, h(IconPicker, { initial: chosen, update: (value) => { chosen = value; } }));
 }
 
 export function Appearance({ doc, scope, commit, title }) {

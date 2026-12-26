@@ -189,6 +189,37 @@ test('桌面资源和矢量标识均能映射到本地字体，颜色得以保�
   assert.equal(icon('qk:Var.Text:#abcdef').child.style.color, '#abcdef');
 });
 
+test('图标检索识别中文别名和英文旧名，始终返回原有的去重规格', async (t) => {
+  const glyphs = readFileSync(new URL('../public/assets/fa-glyphs.json', import.meta.url));
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(glyphs));
+  await loadIconAssets();
+  const all = iconChoices();
+  assert.deepEqual(iconChoices('  '), all);
+  assert.deepEqual(iconChoices('试管').slice(0, 2), ['fa:solid_vial', 'fa:solid_vials']);
+  assert.ok(iconChoices('试管').includes('fa:solid_flaskvial'));
+  assert.equal(iconChoices('太极')[0], 'fa:solid_yinyang');
+  assert.equal(iconChoices('翻译')[0], 'fa:solid_language');
+  assert.deepEqual(iconChoices('解释  LANGuage'), ['fa:solid_language']);
+  assert.deepEqual(iconChoices('yin-yang'), ['fa:solid_yinyang']);
+  assert.equal(iconChoices('folder OPEN')[0], 'fa:regular_folderopen');
+  assert.equal(iconChoices('文件夹 打开')[0], 'fa:regular_folderopen');
+  assert.ok(iconChoices('SEARCH').includes('fa:solid_magnifyingglass'));
+  assert.equal(iconChoices('fa:regular_save')[0], 'fa:regular_floppydisk');
+  assert.equal(iconChoices('保存')[0], 'fa:regular_floppydisk');
+  assert.deepEqual(iconChoices('qk:var.text'), ['qk:Var.Text']);
+  assert.deepEqual(iconChoices('试管 不存在'), []);
+  for (const query of ['star', 'fa:', '复制', '试管', 'res:Steps/']) {
+    const matches = iconChoices(query);
+    assert.ok(matches.length && matches.every((spec) => all.includes(spec)));
+    assert.equal(new Set(matches).size, matches.length);
+  }
+  assert.equal(fetch.mock.callCount(), 1);
+  fetch.mock.mockImplementation(async () => new Response('', { status: 503 }));
+  await loadIconAssets();
+  assert.deepEqual(iconChoices('试管'), []);
+  assert.deepEqual(iconChoices('qk:Var.Text'), ['qk:Var.Text']);
+});
+
 test('外部图标仅允许图标服务和位图 Data URL', () => {
   assert.equal(imageSrc('url:http://files.getquicker.net/_icons/test.png'), 'https://files.getquicker.net/_icons/test.png');
   assert.equal(imageSrc('iconify:mdi:account'), 'https://api.iconify.design/mdi/account.svg');

@@ -30,6 +30,13 @@ test('动作对象和 JSON 字符串保持原字段大小写，编辑键值时�
   assert.deepEqual(payload.keys, [67]);
 });
 
+test('编辑按键序列时保留扩展字段里的 64 位整数，不能转成字符串或舍入', () => {
+  const original = '{"CtrlKeys":[17],"Keys":[67],"Extra":{"ids":[9223372036854775807,-9223372036854775808]}}';
+  const edited = encodeKeys('sequence', stroke([86], [17]), original);
+  assert.equal(edited, original.replace('[67]', '[86]'));
+  assert.deepEqual(decodeKeys('sequence', edited), stroke([86], [17]));
+});
+
 test('单键和等待按键使用 WinForms Keys 名称，数字字符串按虚拟键值解释', () => {
   assert.equal(encodeKeys('single', stroke([49])), 'D1');
   assert.equal(encodeKeys('single', stroke([17])), 'ControlKey');

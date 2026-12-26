@@ -1,3 +1,5 @@
+import { readJson } from './studio-model.js';
+
 // 桌面 KeySelectTool 用 WinForms Keys 名称和 SendKeys 语法。两种格式不能互换。
 // 每行依次是虚拟键码、Keys 名、显示名、SendKeys 文本、浏览器 code。
 const range = (count, row) => Array.from({ length: count }, (_, index) => row(index));
@@ -82,7 +84,7 @@ export function keyFromEvent(event) {
 function sequenceSource(raw) {
   let value = raw;
   if (typeof value === 'string') {
-    try { value = JSON.parse(value); } catch { return null; }
+    try { value = readJson(value); } catch { return null; }
   }
   if (!value || Array.isArray(value) || typeof value !== 'object') return null;
   const fields = Object.keys(value);

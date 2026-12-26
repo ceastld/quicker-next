@@ -4,6 +4,7 @@ import { renderInto, unmountFrom } from './ui.js';
 import { Dropdown, Field, NativeField, Toggle, Tool } from './editor-ui.js';
 import { ScopeTabs, FlowCanvas, FlowToolbar, OperationPreview, Variables, Drafts, Programs } from './studio-view.jsx';
 import { listDrafts as readDrafts } from './drafts.js';
+import { trackDraft, trackField } from './editor-guards.js';
 import { t } from './i18n.js';
 import { element as el } from './icons.js';
 import { array, displayPath, field, flattenSteps, kinds, operationLabel, rawVariableTypes, record, resolveStepTarget, resourceInfo, string } from './model.js';
@@ -339,6 +340,7 @@ export function createStudio(host, options) {
     renderDialog(body, h(Field, { label: t('子程序名称'), value: t('新子程序'), required: true, autoFocus: true,
       hint: t('所属程序 · {0}', scope.name) }));
     input = body.querySelector('input');
+    trackField(input);
     input.select();
   }
 
@@ -773,6 +775,7 @@ export function createStudio(host, options) {
       apply(value);
     }, t('应用修改'));
     body.append(syntaxEditor(input, 'json'));
+    trackField(input);
     input.focus();
   }
 
@@ -1156,6 +1159,9 @@ export function createStudio(host, options) {
         }),
       }) : h(Dropdown, { label: t('执行操作'), options: operations, value: 'Input.SendText' })));
     name = body.querySelector('input');
+    trackField(name);
+    if (isPage) trackDraft(body, () => exe !== 'common');
+    else trackField(body.querySelector('select'));
     name.select();
   }
 

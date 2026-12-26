@@ -2,6 +2,7 @@ import { createQuickOpen } from './QuickOpen.jsx';
 import { sceneIndex } from './scenes.js';
 import { asset, loadStyle } from './assets.js';
 import { listDrafts } from './drafts.js';
+import { hasDialogChanges, waitForDialogs, withBusyDialog } from './editor-guards.js';
 import { createProgramApi } from './program-api.js';
 import { programSaveMode } from './program-save.js';
 import { createSubprogramLoader } from './subprogram-target.js';
@@ -535,7 +536,7 @@ export async function start(actions, update) {
   });
 
   function hasChanges() {
-    return panels?.dirty() || [...state.documents.values()].some((session) => session.dirty);
+    return panels?.dirty() || [...state.documents.values()].some((session) => session.dirty) || hasDialogChanges();
   }
 
   function pauseStudio() {
@@ -912,10 +913,12 @@ export async function start(actions, update) {
     if (!file) return;
     upload.value = '';
     const user = state.user;
+    const session = state.session;
     try {
       if (file.size > 8_000_000) throw new Error(t('文件超过 8 MB。'));
       const [text] = await Promise.all([file.text(), ensureEditor()]);
-      if (state.user === user) {
+      await waitForDialogs();
+      if (state.user === user && state.session === session) {
         if (atHome || view === 'mcp') navigate('editor', { opening: true });
         openFile(text, undefined, undefined, undefined, true);
       }
@@ -1041,6 +1044,7 @@ export async function start(actions, update) {
     try {
       result = await fetch(path, body === undefined ? { headers } : {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        signal: path === '/api/logout' ? AbortSignal.timeout(30_000) : undefined,
       });
     } catch {
       throw new Error(t('无法连接发布台，请检查服务是否正在运行。'));
@@ -1454,10 +1458,11 @@ export async function start(actions, update) {
       });
       return;
     }
-    run(event.currentTarget, t('正在退出…'), async () => {
+    const label = t('正在退出…');
+    run(event.currentTarget, label, () => withBusyDialog(label, async () => {
       await serialize(workspaceApi.logout);
       setUser(null);
-    });
+    }));
   };
 
   async function restoreSession(result) {

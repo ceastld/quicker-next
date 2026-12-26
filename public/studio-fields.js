@@ -12,6 +12,7 @@ import { parameterFields } from './parameter-fields.js';
 import { subprogramTarget } from './subprogram-target.js';
 import { keyEditor } from './key-editor.js';
 import { processPicker } from './process-picker.js';
+import { trackDraft, trackField } from './editor-guards.js';
 
 export function tool(title, glyph, click, className = 'st-tool', hideText = false) {
   const button = el('button', className);
@@ -165,6 +166,8 @@ export function editVariable(scope, previous, commit, model, initial = {}) {
   const body = dialog(previous ? t('编辑变量') : t('新建变量'), () => {
     commit(() => setVariable(scope, previous?.data, data, model));
   });
+  const original = JSON.stringify(data);
+  trackDraft(body, () => JSON.stringify(data) !== original);
   renderDialog(body, h(VariableFields, { scope, previous, data }));
   const name = body.querySelector('input');
   name.focus();
@@ -209,6 +212,8 @@ function IconPicker({ initial, update }) {
 function chooseIcon(value, apply) {
   let chosen = value || 'fa:Solid_Bolt';
   const body = dialog(t('选择图标'), () => apply(chosen), t('使用图标'));
+  const original = chosen;
+  trackDraft(body, () => chosen !== original);
   renderDialog(body, h(IconPicker, { initial: chosen, update: (value) => { chosen = value; } }));
 }
 
@@ -335,6 +340,7 @@ function ParamControl({ definition, direction, context }) {
         editor.setAttribute('aria-label', label + ' JSON');
         editor.value = JSON.stringify(value, null, 2);
         dialog(label, () => write('value', readJson(editor.value))).append(syntaxEditor(editor, 'json'));
+        trackField(editor);
         editor.focus();
       });
     }
@@ -511,6 +517,7 @@ export function editStep(context) {
       data = value;
       render();
     }, t('更新参数')).append(syntaxEditor(editor, 'json'));
+    trackField(editor);
     editor.focus();
   }
 
@@ -548,6 +555,7 @@ export function editStep(context) {
   render();
   document.body.append(modal);
   modal.showModal();
+  trackDraft(modal, dirty);
   document.addEventListener('keydown', applyShortcut);
   modal.querySelector('.st-binding :is(input,textarea,button):not([hidden])')?.focus({ preventScroll: true });
 }

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from './ui.js';
+import { Syntax } from './editor-ui.js';
 import { t } from './i18n.js';
 import { displayPath, flattenSteps } from './model.js';
 import { previewTree, searchPreview } from './flow-preview.js';
@@ -39,7 +40,11 @@ function StepList({ rows, view, depth = 0 }) {
               {step.disabled && <span className="badge warning">{t('已禁用')}</span>}
               {step.delay > 0 && <small className="muted">{step.delay} ms</small>}
             </span>
-            {call ? <CallHint call={call} /> : hint && <span className="step-hint">{hint}</span>}
+            {call ? <CallHint call={call} /> : row.expression ? <>
+              {step.note && <span className="step-hint">{step.note}</span>}
+              <span className="expression-preview"><Syntax text={row.expression} scope={row.scope} />
+                {row.output && '  → ' + row.output}</span>
+            </> : hint && <span className="step-hint">{hint}</span>}
           </span>
         </button>
         {expandable && <button type="button" className="call-expand" aria-label={label} title={label}

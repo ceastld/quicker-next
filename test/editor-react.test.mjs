@@ -46,6 +46,31 @@ test('React 属性面板保留原始备注、禁用状态及延迟', () => {
   assert.deepEqual(JSON.parse(doc.serialize()), data);
 });
 
+test('唯一的条件输入直接显示，输入和输出并存时按方向恢复折叠', () => {
+  const data = newAction(true);
+  const step = data.operationPayload.steps[1];
+  step.inputParams.condition.value = '$=var x = {选中文本};\r\nreturn x != null;';
+  const collapsed = new Set(['input']);
+  function fields() {
+    const doc = openDocument(JSON.stringify(data), { type: 1 }, {});
+    const model = doc.model({});
+    const scope = model.scopes[0];
+    const form = render(StepFields, { context: { step: scope.steps[1], scope, model, items: [], collapsed } });
+    assert.deepEqual(JSON.parse(doc.serialize()), data);
+    return form;
+  }
+  const single = fields();
+  assert.doesNotMatch(single, /<details/);
+  assert.match(single, /st-single-param/);
+  step.inputParams.extra = { varKey: '选中文本' };
+  step.outputParams = { output: '结果' };
+  const multiple = fields();
+  assert.match(multiple, /<details class="step-section"><summary[^>]*>输入参数<small>2<\/small>/);
+  assert.match(multiple, /<details class="step-section" open=""><summary[^>]*>输出变量<small>1<\/small>/);
+  step.inputParams['<test>'] = { value: 0 };
+  assert.match(fields(), /<details class="step-section"><summary[^>]*>输入参数<small>3<\/small>.*&lt;test&gt;/);
+});
+
 test('React 动作页预览仅把已同步的动作显示为可打开按钮', () => {
   const model = makeViewer({ type: 11 }, JSON.stringify({ ActionRecords: ['A', 'B', null] }));
   const page = render(PagePreview, { model, items: [{ type: 1, id: 'a', title: '打开文件', key: '1:a' }] });

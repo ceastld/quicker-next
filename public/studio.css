@@ -148,7 +148,12 @@ html:not(:lang(zh)) .st-tabs .st-tab { padding-inline: 3px; font-size: 12px; }
   padding: 20px clamp(14px, 2vw, 34px) 26px;
   scrollbar-gutter: stable;
 }
-.st-sheet { max-width: 880px; margin: auto; }
+.st-sheet {
+  --branch-rail: clamp(8px, 2.25cqi, 17px);
+  --branch-gap: clamp(6px, 1.5cqi, 12px);
+  max-width: 880px;
+  margin: auto;
+}
 .st-flow-caption, .st-dock-title { gap: 9px; font-size: 14px; }
 .st-flow-caption { margin-bottom: 3px; }
 .st-flow-caption small, .st-dock-title small, .st-branch-title small {
@@ -171,20 +176,29 @@ html:not(:lang(zh)) .st-tabs .st-tab { padding-inline: 3px; font-size: 12px; }
 .st-node .ui-icon { color: var(--icon-dim); font-size: 14px; }
 .st-step-text { flex: 1; display: grid; gap: 3px; }
 .st-step-text strong { font-size: 14px; line-height: 1.4; font-weight: 650; }
-.st-step-text span { font-size: 13px; color: var(--muted); }
-.st-branch { margin-left: 28px; border-left: 2px solid var(--connector); padding: 0 0 0 25px; }
-.st-branch.st-deep { margin-left: 5px; padding-left: 8px; }
+.st-step-text > span { font-size: 13px; color: var(--muted); }
+.st-step-text strong small { margin-left: 12px; color: var(--muted); font-size: 13px; font-weight: 450; }
+.st-branch { margin-left: var(--branch-rail); border-left: 2px solid var(--connector); padding-left: var(--branch-gap); }
+.st-branch.st-deep { --branch-rail: 3px; --branch-gap: 4px; border-left-width: 1px; }
+.st-branch.st-flat { margin-left: 0; padding-left: 0; border-left: none; }
 .st-branch-title { gap: 9px; padding-top: 13px; font-size: 12px; color: var(--ink-secondary); position: relative; }
 .st-branch-title .st-tool { min-width: 23px; min-height: 20px; padding: 2px 5px; font-size: 10px; color: var(--muted); }
 .st-branch-title .st-tool:hover { background: var(--paper); }
 .studio:focus { outline: 0; }
-.st-branch-title::before { content: ""; height: 1px; background: var(--connector); width: 17px; position: absolute; left: -26px; }
-.st-deep > .st-branch-title::before { display: none; }
+.st-branch-title::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--branch-gap) - 1px);
+  width: calc(var(--branch-gap) - 3px);
+  height: 1px;
+  background: var(--connector);
+}
+:is(.st-deep,.st-flat) > .st-branch-title::before { display: none; }
 .studio .st-drop {
   position: relative; width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px;
   height: 12px; color: var(--subtle); font-size: 12px;
 }
-.st-drop:not(.st-add)::after { content: ""; width: 1px; height: 100%; background: var(--connector); position: absolute; left: 29px; }
+.st-drop:not(.st-add)::after { content: ""; width: 1px; height: 100%; background: var(--connector); position: absolute; left: calc(var(--branch-rail) + 1px); }
 .st-drop .ui-icon { font-size: 10px; pointer-events: none; }
 .st-drop:not(.st-add) .ui-icon { opacity: 0; }
 .st-drop:focus-visible .ui-icon, .st-drop:hover .ui-icon { opacity: 1; }
@@ -289,9 +303,9 @@ html:not(:lang(zh)) .st-tabs .st-tab { padding-inline: 3px; font-size: 12px; }
   .st-tabs { padding: 0 3px; gap: 2px; }
 }
 @container flow (min-width: 570px) {
-  .st-step-text { display: flex; align-items: baseline; gap: 14px; }
-  .st-step-text strong { max-width: 44%; flex: none; }
-  .st-step-text span { flex: 1; }
+  .st-step-text:not(.st-multiline) { display: flex; align-items: baseline; gap: 14px; }
+  .st-step-text:not(.st-multiline) strong { max-width: 44%; flex: none; }
+  .st-step-text > span { flex: 1; }
 }
 @container flow (max-width: 569px) {
   #st-meta { flex-direction: column; }
@@ -300,11 +314,8 @@ html:not(:lang(zh)) .st-tabs .st-tab { padding-inline: 3px; font-size: 12px; }
   .st-toolbar { padding: 0 6px; gap: 1px; }
   .st-toolbar .st-tool { min-width: 25px; padding: 5px; }
   .st-dock-title { padding-inline: 8px; gap: 4px; }
-  .st-branch { margin-left: 14px; padding-left: 12px; }
-  .st-drop:not(.st-add)::after { left: 15px; }
-  .st-branch-title::before { left: -13px; width: 10px; }
   .st-step-text strong { font-size: 13px; }
-  .st-step-text span { font-size: 12px; }
+  .st-step-text > span { font-size: 12px; }
   .studio .st-node-row .st-node { gap: 7px; padding-block: 6px; min-height: 48px; }
   .st-node .st-delay { display: none; }
   .st-var-edit { grid-template-columns: 18px 1fr .6fr 1fr; gap: 5px; }
@@ -467,22 +478,6 @@ body :is(#studio-dialog, #step-dialog, .studio) :is(input, textarea).st-expressi
 .st-step-heading { padding-bottom: 13px; }
 .st-step-heading h3 { font-size: 15px; font-weight: 650; }
 .st-properties .st-section-title { font-size: 13px; color: var(--ink); }
-.st-properties .step-section > summary {
-  cursor: pointer; justify-content: start; gap: 8px; padding: 11px 2px 1px;
-  list-style: none; user-select: none;
-}
-.st-properties .step-section > summary::-webkit-details-marker { display: none; }
-.st-properties .step-section > summary::before {
-  content: ""; width: 6px; height: 6px; flex: none;
-  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-.st-properties .step-section[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
-.st-properties .step-section > summary:hover { color: var(--accent-hover); }
-.st-properties .step-section > :is(.st-param, .st-field) { margin-top: 16px; }
-.st-properties .step-section > summary + :is(.st-param, .st-field) { margin-top: 13px; }
-.st-properties .step-section > .st-field { grid-template-columns: minmax(0, 1fr); }
-.st-properties .step-section > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .st-properties .st-hint { font-size: 12px; line-height: 1.55; }
 .st-draft .st-tool:first-child { justify-content: flex-start; overflow: hidden; min-width: 0; }
 .st-draft .st-tool:last-child { color: var(--danger); }

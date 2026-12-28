@@ -89,6 +89,7 @@ export function createStudio(host, options) {
   const undo = [];
   const redo = [];
   const folded = new Set();
+  const collapsedParameters = new WeakMap();
   const scopePositions = new Map();
   let metaOpen = false;
   let variableQuery = '';
@@ -428,6 +429,7 @@ export function createStudio(host, options) {
           if (variables.length) list(scope.data, 'variables').push(...variables);
           owner[index] = data;
           if (folded.delete(entry.data)) folded.add(data);
+          if (collapsedParameters.has(entry.data)) collapsedParameters.set(data, collapsedParameters.get(entry.data));
           selected = data;
         });
       },
@@ -859,7 +861,12 @@ export function createStudio(host, options) {
     else if (inspector === 'options') view = h(Settings, props);
     else if (doc.type === 11) view = page.inspector();
     else if (doc.composite) {
-      if (context.step) context.target = subprogramTarget(context);
+      if (context.step) {
+        const { data } = context.step;
+        if (!collapsedParameters.has(data)) collapsedParameters.set(data, new Set());
+        context.collapsed = collapsedParameters.get(data);
+        context.target = subprogramTarget(context);
+      }
       view = h(StepFields, { key: inspectorVersion, context, edit: editCurrent });
     } else view = renderOperation();
     renderInto(properties, view);

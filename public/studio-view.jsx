@@ -7,7 +7,7 @@ import { branches } from './studio-model.js';
 import { parameterLanguage } from './syntax.js';
 import { keyOperationPreview } from './key-editor.js';
 import { stepInputPreview } from './field-editors.js';
-import { callPresentation } from './flow-preview.js';
+import { callPresentation, previewText, primaryInput } from './flow-preview.js';
 
 export function ScopeTabs({ doc, title, scope, scopes, positions, metaOpen, goScope, meta, close, manage, create }) {
   if (!doc.composite) return <>
@@ -74,15 +74,17 @@ function summary(step, model, target) {
   if (step.key.toLowerCase() === 'sys:subprogram') {
     const scope = target?.scope && model.scopes.find((s) => s.path === target.scope);
     const call = callPresentation(step, target, scope);
-    return { title: call.title, text: [call.kind, call.hint].filter(Boolean).join(' · '), icon: scope?.icon };
+    return { title: previewText(call.title), text: previewText([call.kind, call.hint].filter(Boolean).join(' · ')), icon: scope?.icon };
   }
   const output = step.outputs.map((p) => p.variable).filter(Boolean).join(locale() === 'zh-CN' || locale() === 'ja' ? '、' : ', ');
   const value = (param) => param.variable ? '{' + param.variable + '}' : string(param.value) || String(param.value ?? '');
-  const primary = step.inputs.find((param) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(param.key))
-    ?? step.inputs.find((param) => value(param) && !/^(stopIfFail|skipDebugOutput|summary)$/i.test(param.key));
+  const primary = primaryInput(step);
+  if (!target && !primary?.variable && /^\$[=$]/.test(string(primary?.value))) {
+    return { text: previewText(primary.value), expression: true, note: previewText(step.note || ''), output };
+  }
   const preview = stepInputPreview(step);
   const parts = [target?.title || preview || (primary && value(primary)), output && '→ ' + output].filter(Boolean);
-  const text = step.note || parts.join('  ') || step.runner?.description || step.key;
+  const text = previewText(step.note || parts.join('  ') || step.runner?.description || step.key);
   if (step.note || target || preview || !primary) return { text };
   const definition = step.runner?.inputDefinitions?.find((def) => def.key.toLowerCase() === primary.key.toLowerCase());
   const language = primary.variable ? 'binding' : parameterLanguage(step, definition ?? primary);
@@ -100,7 +102,8 @@ function StepRow({ entry, rows, at, parts, closed, view, actions }) {
   const raw = entry.data;
   const path = displayPath(entry.path);
   const target = useMemo(() => resolveStepTarget(entry, scope, model, items), [entry, scope, model, items]);
-  const { text, language, title, icon } = useMemo(() => summary(entry, model, target), [entry, model, target]);
+  const { text, language, title, icon, note, output, expression } = useMemo(() => summary(entry, model, target), [entry, model, target]);
+  const multiline = expression && (note || text.length > 72 || /[\r\n]/.test(text));
   const className = 'st-node' + (entry.disabled ? ' st-disabled' : '') + (hits.has(entry) ? ' st-match' : '');
   return <div className="st-node-row">
     {parts.length > 0 && <Tool iconOnly label={closed ? t('展开分支') : t('折叠分支')} className="st-tool st-fold"
@@ -108,16 +111,16 @@ function StepRow({ entry, rows, at, parts, closed, view, actions }) {
     <button type="button" className={className} data-path={entry.path} aria-pressed={raw === selected}
       data-kind={parts.length ? 'branch' : title ? 'sub' : 'step'}
       aria-label={[entry.name, title, path].filter(Boolean).join(' · ')}
-      title={[title, text, t('双击编辑参数 · 右键更多操作')].filter(Boolean).join('\n')}
+      title={[title, note, text, output, t('双击编辑参数 · 右键更多操作')].filter(Boolean).join('\n')}
       onClick={(e) => actions.select(raw, e.altKey)} onDoubleClick={(e) => { if (!e.altKey) actions.doubleClick(); }}
       onContextMenu={(e) => actions.menu(raw, e)}
       draggable onDragStart={(e) => actions.startDrag(e, entry, rows)} {...actions.dropEvents(at)}>
       <span className="st-number">{at.index + 1}</span>
       <Icon spec={icon || entry.icon} fallback="fa:Solid_Cube" />
-      <div className="st-step-text">
-        <strong>{title || entry.name}</strong>
-        <span>{language && (language !== 'auto' || /^\$[=$]/.test(text))
-          ? <Syntax text={text.slice(0, 350)} language={language} scope={scope} /> : text}</span>
+      <div className={multiline ? 'st-step-text st-multiline' : 'st-step-text'}>
+        <strong>{title || entry.name}{note && <small>{note}</small>}</strong>
+        <span className={expression ? 'expression-preview' : undefined}>{expression || (language && language !== 'auto')
+          ? <Syntax text={text} language={language} scope={scope} /> : text}{output && '  → ' + output}</span>
       </div>
       {entry.disabled && <span className="st-disabled-note">{t('禁用')}</span>}
       {Boolean(entry.delay) && <small className="st-delay">{entry.delay} ms</small>}
@@ -144,7 +147,7 @@ function Steps({ parent, fieldName, depth = 0, view, actions }) {
         {!closed && parts.map(([key, label]) => {
           const size = array(field(raw, key)).length;
           const add = t('在「{0}」末尾添加步骤', label);
-          return <div key={key} className={depth > 3 ? 'st-branch st-deep' : 'st-branch'}>
+          return <div key={key} className={'st-branch' + (depth >= 8 ? ' st-flat' : depth >= 4 ? ' st-deep' : '')}>
             <div className="st-branch-title">
               <strong>{label}</strong><small>{size}</small>
               {size > 0 && <Tool iconOnly label={add} glyph="Plus"

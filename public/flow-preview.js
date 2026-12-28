@@ -32,9 +32,17 @@ export function callPresentation(step, link, signature) {
   return { raw, kind, title, note, params, result, hint, dynamic, external };
 }
 
-function stepHint(step, link) {
-  const primary = step.inputs.find((p) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(p.key))
-    ?? step.inputs.find((p) => !/^(stopiffail|skipdebugoutput|summary)$/i.test(p.key));
+// 画布和悬浮提示只放摘要。搜索和参数详情仍使用完整原文。
+export function previewText(text) {
+  return text.length > 350 ? text.slice(0, 350) + '…' : text;
+}
+
+export function primaryInput(step) {
+  return step.inputs.find((p) => /^(condition|msg|input|content|delayms|url|note|count|text)$/i.test(p.key))
+    ?? step.inputs.find((p) => (p.variable || p.value != null && p.value !== '') && !/^(stopIfFail|skipDebugOutput|summary)$/i.test(p.key));
+}
+
+function stepHint(step, link, primary) {
   const label = primary && (field(step.runner?.inputLabels, primary.key) || primary.key);
   const value = primary && !primary.variable && field(field(step.runner?.inputEnums, primary.key), String(primary.value));
   const input = link?.title || stepInputPreview(step) || (primary && label + ' · ' + (value || valueOf(primary)));
@@ -61,7 +69,12 @@ export function previewTree({ model, scope, items, cachedSignature, expanded }) 
         return { name: branch.name, id: prefix + branch.steps[0].path, rows: visit(scope, branch.steps, prefix, row, depth) };
       });
       if (step.key.toLowerCase() !== 'sys:subprogram') {
-        row.hint = stepHint(step, link);
+        const primary = primaryInput(step);
+        row.hint = stepHint(step, link, primary);
+        if (!link && !primary?.variable && /^\$[=$]/.test(string(primary?.value))) {
+          row.expression = previewText(primary.value);
+          row.output = outputs(step);
+        }
         return row;
       }
       const item = programs.get(link?.key);

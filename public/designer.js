@@ -6,6 +6,7 @@ import { display, field, flattenSteps, kinds, makeViewer, operationLabel, record
 import { PagePreview } from './panels.js';
 import { parameterLanguage } from './syntax.js';
 import { parameterFields } from './parameter-fields.js';
+import { parameterLayout, showParameterCode } from './parameter-code.js';
 
 const FlowPreview = lazy(() => import('./FlowPreview.jsx'));
 
@@ -101,8 +102,16 @@ function ParamValue({ step, def, scope, direction }) {
   const translated = def.choices?.find(([value]) => String(param.value) === value)?.[1]
     ?? (choices && field(choices, String(param.value)));
   const text = display(param.value);
-  const language = record(param.value) || Array.isArray(param.value) ? 'json' : parameterLanguage(step, def);
-  if (text.includes('\n') || text.length > 130) return h(Code, { value: text, language, scope, maximum: 35_000 });
+  const expression = /^\$[=$]/.test(text);
+  const language = expression ? 'auto' : record(param.value) || Array.isArray(param.value) ? 'json' : parameterLanguage(step, def);
+  if (parameterLayout(text).wide) {
+    return h(Fragment, null,
+      h('button', { type: 'button', className: 'parameter-action', title: t('放大预览'),
+        'aria-label': t('放大预览'), 'aria-haspopup': 'dialog',
+        onClick: () => showParameterCode({ label: def.name || def.key, text, language, scope }) },
+      h(Icon, { spec: 'fa:Solid_ExpandAlt', className: 'ui-icon' })),
+      h(Code, { value: text, language, scope, maximum: 35_000 }));
+  }
   return h('code', { className: 'param-value' },
     h(Syntax, { text: translated ? translated + ' · ' + text : text || t('（空）'), language, scope }));
 }

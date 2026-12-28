@@ -2,9 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parameterLanguage, syntaxParts } from '../public/syntax.js';
+import { parameterLayout } from '../public/parameter-code.js';
 
 const scope = { variables: [{ name: '原文' }, { name: '结果_2' }] };
 const catalog = JSON.parse(readFileSync(new URL('../public/assets/step-catalog.json', import.meta.url), 'utf8'));
+
+test('参数按原文逻辑行数布局，表达式、长单行和脚本使用整行宽度', () => {
+  assert.deepEqual(parameterLayout('短文本'), { wide: false, lines: 1, rows: 2 });
+  assert.equal(parameterLayout('$={原文}').wide, true);
+  assert.equal(parameterLayout('$$模板 {原文}').wide, true);
+  assert.deepEqual(parameterLayout('$=a\r\nb\rc\n'), { wide: true, lines: 4, rows: 4 });
+  assert.deepEqual(parameterLayout('x'.repeat(900)), { wide: true, lines: 1, rows: 10 });
+  assert.deepEqual(parameterLayout('x\n'.repeat(3000)), { wide: true, lines: 3001, rows: 20 });
+  assert.deepEqual(parameterLayout('', 'csharp'), { wide: true, lines: 1, rows: 8 });
+});
 
 function tokenize(source, language = 'auto', context = scope) {
   const parts = syntaxParts(source, language, context);

@@ -64,30 +64,101 @@ span.syntax-unknown {
   color: var(--muted);
   font: 400 13px/20px var(--mono);
 }
-.syntax-editor.has-lines { --code-start: calc(var(--line-space, 2ch) + 26px); }
-body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor:is(.is-highlighted, .has-lines) :is(textarea, .syntax-layer) {
+.syntax-editor.has-lines { --code-start: calc(var(--line-space, 2ch) + 26px); font: 400 13px/20px var(--mono); }
+.syntax-editor.has-lines.is-wrapped .syntax-window::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--code-start) - 11px);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  border-radius: 5px 0 0 5px;
+}
+.syntax-line-number {
+  position: absolute;
+  left: 0;
+  width: calc(var(--code-start) - 18px);
+  text-align: right;
+  color: var(--muted);
+}
+.syntax-line-number::before { content: attr(data-line); }
+body :is(.studio, #step-dialog, #studio-dialog, .parameter-view) .syntax-editor:is(.is-code, .has-lines) :is(textarea, .syntax-layer) {
   font: 400 13px/20px var(--mono);
   font-variant-ligatures: none;
   letter-spacing: normal;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   tab-size: 4;
   padding: 6px 10px 6px var(--code-start, 10px);
   overflow-wrap: break-word;
   white-space: pre-wrap;
   word-break: normal;
 }
-body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor.has-lines :is(textarea, .syntax-layer) {
+body :is(.studio, #step-dialog, #studio-dialog, .parameter-view) .syntax-editor:not(.is-wrapped) :is(textarea, .syntax-layer) {
   white-space: pre;
   overflow-wrap: normal;
 }
-body :is(.studio, #step-dialog, #studio-dialog) .syntax-editor.is-highlighted textarea {
+body :is(.studio, #step-dialog, #studio-dialog, .parameter-view) .syntax-editor.is-highlighted textarea {
   color: transparent;
   caret-color: var(--ink);
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
   transition: border-color .12s, box-shadow .12s;
 }
 .syntax-editor textarea::placeholder { color: var(--muted); }
 .syntax-editor.is-highlighted textarea::selection { color: transparent; background: color-mix(in srgb, var(--accent) 29%, transparent); }
+
+.parameter-tools, .parameter-action, .parameter-view :is(header, footer) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.parameter-tools { margin-left: auto; flex: none; }
+.parameter-lines { color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; margin-right: 5px; }
+button.parameter-action {
+  background: transparent;
+  color: var(--muted);
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 5px 8px;
+}
+.parameter-action[aria-pressed] .ui-icon { transform: rotate(90deg); }
+.parameter-action[aria-pressed=true], .parameter-action:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.parameter-view {
+  width: calc(100vw - 48px);
+  max-width: 1440px;
+  height: calc(100dvh - 48px);
+  max-height: none;
+  border-radius: 11px;
+  padding: 0;
+  overflow: hidden;
+}
+.parameter-view[open] { display: flex; flex-direction: column; }
+.parameter-view :is(header,footer) { flex: none; background: var(--sidebar); padding: 10px 14px; gap: 10px; }
+.parameter-view header { border-bottom: 1px solid var(--line); }
+.parameter-view h2 { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.parameter-view footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.parameter-view .syntax-editor { flex: 1; min-height: 0; }
+.parameter-view textarea {
+  height: 100%;
+  font: 400 13px/20px var(--mono);
+  background: var(--paper);
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  resize: none;
+  outline-offset: -2px;
+}
+@media (max-width: 600px) {
+  .parameter-view { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
+  .parameter-view :is(header, footer) { padding: 6px 8px; }
+  .parameter-caption { display: none; }
+  button.parameter-action { padding: 9px 11px; min-height: 38px; }
+}
 @media (forced-colors: active), print {
   .syntax-window, .syntax-lines { display: none; }
   .syntax-editor textarea { color: CanvasText !important; }

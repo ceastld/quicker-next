@@ -9,6 +9,7 @@ import { parameterLanguage, syntaxEditor } from './syntax.js';
 import { stepInputEditor } from './field-editors.js';
 import { bindingEditor, inputMode, parameterChoices } from './parameter-menu.js';
 import { parameterFields } from './parameter-fields.js';
+import { parameterEditor } from './parameter-code.js';
 import { subprogramTarget } from './subprogram-target.js';
 import { keyEditor } from './key-editor.js';
 import { processPicker } from './process-picker.js';
@@ -326,7 +327,7 @@ function ParamControl({ definition, direction, context }) {
       setParam(step.data, direction, target, 'variable', variable.key);
     }), model, bindingInitial(scope, definition, suggested));
   }
-  function makeEditor(manual) {
+  function makeEditor(manual, heading) {
     const expression = inputMode('', value) === 'expression';
     const change = (next, input) => write('value', next, input);
     if (!expression && !definition.choices) {
@@ -344,24 +345,30 @@ function ParamControl({ definition, direction, context }) {
         editor.focus();
       });
     }
-    const language = expression ? 'auto' : parameterLanguage(step, definition);
-    const rows = language !== 'auto' ? 8
-      : expression || String(value).includes('\n') || (definition.multiLine ?? ['Text', 'Any'].includes(type)) ? 2 : 0;
-    const input = textInput(label, value, change, rows);
-    if (expression) input.classList.add('st-expression');
+    const template = string(value).startsWith('$$');
+    const language = expression || template ? 'auto' : parameterLanguage(step, definition);
+    // 原生单行 input 在触发 input 事件前已删除粘贴内容的换行，无法再恢复表达式。
+    const multiline = definition.multiLine ?? ['Text', 'Any'].includes(type);
+    const input = textInput(label, value, change, multiline ? 2 : 1);
     if (defaultValue != null) input.placeholder = String(defaultValue);
-    return rows ? syntaxEditor(input, language, scope) : input;
+    return parameterEditor(input, language, scope, heading);
   }
   function mount(host) {
     if (!host) return;
-    const binding = bindingEditor({ definition, direction, scope, choices, read: () => value, write, create, makeEditor });
-    host.firstElementChild.after(binding);
-    return () => binding.remove();
+    const heading = host.firstElementChild;
+    const binding = bindingEditor({ definition, direction, scope, choices, read: () => value, write, create,
+      makeEditor: (manual) => makeEditor(manual, heading) });
+    heading.after(binding);
+    return () => {
+      binding.remove();
+      heading.querySelector('.parameter-tools')?.remove();
+    };
   }
   const createOnDoubleClick = direction === 'output' && !param?.variable;
   return h('div', { className: 'st-param', ref: mount },
-    h('span', { className: 'st-param-heading', title: createOnDoubleClick ? t('双击新建并绑定变量') : key,
-      onDoubleClick: createOnDoubleClick ? () => create() : undefined }, label + (required ? ' *' : '')),
+    h('div', { className: 'st-param-heading' },
+      h('span', { title: createOnDoubleClick ? t('双击新建并绑定变量') : key,
+        onDoubleClick: createOnDoubleClick ? () => create() : undefined }, label + (required ? ' *' : ''))),
     description && description !== name && h('small', { className: 'st-hint' }, description));
 }
 
@@ -375,16 +382,29 @@ function StepParameters({ context, target, empty }) {
   }, [target]);
   if (target?.then && resolved?.target !== target) return h('p', { className: 'st-hint' }, t('正在读取子程序参数…'));
   const signature = target?.then ? resolved.value : target;
-  const groups = ['input', 'output'].map((direction) => {
-    const definitions = parameterFields(context.step, direction, signature);
-    if (!definitions.length) return null;
-    return h('details', { key: direction, className: 'step-section', open: true },
-      h('summary', { className: 'st-section-title' }, direction === 'input' ? t('输入参数') : t('输出变量')),
-      definitions.map((definition) => h(ParamControl, { key: definition.key, definition, direction, context })));
-  });
+  const groups = ['input', 'output'].map((direction) => ({
+    direction, definitions: parameterFields(context.step, direction, signature),
+  })).filter(({ definitions }) => definitions.length);
+  const { collapsed = new Set() } = context;
   return h(Fragment, null,
     target?.then && !signature && h('p', { className: 'st-hint' }, t('未取得子程序定义，已显示原参数名。')),
-    groups.some(Boolean) ? groups : empty);
+    !groups.length ? empty : groups.map(({ direction, definitions }) => {
+      const fields = h('div', { className: 'st-param-list' },
+        definitions.map((definition) => h(ParamControl, { key: definition.key, definition, direction, context })));
+      if (groups.length === 1 && definitions.length === 1 && direction === 'input') {
+        return h('div', { key: direction, className: 'st-single-param' }, fields);
+      }
+      return h('details', { key: direction, className: 'step-section', open: !collapsed.has(direction),
+        onToggle: (event) => {
+          if (event.currentTarget.open) collapsed.delete(direction);
+          else collapsed.add(direction);
+        } },
+      h('summary', { className: 'st-section-title' },
+        direction === 'input' ? t('输入参数') : t('输出变量'),
+        h('small', null, definitions.length),
+        h('span', { 'aria-hidden': true }, definitions.map((def) => def.name || def.key).join(' · '))),
+      fields);
+    }));
 }
 
 function StepNote({ step, commit }) {
@@ -458,6 +478,7 @@ export function editStep(context) {
   let data = readJson(original);
   // 变量和步骤一起提交。新增变量只写入临时作用域，取消不会修改原程序。
   const addedVariables = [];
+  const collapsed = new Set();
   const scope = { ...context.scope, data: { variables: addedVariables }, variables: [...context.scope.variables] };
   const modal = el('dialog');
   modal.id = 'step-dialog';
@@ -528,16 +549,12 @@ export function editStep(context) {
 
   function render() {
     const scroll = modal.querySelector('.step-editor-body')?.scrollTop ?? 0;
-    const collapsed = new Set(Array.from(modal.querySelectorAll('details:not([open])'), (node) => node.firstChild.textContent));
     const [draft] = normalizeSteps([data], catalog, { remaining: 2400 });
     const target = subprogramTarget({ ...context, step: draft, scope });
     renderInto(modal, h(StepDialog, {
       key: ++generation, target, addVariable, editJson, apply, dismiss, close: () => modal.close(),
-      context: { step: draft, scope, model, items, scenes: context.scenes, commit, createBinding: addVariable },
+      context: { step: draft, scope, model, items, scenes: context.scenes, commit, collapsed, createBinding: addVariable },
     }));
-    for (const group of modal.querySelectorAll('details')) {
-      if (collapsed.has(group.firstChild.textContent)) group.open = false;
-    }
     modal.querySelector('.step-editor-body').scrollTop = scroll;
   }
 

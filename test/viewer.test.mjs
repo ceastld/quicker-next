@@ -16,6 +16,20 @@ const preview = (model, options) => previewTree({
   model, scope: model.scopes[0], items: [sub], expanded: new Map(), ...options,
 });
 
+test('备注不遮盖表达式摘要，截断预览仍能搜索完整参数并保留输出', () => {
+  const text = '$=var a = 0;\r\n' + '  a += 1;\r\n'.repeat(50) + 'return a > 17;';
+  const model = makeViewer({ type: 1 }, { operationPayload: { steps: [
+    { stepRunnerKey: 'sys:assign', note: '示例', inputParams: { input: { value: text } }, outputParams: { output: '结果' } },
+    { stepRunnerKey: 'sys:assign', inputParams: { input: { varKey: '原文' } } },
+  ] } }, catalog);
+  const { rows, all } = preview(model);
+  assert.equal(rows[0].expression, text.slice(0, 350) + '…');
+  assert.match(rows[0].hint, /示例/);
+  assert.equal(rows[0].output, '{结果}');
+  assert.equal(rows[1].expression, undefined);
+  assert.ok(searchPreview(all, 'return a > 17').hits.has(rows[0]));
+});
+
 test('单步公共调用只显示名称和传参，已有签名可补全别名和选项，展开和搜索都不进入正文', () => {
   const raw = { operationPayload: { steps: [{
     StepRunnerKey: 'SYS:SubProgram', Note: '按所选格式保存',

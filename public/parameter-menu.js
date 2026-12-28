@@ -140,7 +140,8 @@ export function bindingEditor({ definition, direction, scope, choices = [], read
 function showMenu({ anchor, trigger, label, choices, output, bound, onlyUseSelect, custom,
   query, read, write, create, scope, editCustom }) {
   if (!anchor.isConnected || trigger.getAttribute('aria-expanded') === 'true') return;
-  const pane = anchor.closest('.step-editor-body, .st-properties');
+  // 步骤弹窗修改绑定后会重建整个正文，恢复焦点时从稳定的外层查找新控件。
+  const pane = anchor.closest('#step-dialog, .st-properties');
   const marker = anchor.dataset.binding;
   const raw = read();
   const mode = inputMode(bound, raw);

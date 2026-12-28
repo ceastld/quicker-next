@@ -108,9 +108,17 @@ export function syntaxParts(text, language = 'auto', scope) {
   }
 }
 
-export function highlight(node, text, language = 'auto', scope) {
+export function highlight(node, text, language = 'auto', scope, lineNumbers = false) {
   const fragment = document.createDocumentFragment();
-  for (const [type, part] of syntaxParts(text, language, scope)) {
+  // 自动换行时让行号跟随源码里的换行符排版，续行不重复编号。
+  let line = 0;
+  function marker() {
+    const number = document.createElement('span');
+    number.className = 'syntax-line-number';
+    number.dataset.line = ++line;
+    fragment.append(number);
+  }
+  function append(type, part) {
     if (!type) fragment.append(part);
     else {
       const token = document.createElement('span');
@@ -119,12 +127,26 @@ export function highlight(node, text, language = 'auto', scope) {
       fragment.append(token);
     }
   }
+  if (lineNumbers) marker();
+  for (const [type, part] of syntaxParts(text, language, scope)) {
+    if (!lineNumbers || !part.includes('\n')) {
+      append(type, part);
+      continue;
+    }
+    let start = 0;
+    for (let end = part.indexOf('\n'); end !== -1; end = part.indexOf('\n', start)) {
+      append(type, part.slice(start, end + 1));
+      marker();
+      start = end + 1;
+    }
+    if (start < part.length) append(type, part.slice(start));
+  }
   node.replaceChildren(fragment);
   return node;
 }
 
 // 保留原生 textarea 的光标、选区、撤销和中文输入法，高亮层不参与交互或表单提交。
-export function syntaxEditor(input, language = 'auto', scope) {
+export function syntaxEditor(input, language = 'auto', scope, wrapButton) {
   const wrapper = document.createElement('span');
   wrapper.className = 'syntax-editor';
   const view = document.createElement('span');
@@ -133,12 +155,11 @@ export function syntaxEditor(input, language = 'auto', scope) {
   const layer = document.createElement('span');
   layer.className = 'syntax-layer';
   view.append(layer);
-  const numbered = input.classList.contains('st-code') || input.rows >= 6;
+  const numbered = !wrapButton && (input.classList.contains('st-code') || input.rows >= 6);
   let gutter;
-  if (numbered) {
-    input.wrap = 'off';
+  if (numbered || wrapButton) {
+    if (numbered) input.wrap = 'off';
     input.setSelectionRange(0, 0);
-    wrapper.classList.add('has-lines');
     gutter = document.createElement('span');
     gutter.className = 'syntax-lines';
     gutter.setAttribute('aria-hidden', 'true');
@@ -150,29 +171,44 @@ export function syntaxEditor(input, language = 'auto', scope) {
   function align() {
     if (view.hidden) return;
     layer.style.transform = 'translate(' + -input.scrollLeft + 'px,' + -input.scrollTop + 'px)';
-    if (gutter) gutter.scrollTop = input.scrollTop;
+    if (gutter && !gutter.hidden) gutter.scrollTop = input.scrollTop;
   }
   function update() {
     const text = input.value;
-    const active = !composing && text.length <= limit && (language !== 'auto' || expressionPrefix.test(text));
+    const code = language !== 'auto' || expressionPrefix.test(text);
+    const active = !composing && text.length <= limit && code;
+    wrapper.classList.toggle('is-code', code);
     wrapper.classList.toggle('is-highlighted', active);
     view.hidden = !active;
-    if (gutter) gutter.hidden = !active;
+    const wrapped = input.wrap !== 'off';
+    const lines = gutter && code && text.length <= limit ? text.split('\n').length : 0;
+    const showLines = numbered || (lines > 1 && (!wrapped || lines <= 2000));
+    wrapper.classList.toggle('has-lines', showLines);
+    wrapper.classList.toggle('is-wrapped', wrapped);
+    if (gutter) gutter.hidden = !active || wrapped || !showLines;
     if (!active) {
       layer.replaceChildren();
       return;
     }
     input.spellcheck = false;
-    highlight(layer, text, language, scope);
-    if (gutter) {
-      const lines = text.split('\n').length;
-      if (count !== lines) {
+    highlight(layer, text, language, scope, wrapped && showLines);
+    if (showLines) {
+      wrapper.style.setProperty('--line-space', Math.max(2, String(lines).length) + 'ch');
+      if (!wrapped && count !== lines) {
         count = lines;
         gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
-        wrapper.style.setProperty('--line-space', Math.max(2, String(lines).length) + 'ch');
       }
     }
     align();
+  }
+  if (wrapButton) {
+    wrapButton.setAttribute('aria-pressed', String(input.wrap !== 'off'));
+    wrapButton.onclick = () => {
+      input.wrap = input.wrap === 'off' ? 'soft' : 'off';
+      input.scrollLeft = 0;
+      wrapButton.setAttribute('aria-pressed', String(input.wrap !== 'off'));
+      update();
+    };
   }
   input.addEventListener('scroll', align);
   input.addEventListener('input', update);

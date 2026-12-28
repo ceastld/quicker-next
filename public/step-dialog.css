@@ -11,6 +11,7 @@
   overflow: hidden;
 }
 #step-dialog[open] { display: flex; flex-direction: column; }
+#step-dialog:has(.st-wide-param) { width: min(960px, calc(100vw - 24px)); }
 #step-dialog * { min-width: 0; }
 #step-dialog :is(header, footer, .step-editor-meta, .step-editor-actions, .st-check, .st-tool, .st-link) {
   display: flex;
@@ -44,52 +45,91 @@
   border-radius: 5px;
   line-height: 1.5;
 }
-#step-dialog .st-expression { color: var(--expression); font-family: var(--mono); }
 #step-dialog input[type=checkbox] { margin: 0; }
 #step-dialog .step-editor-body {
+  --summary-top: -12px;
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
   padding: 12px 18px 16px;
   min-height: 0;
-  max-height: 65dvh;
+  max-height: 76dvh;
 }
 #step-dialog .st-hint { color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere; }
-#step-dialog .step-section + .step-section { margin-top: 14px; border-top: 1px solid var(--line); }
-#step-dialog .st-section-title {
-  display: list-item;
-  list-style-position: inside;
-  border: 0;
+#step-dialog .step-editor-body > * + * { margin-top: 10px; }
+#step-dialog .step-section:first-of-type > summary { border-top: 0; }
+.st-properties { --summary-top: -18px; }
+:is(.step-editor-body, .st-properties) { scroll-padding-top: 44px; }
+@container vars (max-width: 265px) {
+  .st-properties { --summary-top: -11px; }
+}
+.step-section > summary.st-section-title {
+  position: sticky;
+  top: var(--summary-top);
+  z-index: 2;
+  background: var(--paper);
+  justify-content: start;
+  gap: 8px;
+  list-style: none;
   cursor: pointer;
-  padding: 9px 0;
+  user-select: none;
+  padding: 8px 2px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
 }
-#step-dialog .st-section-title::marker { color: var(--subtle); }
-#step-dialog .st-param {
-  display: grid;
-  grid-template-columns: clamp(120px, 20vw, 146px) minmax(0, 1fr);
-  gap: 4px 10px;
-  align-items: start;
+.step-section > summary::-webkit-details-marker { display: none; }
+.step-section > summary::before {
+  content: ""; width: 6px; height: 6px; flex: none;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
 }
-#step-dialog .st-param + .st-param { margin-top: 11px; }
-#step-dialog .st-param-heading {
-  grid-column: 1;
-  grid-row: 1;
-  padding-top: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  text-align: right;
-  overflow-wrap: anywhere;
+.step-section[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.step-section > summary.st-section-title:hover { color: var(--accent-hover); background: var(--hover); }
+.step-section > summary small { color: var(--muted); font: 12px/1.5 var(--mono); }
+.step-section > summary span {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-section[open] > summary span { display: none; }
+.step-section .st-param-list { padding-top: 5px; }
+.st-param-list { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.st-param-heading { display: flex; align-items: center; }
+.st-properties .parameter-caption { display: none; }
+.st-properties .st-param-heading { flex-wrap: wrap; gap: 4px; }
+.st-param .syntax-editor textarea {
+  field-sizing: content;
+  max-height: clamp(140px, 35dvh, 390px);
+}
+#step-dialog .st-param .syntax-editor textarea { max-height: clamp(140px, 53dvh, 620px); }
+#step-dialog .st-single-param .syntax-editor textarea { max-height: clamp(140px, 100dvh - 300px, 72dvh); }
+.st-wide-param .st-binding .st-binding-arrow {
+  align-self: start;
+  margin-top: 1px;
+}
+@media (min-width: 601px) {
+  #step-dialog .step-section .st-param-list { grid-template-columns: fit-content(18%) minmax(0, 1fr); }
+  #step-dialog .step-section .st-param { grid-column: 1 / -1; gap: 4px 14px; }
+  #step-dialog .step-section .st-param:not(.st-wide-param) {
+    grid-template-columns: subgrid;
+    align-items: start;
+  }
+  #step-dialog .step-section .st-param:not(.st-wide-param) .st-param-heading {
+    padding-top: 7px;
+    font-weight: 500;
+  }
+  #step-dialog .step-section .st-param:not(.st-wide-param) .st-hint { grid-column: 2; }
 }
 .st-input-options { padding-top: 10px; border-top: 1px solid var(--line); }
 .st-input-options summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-ink); }
 .st-input-options .st-field, .st-input-options .st-flags { margin-top: 10px; }
 .st-input-options textarea { font-family: var(--mono); }
 .st-input-options .st-hint { margin: 0; color: var(--muted); font-size: 12px; }
-#step-dialog .st-param > .st-binding { grid-column: 2; grid-row: 1; }
-#step-dialog .st-param .st-hint { grid-column: 2 / -1; grid-row: 2; }
 #step-dialog footer { flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); gap: 14px; }
 #step-dialog .step-editor-meta { flex: 1 1 375px; gap: 12px; }
 #step-dialog .step-editor-meta label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
@@ -102,11 +142,10 @@
 @media (max-width: 600px) {
   #step-dialog { max-height: calc(100dvh - 16px); width: calc(100vw - 16px); }
   #step-dialog :is(header, footer) { padding: 9px 10px; gap: 5px; }
-  #step-dialog .step-editor-body { padding: 10px 12px; }
-  #step-dialog .st-param { grid-template-columns: minmax(0, 1fr); gap: 5px; }
-  #step-dialog .st-param-heading { text-align: left; }
-  #step-dialog .st-param > .st-binding { grid-column: 1; grid-row: 2; }
-  #step-dialog .st-param .st-hint { grid-column: 1 / -1; grid-row: 3; }
+  #step-dialog .step-editor-body { padding: 10px 12px; --summary-top: -10px; }
+  #step-dialog header .st-tool > span:not(.ui-icon) { display: none; }
+  #step-dialog .st-param { gap: 5px; }
+  #step-dialog .st-param-heading { flex-wrap: wrap; gap: 4px; }
   #step-dialog .step-editor-meta { flex-wrap: wrap; gap: 7px 15px; }
   #step-dialog .step-editor-meta .st-field:first-child { flex: 1 1 100%; }
   #step-dialog .step-editor-actions { margin-left: auto; }
@@ -140,6 +179,8 @@
 :is(#step-dialog,.studio) .st-param .st-binding .st-binding-value :is(input:not([type=checkbox]),textarea) {
   min-height: 32px;
 }
+:is(#step-dialog,.studio) .st-param .st-binding .st-binding-value textarea[rows="1"] { resize: none; }
+:is(#step-dialog,.studio) .st-param .st-binding .st-binding-value textarea.parameter-script { min-height: min(174px, 32dvh); }
 .st-binding :is(.appearance-field,.process-picker,.key-field) { gap: 2px; }
 .st-binding .key-field .ke-trigger:enabled:hover { background: var(--accent-subtle); }
 .st-binding .key-field .ke-bar { gap: 2px; }

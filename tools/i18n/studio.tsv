@@ -319,3 +319,7 @@ Tab 切换　↑↓ 选择　Enter 插入	Tab to switch　↑↓ to select　Ent
 模块搜索结果	Module search results	モジュールの検索結果	모듈 검색 결과
 固定值	Literal	固定値	고정값
 表达式	Expression	式	표현식
+自动换行	Wrap lines	折り返し	자동 줄 바꿈
+放大编辑	Expand editor	拡大して編集	확대 편집
+{0} 行	Lines: {0}	{0} 行	{0}줄
+放弃本次参数修改？	Discard changes to this parameter?	このパラメーターの変更を破棄しますか？	이 매개변수의 변경 사항을 취소할까요?

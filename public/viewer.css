@@ -352,6 +352,18 @@
 .step-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }
 .step-name { overflow-wrap: anywhere; line-height: 1.35; font-size: 14px; }
 .step-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+:is(.step-name-group,.st-step-text) > .expression-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.5 var(--mono);
+  tab-size: 4;
+  color: var(--ink-secondary);
+}
+button[aria-pressed=true] .expression-preview { -webkit-line-clamp: 3; }
 .preview-call .step-row > .icon-frame { background: var(--subprogram-soft); color: var(--icon-subprogram); }
 .call-kind { color: var(--expression); background: var(--subprogram-soft); font-size: 12px; padding: 2px 6px; border-radius: 5px; }
 .call-params { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; }
@@ -444,7 +456,14 @@ summary { cursor: pointer; color: var(--accent-ink); }
   margin: 8px 0 0;
   font: 12px/1.6 var(--mono);
 }
-.param-list .viewer-code { max-height: 190px; margin: 0; }
+.param-list > div:has(.viewer-code) {
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  gap: 6px;
+}
+.param-list > div:has(.viewer-code) dt { padding-right: 36px; }
+.param-list .parameter-action { position: absolute; top: 2px; right: 0; }
+.param-list .viewer-code { max-height: clamp(190px, 42dvh, 540px); margin: 0; tab-size: 4; }
 .raw-details { margin-top: 12px; font-size: 13px; }
 .variable-list, .scope-list { margin-top: 9px; }
 .variable, .scope-row { padding: 9px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; }

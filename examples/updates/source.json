@@ -1,11 +1,11 @@
 {
   "mode": "compile",
   "version": "1.1.0.0",
-  "changeLog": "更新两个快捷入口至 {{version}}。",
+  "changeLog": "更新剪贴板和超级菜单至 {{version}}。",
   "templates": {
-    "入口": {
+    "main": {
       "variables": [
-        { "name": "入口版本", "type": "Text", "defaultValue": "{{version}}" }
+        { "name": "action_version", "type": "Text", "defaultValue": "{{version}}" }
       ],
       "steps": [
         {
@@ -24,12 +24,12 @@
   "actions": [
     {
       "actionId": "00000000-0000-4000-8000-000000000101",
-      "template": "入口",
+      "template": "main",
       "args": { "command": "clip toggle" }
     },
     {
       "actionId": "00000000-0000-4000-8000-000000000102",
-      "template": "入口",
+      "template": "main",
       "args": { "command": "menu" },
       "lastVersion": "1.1.0.0"
     }

@@ -100,7 +100,7 @@ Remove-Item Env:QUICKER_ACCOUNT_TOKEN, Env:QUICKER_NEXT_SERVER
 #### 自定义步骤和版本
 
 - 顶层写 `mode: "compile"`、三段或四段数字版本 `version`、更新日志 `changeLog` 和 1 至 20 个 `actions`。每项填写小写的账号 `actionId`。可传 `sharedActionId`，省略时须有可核实的绑定。需要指定最后更新版本的动作加 `lastVersion`，段数和 `version` 一致。截止版仍参与发布，之后跳过，保留原分享。下架需要单独处理。
-- 直接写 `steps`，或把 `steps` 和可选的 `variables` 放在 `templates` 下，用 `template` 引用名称、`args` 传字符串参数。`{{version}}` 来自顶层，`{{command}}` 等取自当前动作的参数。只展开一次，保留 Quicker 的 `{变量名}` 表达式。也可用自己的脚本生成这份 JSON，通过管道传给 CLI。服务器不运行生成脚本。
+- 单个动作可直接写 `steps`。多个动作共用主流程时，把 `steps` 和可选的 `variables` 放在 `templates.main` 中，每个动作用 `"template": "main"` 引用，用 `args` 传字符串参数。模板名可自定义。`{{version}}` 来自顶层，`{{command}}` 等取自当前动作的参数。只展开一次，保留 Quicker 的 `{变量名}` 表达式。也可用自己的脚本生成这份 JSON，通过管道传给 CLI。服务器不运行生成脚本。
 - **步骤会整体替换**。每步写 `runner` 和可选的 `inputs`、`outputs`、`ifSteps`、`elseSteps`、`note`。字面量和表达式写成字符串，输入绑定写成 `{"var":"结果"}`，输出绑定直接写变量名。子程序用 `sys:subprogram`，公共引用写 `"subProgram":"%%子程序GUID"`，参数名使用 `var:` 前缀。单个动作最多 80 步、8 层分支。
 - 声明变量用 `{"name":"结果","type":"Text"}`，也可指定 `defaultValue` 和 `description`。同名变量按类型核对并合并，省略默认值时保留账号现值。只需更新已有变量时，用 `"defaults":{"package_version":"{{version}}"}` 代替步骤。省略的动作外观、菜单和分享信息保持原样。
 
@@ -108,12 +108,14 @@ Remove-Item Env:QUICKER_ACCOUNT_TOKEN, Env:QUICKER_NEXT_SERVER
 
 ```js
 const notify = (msg) => ({ runner: 'sys:notify', inputs: { msg } });
-const entry = (actionId, title) => ({ actionId, steps: [notify(title + ' · {{version}}')] });
+const main = { steps: [notify('{{title}} · {{version}}')] };
+const action = (actionId, title) => ({ actionId, template: 'main', args: { title } });
 console.log(JSON.stringify({
   mode: 'compile', version: '1.2.0', changeLog: '更新提示至 {{version}}',
+  templates: { main },
   actions: [
-    entry('00000000-0000-4000-8000-000000000101', '示例一'),
-    entry('00000000-0000-4000-8000-000000000102', '示例二'),
+    action('00000000-0000-4000-8000-000000000101', '示例一'),
+    action('00000000-0000-4000-8000-000000000102', '示例二'),
   ],
 }));
 ```

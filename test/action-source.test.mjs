@@ -47,7 +47,7 @@ test('模板复用、内联分支、类型和变量绑定由同一个步骤编�
   assert.deepEqual(source, before);
   assert.deepEqual(skipped, []);
   assert.equal(request.mode, 'preview');
-  assert.equal(request.changeLog, '更新两个快捷入口至 1.1.0.0。');
+  assert.equal(request.changeLog, '更新剪贴板和超级菜单至 1.1.0.0。');
   assert.ok(warnings.length);
   for (const [i, row] of request.actions.entries()) {
     assert.equal(row.variables[0].defaultValue, source.version);
@@ -180,7 +180,7 @@ test('源码网页记录能从 CLI 续发且不重写账号，普通无分享保
   const published = await resume('--mode', 'publish', '--plan', review.plan, '--confirm');
   assert.deepEqual(published.published.map((v) => v.id), [saved.actions[1].sharedActionId]);
   assert.equal(site.writes.length, 2);
-  const dynamic = { stepRunnerKey: 'sys:subprogram', inputParams: { subProgram: { varKey: '入口版本' } } };
+  const dynamic = { stepRunnerKey: 'sys:subprogram', inputParams: { subProgram: { varKey: 'action_version' } } };
   const applied = await site.token({ mode: 'apply', actions: [{ actionId: first.actionId, steps: [dynamic] }] });
   assert.equal(applied.account, 'saved');
 });
@@ -190,14 +190,14 @@ test('保护动作、变量类型冲突或回读不符时不发布，修改默�
   const row = site.rows.get(first.actionId);
   const original = JSON.parse(row.ItemData);
   const payload = original.operationPayload;
-  payload.variables.push({ key: '入口版本', type: 2, defaultValue: 'true', extension: 'keep' });
+  payload.variables.push({ key: 'action_version', type: 2, defaultValue: 'true', extension: 'keep' });
   row.ItemData = JSON.stringify(original);
   await site.token(source, 422);
   payload.variables[0].type = 0;
   row.ItemData = JSON.stringify({ ...original, isProtected: true });
   await site.token(source, 422);
   row.ItemData = JSON.stringify(original);
-  const config = one({ defaults: { '入口版本': '{{version}}' } });
+  const config = one({ defaults: { action_version: '{{version}}' } });
   const preview = await site.token(config);
   assert.equal(site.writes.length, 0);
   await site.token({ ...sourceRequest(preview, config), mode: 'apply' });

@@ -16,7 +16,7 @@ const runtime = [
   'public/model.js', 'public/module-search.js', 'public/panel-model.js', 'public/program-api.js', 'public/studio-model.js',
   'public/workspace-api.js', 'public/assets/step-catalog.json',
   // 独立的模型 Worker 和授权回调不经过首页的模块加载器。
-  'public/agent-worker.js', 'public/alinko-callback.js', 'public/feedback.html', 'public/feedback.js', 'public/feedback.css',
+  'public/agent-worker.js', 'public/alinko-callback.js', 'public/feedback.js', 'feedback-page.mjs',
   'public/assets/agent-LICENSE.txt', 'public/assets/fontawesome-LICENSE.txt',
   'public/assets/locale-en.json', 'public/assets/locale-ja.json', 'public/assets/locale-ko.json',
 ];

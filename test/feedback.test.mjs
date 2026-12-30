@@ -172,6 +172,7 @@ test('授权页复用现有登录，不暴露独立密钥或会话凭据',async(
   const page=await response.text();
   assert.match(page,/授权并开始收取/);assert.match(page,/src="\/feedback.js"/);
   assert.doesNotMatch(page,new RegExp(key));
+  assert.equal((await fetch(site.origin+'/feedback.css')).status,200);
   const script=await (await fetch(site.origin+'/feedback.js')).text();
   assert.match(script,/X-Quicker-Session/);assert.match(script,/\/api\/session/);assert.doesNotMatch(script,new RegExp(key));
   assert.equal((await fetch(site.origin+'/api/feedback/status')).status,401);

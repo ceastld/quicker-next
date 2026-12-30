@@ -26,12 +26,11 @@ import { mcpHandler } from './mcp.mjs';
 import { mcpAccounts } from './mcp-accounts.mjs';
 import { relayCustomModel } from './custom-model-relay.mjs';
 import { openFeedbackService } from './feedback-service.mjs';
+import { feedbackHtml, feedbackCss } from './feedback-page.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
-  ['/feedback', ['feedback.html', 'text/html; charset=utf-8']],
   ['/feedback.js', ['feedback.js', 'text/javascript; charset=utf-8']],
-  ['/feedback.css', ['feedback.css', 'text/css; charset=utf-8']],
   ['/assets.js', ['assets.js', 'text/javascript; charset=utf-8']],
   ['/mcp.css', ['mcp.css', 'text/css; charset=utf-8']],
   ['/workspace-api.js', ['workspace-api.js', 'text/javascript; charset=utf-8']],
@@ -421,6 +420,11 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         response.writeHead(204);
         response.end();
         return;
+      }
+      if (request.method === 'GET' && (path === '/feedback' || path === '/feedback.css')) {
+        response.setHeader('Content-Type', path === '/feedback' ? 'text/html; charset=utf-8' : 'text/css; charset=utf-8');
+        response.writeHead(200);
+        return response.end(path === '/feedback' ? feedbackHtml : feedbackCss);
       }
       const asset = staticAsset(path);
       if (request.method === 'GET' && asset) return await sendAsset(request, response, asset);

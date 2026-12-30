@@ -94,6 +94,24 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
     return { enabled: !!row && row.expires > now(), expires: row?.expires ?? null, watermark:get('watermark'),
       lastOk:get('lastOk'), lastError:get('lastError'), pending:db.prepare('SELECT COUNT(*) n FROM events WHERE ack=0').get().n };
   }
+  function dashboard() {
+    const summary = db.prepare('SELECT COUNT(*) total, SUM(ack) handled, SUM(delivered) delivered, SUM(CASE WHEN ack=0 AND delivered=0 AND attempts>0 THEN 1 ELSE 0 END) retrying FROM events').get();
+    const recent = db.prepare('SELECT seq,id,data,created,ack,delivered,attempts FROM events ORDER BY seq DESC LIMIT 50').all().map(row => {
+      const data = unseal(row.id, row.data);
+      const replies = db.prepare('SELECT id,state,receipt FROM replies WHERE event=? ORDER BY rowid DESC LIMIT 1').get(row.id);
+      const receipt = replies?.state === 'done' ? unseal('reply:'+replies.id, replies.receipt) : null;
+      return {
+        seq: row.seq, eventId: row.id, createdAt: row.created, handled: Boolean(row.ack),
+        delivered: Boolean(row.delivered), attempts: row.attempts, type: data.type,
+        title: data.type === 'topic' ? data.title : data.nickname,
+        preview: data.preview, topicId: data.topicId, commentId: data.commentId,
+        reply: receipt ? { id: receipt.id } : replies ? { unconfirmed: true } : null,
+      };
+    });
+    return { ...status(), intervalMs: Math.max(30_000, interval), allowReply,
+      webhook: { configured: Boolean(webhookUrl), delivered: summary.delivered ?? 0, retrying: summary.retrying ?? 0 },
+      total: summary.total, handled: summary.handled ?? 0, recent };
+  }
   function authorize(header) {
     if (!equal(header,'Bearer '+apiKey)) throw fail(401,'反馈服务需要独立密钥。');
   }
@@ -202,6 +220,7 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
       if (!ownerMatch(session,owner)) throw fail(403,'仅配置的反馈账号可以管理。');
       return serial(async()=>{
         if (method==='status') return status();
+        if (method==='dashboard') return dashboard();
         if (method==='enable' && input.confirmed===true) return enroll(session,input.baseline);
         if (method==='disable' && input.confirmed===true) return revoke();
         throw fail(400,'反馈设置无效。');

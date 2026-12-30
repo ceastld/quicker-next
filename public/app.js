@@ -65,7 +65,7 @@ export async function start(actions, update) {
   function refreshCatalogLabels() {
     if (catalog['sys:assign']) Object.assign(state.moduleCatalog, localizedCatalog(catalog));
   }
-  let studio, panels, gallery, designer, explorer, mcp;
+  let studio, panels, gallery, designer, explorer, mcp, batch;
   let editorRequest, explorerRequest, mcpRequest;
   let navigation = 0;
 
@@ -291,7 +291,7 @@ export async function start(actions, update) {
       },
       publish: element('publish-open') ? () => element('publish-open').click() : undefined,
     });
-    bindManifest({ api: workspaceApi, state, run, serialize, showNotice, refresh: () => refreshCatalog(false) });
+    batch = bindManifest({ api: workspaceApi, state, run, serialize, showNotice, refresh: () => refreshCatalog(false) });
     bindRelease({
       refresh: () => refreshCatalog(false),
       api: workspaceApi, state, icon, run, serialize, showNotice, cloudKey, saved: acceptAccountSave,
@@ -516,6 +516,15 @@ export async function start(actions, update) {
     shade() { home.close(); element('catalog-toggle').focus(); },
     newChat() { resourcesVisible = false; home.layout(); toChat(); actionAgent.newChat(); },
     settings() { home.close(); actionAgent.settings(); },
+    openBatch() {
+      if (!state.user || state.offline) return actions.showLogin();
+      const show = () => {
+        home.close();
+        batch?.openStandalone();
+      };
+      if (batch) show();
+      else return transition(ensureEditor, show);
+    },
     showResources(show) {
       if (show && !explorer) return transition(ensureExplorer, () => home.showResources(true));
       home.showResources(show);

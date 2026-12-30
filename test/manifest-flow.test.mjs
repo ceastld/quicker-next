@@ -162,6 +162,8 @@ test('网页复用绑定时核对当前动作、账号目录和分享，原始�
   const choices = saved.actions.map(({ actionId: id }) => ({ id }));
   const draft = { sourceKey: '1:' + choices[1].id, id: saved.actions[1].sharedActionId };
   assert.deepEqual(manifestTargets(saved, choices, draft), saved.actions);
+  assert.deepEqual(manifestTargets(saved, choices), saved.actions);
+  assert.throws(() => manifestTargets(saved, choices.slice(1)));
   assert.throws(() => manifestTargets(saved, choices.slice(1), draft));
   assert.throws(() => manifestTargets(saved, choices, { ...draft, id: saved.actions[0].sharedActionId }));
   for (const bad of [{ ...saved, mode: 'publish' }, { ...saved, token: 'ignored' },

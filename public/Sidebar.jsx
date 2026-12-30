@@ -30,6 +30,8 @@ export function Sidebar({ actions, ready, busy, resources, view, chats, currentC
         <button id="home-panels" className="rail-action" type="button" {...route('panels')} aria-controls="scene-browser"><SymbolIcon name="panels" />面板管理</button>
         <button id="home-scenes" className="rail-action" type="button" {...route('scenes')} aria-controls="scene-browser"><SymbolIcon name="layers" />场景浏览</button>
         <button id="mcp-open" {...route('mcp')} type="button" className="rail-action" aria-controls="mcp-workspace"><SymbolIcon name="plug" />MCP 工作台</button>
+        <button id="home-batch" className="rail-action" type="button" disabled={!ready || busy} onClick={actions.openBatch} aria-haspopup="dialog"><Icon spec="fa:Solid_LayerGroup" className="ui-icon" />批量更新与发布</button>
+        <a id="home-feedback" className="rail-action" href="/feedback" target="_blank" rel="noopener"><Icon spec="fa:Regular_CommentDots" className="ui-icon" />反馈与 Webhook</a>
         <button id="resources-tab" className="rail-action" type="button" aria-expanded={resources} disabled={!ready} onClick={() => actions.showResources(!resources)} aria-controls="catalog"><SymbolIcon name="folder" />资源管理<Icon spec="fa:Solid_ChevronDown" className="ui-icon" /></button>
       </nav>
       <div className="catalog" id="catalog" hidden={!resources}>

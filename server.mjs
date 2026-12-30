@@ -266,7 +266,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         if (!feedback) throw new Problem(404, '未启用反馈服务。');
         if (request.headers['x-quicker-session'] !== session.tag) throw new Problem(403, '请重新登录后管理反馈。');
         const action = path.slice('/api/feedback/'.length);
-        if ((get && action === 'status') || (post && ['enable', 'disable'].includes(action))) {
+        if ((get && ['status', 'dashboard'].includes(action)) || (post && ['enable', 'disable'].includes(action))) {
           return feedback.manage(session, action, input ?? {});
         }
         throw new Problem(404, '反馈接口不存在。');

@@ -45,7 +45,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   const bindings = new Map();
   const fileView = get('file'), globals = get('globals'), minimum = get('minimum');
   let config, imported;
-  let owner, draft, request, ticket, result, choices = [], revision = 0, started = false, busy = false;
+  let owner, draft, request, ticket, result, choices = [], revision = 0, started = false, busy = false, standalone = false;
   function hideActions() {
     for (const button of [apply, publish, download, query, recheck, finish, report, check]) button.hidden = true;
     get('consent').hidden = true;
@@ -66,7 +66,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     review.hidden = true;
     get('export').hidden = true;
     check.hidden = false;
-    update({ title: imported?.source ? t('从源码更新动作') : t('从依赖清单更新'), back: imported?.source ? t('返回') : t('返回填写'),
+    update({ title: imported?.source ? t('从源码更新动作') : standalone ? t('批量更新与发布') : t('从依赖清单更新'), back: imported?.source ? t('返回') : t('返回填写'),
       heading: t('更新预览'), log: '', receipts: null, dependencies: null, stage: '', consent: null,
       count: '', status: '', result: null, fileLog: '', filePlan: '', fileVersions: null });
     get('empty').hidden = false;
@@ -86,7 +86,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   }
   let rows = [], nextTarget = 0;
   function renderTargets() {
-    update({ targets: h(Targets, { rows, choices, sourceKey: draft.sourceKey, remove(key) {
+    update({ targets: h(Targets, { rows, choices, sourceKey: draft?.sourceKey, remove(key) {
       rows = rows.filter((row) => row.key !== key);
       renderTargets();
       get('add').focus();
@@ -100,12 +100,20 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   }
   const canOpen = () => state.draft?.revision && state.user && !state.offline && parent.open && !dialog.open
     && !document.getElementById('publish-form').elements.changeLog.disabled;
-  function startBatch(input) {
+  function startBatch(input, independent = false) {
+    standalone = independent;
     const items = state.items.filter((item) => item.type === 1);
-    if (input !== undefined) imported = { source: input, request: sourceInput(input, items, state.draft) };
+    draft = independent ? null : state.draft;
+    if (input !== undefined) imported = { source: input, request: sourceInput(input, items, draft) };
     owner = state.session;
-    draft = state.draft;
     choices = items;
+  }
+  function openStandalone() {
+    if (!state.user || state.offline || document.querySelector('dialog[open]')) return;
+    startBatch(undefined, true);
+    addTarget();
+    dialog.showModal();
+    get('import').focus();
   }
   get('open').onclick = () => {
     if (!canOpen()) return;
@@ -129,17 +137,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
       if (!valid()) return;
       startBatch(input);
       showNotice('publish-notice', '');
-      resetPreview();
-      for (const box of [globals, minimum]) {
-        box.checked = box.disabled = box.required = false;
-        box.parentElement.hidden = true;
-      }
-      get('empty').hidden = true;
-      update({
-        fileVersions: h(SourceFile, { input }), fileLog: input.changeLog, heading: t('文件中的目标'),
-        count: t('{0} 个动作', input.actions.length), result: h(SourceTargets, { actions: input.actions, choices }),
-        status: t('文件已在本地读取，尚未核对云端。'),
-      });
+      loadSource(input);
       dialog.showModal();
       grid.scrollTop = 0;
       check.focus({ preventScroll: true });
@@ -147,11 +145,25 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
       if (valid()) showNotice('publish-notice', t(error.message), true);
     }
   };
+  function loadSource(input) {
+    imported = { source: input, request: sourceInput(input, choices, draft) };
+    resetPreview();
+    for (const box of [globals, minimum]) {
+      box.checked = box.disabled = box.required = false;
+      box.parentElement.hidden = true;
+    }
+    get('empty').hidden = true;
+    update({
+      fileVersions: h(SourceFile, { input }), fileLog: input.changeLog, heading: t('文件中的目标'),
+      count: t('{0} 个动作', input.actions.length), result: h(SourceTargets, { actions: input.actions, choices }),
+      status: t('文件已在本地读取，尚未核对云端。'),
+    });
+  }
   get('close').onclick = finish.onclick = () => dialog.close();
   get('add').onclick = () => addTarget();
-  parent.addEventListener('close', () => dialog.close());
+  parent.addEventListener('close', () => { if (!standalone) dialog.close(); });
   dialog.onclose = () => {
-    if (started && parent.open && state.draft === draft) parent.close();
+    if (!standalone && started && parent.open && state.draft === draft) parent.close();
     imported = null;
     resetPreview();
     rows = [];
@@ -160,12 +172,13 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     choices = [];
     form.reset();
     owner = draft = null;
+    standalone = false;
   };
   dialog.oncancel = (event) => { if (busy || check.disabled) event.preventDefault(); };
   form.oninput = form.onchange = (event) => {
     if (!started && event.target !== get('config') && fields.contains(event.target)) changed();
   };
-  const current = () => dialog.open && parent.open && state.draft === draft && owner === state.session && !state.offline;
+  const current = () => dialog.open && (standalone || (parent.open && state.draft === draft)) && owner === state.session && !state.offline;
   function loadUpdate(input, progress) {
     const file = reviewFile(input);
     if (progress) file.progress = manifestResume(input, progress).progress;
@@ -175,7 +188,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     const revisionOf = (row) => progress ? progress.revisions['1:' + row.actionId] : row.expectedRevision;
     for (const row of file.request.actions) {
       const item = items.get(row.actionId);
-      if (revisionOf(row) !== item.revision || (item.key === draft.sourceKey &&
+      if (revisionOf(row) !== item.revision || (draft && item.key === draft.sourceKey &&
         (draft.catalogRevision !== item.revision || draft.revision !== (receipts.get(row.sharedActionId) ?? row.expectedShareRevision)
           || (!receipts.has(row.sharedActionId) && draft.metadataVersion !== row.expectedMetadataVersion)))) {
         throw new Error(t('更新文件中的版本已过期，请刷新目录并重新生成。'));
@@ -204,7 +217,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   }
   get('back').onclick = () => {
     if (started || check.disabled) return;
-    if (imported?.source) return dialog.close();
+    if (imported?.source && !standalone) return dialog.close();
     imported = null;
     changed();
     get('import').focus();
@@ -229,6 +242,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
       }
       const [input] = contents;
       if (input?.progress) throw pair();
+      if (input?.mode === 'compile') return loadSource(input);
       if (input?.mode === 'preview') return loadUpdate(input);
       const importedTargets = manifestTargets(input, choices, draft);
       // 导入的文件不能代替用户确认本次发行。丢弃旧清单与文案，目标换绑时由服务端拒绝。
@@ -236,7 +250,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
       bindings.clear();
       rows = importedTargets.map((row) => {
         bindings.set(row.actionId, row.sharedActionId);
-        return { key: ++nextTarget, first: '1:' + row.actionId === draft.sourceKey, preset: row };
+        return { key: ++nextTarget, first: '1:' + row.actionId === draft?.sourceKey, preset: row };
       });
       renderTargets();
       update({ status: t('已导入 {0} 个动作，请重新选择依赖并填写更新日志。', rows.length) });
@@ -285,7 +299,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
           const [action, role] = row.querySelectorAll('select');
           const item = choices.find((v) => v.id === action.value);
           if (!item) throw new Error(t('内容已变化，请重新预览。'));
-          return { actionId: item.id, role: role.value, ...(item.key !== draft.sourceKey ? {
+          return { actionId: item.id, role: role.value, ...(item.key !== draft?.sourceKey ? {
             expectedRevision: item.revision, ...(bindings.has(item.id) ? { sharedActionId: bindings.get(item.id) } : {}),
           } : {
             sharedActionId: draft.id, expectedRevision: draft.catalogRevision,
@@ -419,4 +433,5 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   publish.onclick = () => execute(publish, api.publishManifest);
   query.onclick = () => execute(query, api.manifestStatus);
   recheck.onclick = () => execute(recheck, api.recheckManifest);
+  return { openStandalone };
 }

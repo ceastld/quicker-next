@@ -68,7 +68,7 @@ function Manifest() {
             <div className="release-caption" id="manifest-toolbar">
               <strong>动作与入口</strong>
               <input type="file" id="manifest-config" accept=".json" multiple hidden />
-              <button className="button text-button" type="button" id="manifest-import">导入文件</button>
+              <button className="button text-button" type="button" id="manifest-import">导入模板 / 清单</button>
               <button className="button text-button" type="button" id="manifest-export" hidden>导出配置</button>
               <button className="button text-button" type="button" id="manifest-add"><Icon spec="fa:Solid_Plus" className="ui-icon" /><span>添加动作</span></button>
             </div>
@@ -112,8 +112,8 @@ function Manifest() {
         </section>
         <aside className="release-preview" aria-live="polite">
           <div className="release-preview-title"><h3 id="manifest-heading">{view.heading ?? '更新预览'}</h3><span id="manifest-count">{view.count}</span></div>
-          <p id="manifest-empty">选择入口和依赖清单，或导入 targets.json 配置、update.json 更新文件。</p>
-          <p id="manifest-restart">要继续上次发布，请在「导入文件」中同时选择 update.json 和 progress.json。</p>
+          <p id="manifest-empty">导入共享步骤模板源码（source.json）、依赖配置（targets.json）或更新文件（update.json），也可手动选择目标和依赖。</p>
+          <p id="manifest-restart">依赖更新中断后，可同时导入 update.json 和 progress.json 继续发布。</p>
           <div id="manifest-result">{view.result}</div>
           <p id="manifest-scope">预览会发送目标、版本信息和更新日志。请另行核验安装包的来源与完整性。</p>
         </aside>

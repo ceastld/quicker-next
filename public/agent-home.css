@@ -30,7 +30,8 @@ body { --rail: min(var(--catalog-width, clamp(248px, 18vw, 268px)), 32vw); }
   display: flex; align-items: center; gap: 12px; color: var(--ink-secondary); border: 0; font-weight: 480; background: transparent;
   text-align: left; min-width: 0; min-height: 39px; width: 100%; padding: 8px 12px; border-radius: 9px;
 }
-#home-nav .rail-action:enabled:hover, #home-list button:enabled:hover, #home-nav .home-thread:has([aria-current=true]) { background: var(--hover); color: var(--ink); }
+#home-nav a.rail-action { text-decoration: none; box-sizing: border-box; }
+#home-nav a.rail-action:hover, #home-nav .rail-action:enabled:hover, #home-list button:enabled:hover, #home-nav .home-thread:has([aria-current=true]) { background: var(--hover); color: var(--ink); }
 #home-nav .rail-action .ui-icon, #home-list button .ui-icon { font-size: 15px; width: 17px; color: var(--muted); }
 #home-nav .home-links {
   display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; flex: none;

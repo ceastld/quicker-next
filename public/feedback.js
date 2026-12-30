@@ -12,16 +12,71 @@ async function request(path, body) {
   if(!res.ok) throw new Error(value.error || '请求失败。');
   return {value,tag:res.headers.get('X-Quicker-Session')};
 }
+const byId = id => document.getElementById(id);
+const set = (id, value) => { byId(id).textContent = value ?? '—'; };
+const date = value => value ? new Date(value).toLocaleString() : '—';
+const topicUrl = (topicId, commentId) => Number.isSafeInteger(topicId) && topicId > 0
+  ? 'https://getquicker.net/Common/Topics/ViewTopic/'+topicId+(Number.isSafeInteger(commentId) && commentId > 0 ? '#'+commentId : '') : null;
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function link(text, url) {
+  const el = node('a', text);
+  el.href = url;
+  el.target = '_blank';
+  el.rel = 'noopener noreferrer';
+  return el;
+}
+function renderEvents(events) {
+  const list = byId('feedback-events');
+  list.replaceChildren();
+  if (!events.length) list.append(node('p','暂无已收取的反馈。','hint'));
+  for (const event of events) {
+    const item = node('article',undefined,'event'), head = node('div',undefined,'event-head');
+    const url = topicUrl(event.topicId,event.commentId), title = event.title || (event.type === 'message' ? '私信' : '话题反馈');
+    head.append(url ? link(title,url) : node('strong',title),node('span',event.handled?'已处理':'待处理','badge'+(event.handled?'':' pending')));
+    item.append(head,node('small',date(event.createdAt)+' · '+event.eventId));
+    if (event.preview) item.append(node('p',event.preview));
+    const receipt = topicUrl(event.topicId,event.reply?.id);
+    if (event.reply?.id && receipt) item.append(link('查看已确认回复',receipt));
+    else if (event.reply?.unconfirmed) item.append(node('p','回复结果待核对','hint'));
+    if (event.delivered || event.attempts) item.append(node('p',event.delivered?'Webhook 已推送':event.handled?'已处理（未确认推送）':'Webhook 待重试 · '+event.attempts+' 次尝试','hint'));
+    list.append(item);
+  }
+}
+function clearDashboard() {
+  for (const id of ['feedback-dashboard','feedback-webhook','feedback-history']) byId(id).hidden = true;
+  byId('feedback-events').replaceChildren();
+  enable.hidden = disable.hidden = true;
+  account.textContent = '';
+}
 async function show() {
-  const session=await request('/api/session');
+  clearDashboard();
+  tag = undefined;
+  const session = await request('/api/session');
   if (!session.value.user || !session.tag) {
     state.textContent='请返回工作台登录你的 Quicker 账号，再打开本页。'; return;
   }
   tag=session.tag;
   account.textContent='当前登录：'+(session.value.user.name || session.value.user.username || 'Quicker');
-  const {value}=await request('/api/feedback/status');
-  const since=value.lastOk ? '；最近成功收取：'+new Date(value.lastOk).toLocaleString() : '';
-  state.textContent=value.enabled ? '已授权收取，待处理 '+value.pending+' 条'+since+(value.lastError?'；最近错误：'+value.lastError:'') : '尚未授权，服务器不会收取你的反馈。';
+  const {value}=await request('/api/feedback/dashboard');
+  const stale = value.lastOk && Date.now()-value.lastOk>3*value.intervalMs;
+  state.textContent=value.enabled ? value.lastError ? '已授权，最近收取失败：'+value.lastError
+    : stale ? '已授权，最近收取超时，请检查服务器。' : value.lastOk ? '收取正常' : '已授权，等待首次收取。'
+    : '尚未授权或授权已过期，服务器不会继续收取。';
+  for (const [id,v] of Object.entries({
+    'feedback-pending':value.pending,'feedback-handled':value.handled,'feedback-total':value.total,
+    'feedback-last':date(value.lastOk),'feedback-watermark':value.watermark,'feedback-expiry':date(value.expires),
+    'feedback-interval':Math.round(value.intervalMs/1000)+' 秒',
+    'webhook-state':value.webhook.configured?'已配置签名推送':'未配置 Webhook · 当前通过队列 API 拉取',
+    'webhook-delivered':value.webhook.delivered,'webhook-retrying':value.webhook.retrying,
+    'feedback-replies':value.allowReply?'已启用':'未启用'
+  })) set(id,v);
+  renderEvents(value.recent);
+  for (const id of ['feedback-dashboard','feedback-webhook','feedback-history']) byId(id).hidden = false;
   enable.hidden=value.enabled; disable.hidden=!value.enabled;
 }
 async function perform(action, body) {
@@ -44,5 +99,11 @@ enable.addEventListener('submit',e=>{
   }
   void perform('enable',body);
 });
-disable.addEventListener('click',()=>void perform('disable',{confirmed:true}));
+disable.addEventListener('click',()=>{ if (window.confirm('撤销授权后服务器将停止继续收取反馈，保留原有记录。确定？')) void perform('disable',{confirmed:true}); });
+byId('feedback-refresh').addEventListener('click',async ()=>{
+  const button=byId('feedback-refresh');
+  button.disabled=true;
+  try { await show(); } catch(e) { state.textContent=e.message; }
+  finally { button.disabled=false; }
+});
 show().catch(e=>state.textContent=e.message);

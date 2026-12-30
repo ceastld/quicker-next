@@ -138,3 +138,8 @@ Clip 入口参数不匹配。	The Clip entry point arguments do not match.	Clip 
 文件已在本地读取，尚未核对云端。	File loaded locally. Cloud versions have not been checked yet.	ファイルをローカルで読み込みました。クラウドのバージョンは未確認です。	파일을 로컬에서 읽었습니다. 클라우드 버전은 아직 확인하지 않았습니다.
 选择入口和依赖清单，或导入 targets.json 配置、update.json 更新文件。	Choose entry points and manifests, or import a targets.json setup or update.json file.	起動先とマニフェストを選択するか、設定ファイル targets.json または更新ファイル update.json を読み込んでください。	실행 항목과 매니페스트를 선택하거나 targets.json 설정 또는 update.json 업데이트 파일을 가져오세요.
 预览会发送目标、版本信息和更新日志。请另行核验安装包的来源与完整性。	Preview sends the targets, version information and release notes. Verify the source and integrity of the packages separately.	プレビューでは対象、バージョン情報、更新履歴を送信します。パッケージの入手元と整合性は別途確認してください。	미리 보기 시 대상, 버전 정보, 변경 로그를 전송합니다. 패키지 출처와 무결성은 별도로 확인하세요.
+批量更新与发布	Batch update & publish	一括更新と公開	일괄 업데이트 및 게시
+反馈与 Webhook	Feedback & Webhook	フィードバックと Webhook	피드백 및 Webhook
+导入模板 / 清单	Import template / manifest	テンプレート・マニフェストを読み込む	템플릿 / 매니페스트 가져오기
+导入共享步骤模板源码（source.json）、依赖配置（targets.json）或更新文件（update.json），也可手动选择目标和依赖。	Import shared step template source (source.json), dependency configuration (targets.json), or update file (update.json), or choose targets and dependencies manually.	共有ステップテンプレート（source.json）、依存設定（targets.json）、更新ファイル（update.json）を読み込むか、対象と依存関係を手動で選択します。	공유 단계 템플릿 소스(source.json), 종속성 구성(targets.json), 업데이트 파일(update.json)을 가져오거나 대상 및 종속성을 직접 선택합니다.
+依赖更新中断后，可同时导入 update.json 和 progress.json 继续发布。	If a dependency update is interrupted, import update.json and progress.json together to resume publishing.	依存関係の更新が中断された場合、update.json と progress.json を一緒に読み込んで公開を再開できます。	종속성 업데이트가 중단되면 update.json과 progress.json을 함께 가져와 게시를 재개할 수 있습니다.

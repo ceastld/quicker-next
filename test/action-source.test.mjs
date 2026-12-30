@@ -110,6 +110,12 @@ test('网页源码预览绑定当前分享与会话，确认保存与发布分�
   const draft = await api.previewRelease(items.find((row) => row.id === first.actionId));
   assert.throws(() => sourceInput(one(second), items, draft));
   assert.throws(() => sourceInput(one({ ...first, expectedRevision: 3 }), items, draft));
+  const independent = sourceInput(source, items);
+  assert.equal(independent.actions[0].expectedRevision, items.find(row => row.id === first.actionId).revision);
+  assert.throws(() => sourceInput(source, []));
+  const independentPreview = await api.previewSource(independent);
+  assert.equal(independentPreview.actions.length, 2);
+  assert.equal(site.writes.length, 0);
   const input = sourceInput(source, items, draft);
   const preview = await api.previewSource(input);
   assert.deepEqual(sourceRequest(preview, input), sourceRequest(await site.token(input), input));

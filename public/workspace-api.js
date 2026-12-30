@@ -227,8 +227,10 @@ export function manifestTargets(config, choices, draft) {
     seen.add(row.actionId);
     shares.add(row.sharedActionId);
   }
-  const current = config.actions.find((a) => '1:' + a.actionId === draft.sourceKey);
-  if (!current || current.sharedActionId !== draft.id) throw invalid();
+  if (draft) {
+    const current = config.actions.find((a) => '1:' + a.actionId === draft.sourceKey);
+    if (!current || current.sharedActionId !== draft.id) throw invalid();
+  }
   return config.actions;
 }
 
@@ -266,15 +268,15 @@ export function sourceSelection(input) {
 
 export function sourceInput(input, choices, draft) {
   const { actions } = sourceSelection(input);
-  if (!draft) return input;
+  if (!choices) return input;
   const mismatch = () => { throw new Error('请核对源码中的目标与当前账号、动作和分享版本。'); };
-  if (!actions.some((row) => '1:' + row.actionId === draft.sourceKey)) mismatch();
+  if (draft && !actions.some((row) => '1:' + row.actionId === draft.sourceKey)) mismatch();
   return { ...input, actions: input.actions.map((row) => {
     if (!actions.includes(row)) return row;
     const item = choices.find((v) => v.id === row.actionId);
     if (!item) mismatch();
     const pins = { expectedRevision: item.revision };
-    if ('1:' + row.actionId === draft.sourceKey) {
+    if (draft && '1:' + row.actionId === draft.sourceKey) {
       if (item.revision !== draft.catalogRevision) mismatch();
       Object.assign(pins, { sharedActionId: draft.id, expectedShareRevision: draft.revision, expectedMetadataVersion: draft.metadataVersion });
     }

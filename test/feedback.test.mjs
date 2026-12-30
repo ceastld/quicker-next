@@ -125,6 +125,7 @@ test('签名 Webhook 仅通知事件编号，失败保留并重试',async(t)=>{
 test('账号必须匹配，未明确授权不能启用，禁用后停止读取',async(t)=>{
   const upstream=fake(),s=setup({upstream});t.after(()=>s.close());
   await assert.rejects(s.manage({...account,accountId:'other'},'enable',{confirmed:true}),/仅配置/);
+  await assert.rejects(s.manage({...account,accountId:'other'},'dashboard'),/仅配置/);
   await assert.rejects(s.manage(account,'enable',{}),/无效/);
   await s.manage(account,'enable',{confirmed:true,baseline:169893});await s.manage(account,'disable',{confirmed:true});
   await s.tick();assert.equal(s.status().enabled,false);assert.equal(s.status().lastOk,null);
@@ -162,6 +163,17 @@ test('Quicker Next 同进程路由默认关闭，启用时独立密钥和同源�
   const ack=await fetch(root+'/api/v1/feedback/ack',{method:'POST',headers:{...auth,'Content-Type':'application/json'},
     body:JSON.stringify({eventId:'notification:169894'})});
   assert.equal(ack.status,200);assert.deepEqual((await (await fetch(root+'/api/v1/feedback/events',{headers:auth})).json()).events,[]);
+  const dashboard = await fetch(root+'/api/feedback/dashboard',{headers:browser});
+  assert.equal(dashboard.status,200);
+  const data = await dashboard.json();
+  assert.equal(data.pending,0);
+  assert.equal(data.total,1);
+  assert.equal(data.handled,1);
+  assert.equal(data.webhook.configured,false);
+  assert.equal(data.recent[0].eventId,'notification:169894');
+  assert.equal(data.recent[0].handled,true);
+  assert.doesNotMatch(JSON.stringify(data),new RegExp(key));
+  assert.equal((await fetch(root+'/api/feedback/dashboard',{headers:{...browser,'X-Quicker-Session':'wrong'}})).status,401);
 });
 
 
@@ -176,4 +188,8 @@ test('授权页复用现有登录，不暴露独立密钥或会话凭据',async(
   const script=await (await fetch(site.origin+'/feedback.js')).text();
   assert.match(script,/X-Quicker-Session/);assert.match(script,/\/api\/session/);assert.doesNotMatch(script,new RegExp(key));
   assert.equal((await fetch(site.origin+'/api/feedback/status')).status,401);
+  assert.equal((await fetch(site.origin+'/api/feedback/dashboard')).status,401);
+  assert.match(page,/Webhook 与 API/);
+  assert.match(page,/最近反馈事件/);
+  assert.match(script,/dashboard/);
 });

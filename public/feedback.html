@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>Quicker 反馈中转</title>
+<link rel="stylesheet" href="/feedback.css"><script type="module" src="/feedback.js"></script></head>
+<body><main><a href="/">← Quicker 工作台</a><h1>用户反馈中转</h1>
+<p>使用当前 Quicker 登录账号，授权服务器在登录有效期内持续读取账号通知与反馈留言。服务器独立运行，不需要保持网页打开。</p>
+<section aria-labelledby="state-title"><h2 id="state-title">授权状态</h2><p id="feedback-account"></p>
+<p id="feedback-state" role="status" aria-live="polite">正在检查登录状态…</p>
+<form id="feedback-enable" hidden><label for="feedback-baseline">起始通知 ID（可选）</label>
+<input id="feedback-baseline" type="number" min="0" step="1" inputmode="numeric" placeholder="默认从当前通知开始">
+<p class="hint">填写之前已处理的通知 ID 可继续收取未处理反馈，不填则不重放历史。授权可随时撤销。</p>
+<button type="submit">授权并开始收取</button></form>
+<button id="feedback-disable" type="button" hidden>撤销授权并停止收取</button>
+</section><p class="hint">不会自动删除通知；反馈回复仅通过受授权的后端接口，不发送测试评论。不显示或转移账号密钥。</p></main></body></html>

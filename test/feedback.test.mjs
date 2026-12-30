@@ -163,3 +163,16 @@ test('Quicker Next 同进程路由默认关闭，启用时独立密钥和同源�
     body:JSON.stringify({eventId:'notification:169894'})});
   assert.equal(ack.status,200);assert.deepEqual((await (await fetch(root+'/api/v1/feedback/events',{headers:auth})).json()).events,[]);
 });
+
+
+test('授权页复用现有登录，不暴露独立密钥或会话凭据',async(t)=>{
+  const upstream=fake(), feedback=setup({upstream}), site=await mockWorkspace(undefined,{feedback});t.after(site.close);
+  const response=await fetch(site.origin+'/feedback');
+  assert.equal(response.status,200);
+  const page=await response.text();
+  assert.match(page,/授权并开始收取/);assert.match(page,/src="\/feedback.js"/);
+  assert.doesNotMatch(page,new RegExp(key));
+  const script=await (await fetch(site.origin+'/feedback.js')).text();
+  assert.match(script,/X-Quicker-Session/);assert.match(script,/\/api\/session/);assert.doesNotMatch(script,new RegExp(key));
+  assert.equal((await fetch(site.origin+'/api/feedback/status')).status,401);
+});

@@ -29,6 +29,9 @@ import { openFeedbackService } from './feedback-service.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
+  ['/feedback', ['feedback.html', 'text/html; charset=utf-8']],
+  ['/feedback.js', ['feedback.js', 'text/javascript; charset=utf-8']],
+  ['/feedback.css', ['feedback.css', 'text/css; charset=utf-8']],
   ['/assets.js', ['assets.js', 'text/javascript; charset=utf-8']],
   ['/mcp.css', ['mcp.css', 'text/css; charset=utf-8']],
   ['/workspace-api.js', ['workspace-api.js', 'text/javascript; charset=utf-8']],

@@ -13,6 +13,10 @@
 仅更新至 {0}（含）	Update through version {0}	バージョン {0} まで更新	버전 {0}까지만 업데이트
 替换全部步骤	Replace all steps	すべてのステップを置換	모든 단계 대체
 宿主版本 {0} · 保留原步骤	Host {0} · Keep existing steps	ホスト {0} · 既存のステップを維持	호스트 {0} · 기존 단계 유지
+快捷入口首次转换时会替换启动步骤，改为独立启动，不修改公共子程序。后续校验通过后只升级 rust_version。	The first conversion replaces the launch steps so each shortcut starts EaClip independently. Shared subprograms stay unchanged. Later updates verify the setup and only upgrade rust_version.	初回の変換では起動ステップを置き換え、各ショートカットから単独で起動できるようにします。共有サブプログラムは変更しません。次回以降は構成を検証し、rust_version のみを更新します。	처음 변환할 때 실행 단계를 교체해 각 바로 가기에서 독립적으로 실행합니다. 공유 서브프로그램은 변경하지 않습니다. 이후에는 구성을 확인하고 rust_version만 업그레이드합니다.
+宿主版本 {0} · 替换启动步骤，改为独立启动	Host {0} · Replace launch steps for standalone startup	ホスト {0} · 起動ステップを置き換えて単独起動に変更	호스트 {0} · 독립 실행을 위해 실행 단계 교체
+独立启动 · 仅升级 rust_version 至 {0}	Standalone · Only upgrade rust_version to {0}	単独起動 · rust_version のみ {0} に更新	독립 실행 · rust_version만 {0}(으)로 업그레이드
+独立启动 · 宿主版本 {0}	Standalone · Host {0}	単独起動 · ホスト {0}	독립 실행 · 호스트 {0}
 仅更新变量默认值	Update variable defaults only	変数の既定値のみ更新	변수 기본값만 업데이트
 已跳过 {0} 个动作，不会下架已有分享。	Skipped {0} actions. Existing shares will remain available.	{0} 件のアクションをスキップしました。既存の共有は公開を継続します。	동작 {0}개를 건너뛰었습니다. 기존 공유는 계속 제공됩니다.
 请核对动作源码的版本、更新日志和 1 至 20 个目标动作。	Check the source version, release notes and 1 to 20 target actions.	ソースのバージョン、更新履歴、対象のアクション 1～20 件を確認してください。	소스 버전, 업데이트 내역 및 대상 동작 1~20개를 확인하세요.
@@ -22,3 +26,5 @@
 变量类型不支持或与账号中的同名变量不一致。	The variable type is unsupported or differs from the existing variable with that name.	この変数型は未対応か、アカウント内の同名変数の型と異なります。	지원하지 않는 변수 형식이거나 계정에서 이름이 같은 변수와 형식이 다릅니다.
 无法核实剪贴板独立入口，请检查步骤、启动器和宿主版本变量。	Could not verify the standalone clipboard entry. Check its steps, launcher and host version variable.	クリップボードの単独の起動先を確認できません。ステップ、ランチャー、ホストのバージョン変数を確認してください。	독립 클립보드 실행 항목을 확인할 수 없습니다. 단계, 실행기 및 호스트 버전 변수를 확인하세요.
 剪贴板独立入口和快捷入口只允许升级宿主版本，请单独处理其他修改。	Clipboard and shortcut entries support host upgrades only. Make other changes separately.	クリップボードとショートカットの起動先ではホストの更新のみ可能です。ほかの変更は別に行ってください。	클립보드 및 바로 가기 실행 항목에서는 호스트 업그레이드만 지원합니다. 다른 변경은 별도로 처리하세요.
+快捷动作的启动步骤、参数或版本与预期不符，未执行转换。	The shortcut's launch steps, parameters or version did not match. No conversion was made.	起動手順、パラメーター、またはバージョンが一致しないため、変換しませんでした。	시작 단계, 매개변수 또는 버전이 일치하지 않아 변환하지 않았습니다.
+请指定 standalone、compact 或 shortcut 入口。	Choose standalone, compact or shortcut.	standalone、compact、shortcut のいずれかを指定してください。	standalone, compact 또는 shortcut을 지정하세요.

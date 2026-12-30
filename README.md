@@ -122,7 +122,7 @@ console.log(JSON.stringify({
 
 #### EaClip 主动作和快捷入口
 
-[生成脚本](examples/updates/eaclip.ps1)从本机 quicker-workspace 的登记表读取账号动作和分享 ID。它只输出源码，保留每个快捷入口的参数、菜单和步骤。以下版本仅供演示，实际更新前请核对宿主已可安装。生成文件含账号 ID，请保存在仓库之外或忽略目录内。
+[生成脚本](examples/updates/eaclip.ps1)从本机 quicker-workspace 的登记表读取账号动作和分享 ID，只输出源码。以下版本仅供演示，实际更新前请核对宿主已可安装。生成文件含账号 ID，请保存在仓库之外或忽略目录内。
 
 ```powershell
 $workspace = '../quicker/quicker-workspace'
@@ -136,7 +136,9 @@ node cli.mjs compile .data/eaclip-source.json
 
 不传 `-LastShortcutVersion` 时只生成主动作。独立入口 `clipHost.entry = "standalone"` 核对第 305 版的启动结构，只升级 `rust_version`，保留启动器版本和空的否则分支。传入截止版会另列超级菜单、重开、剪贴板粘贴第二项、选中收藏、CeaBox、书签菜单、窗口菜单、文本菜单和文件菜单。老版本不在此组。
 
-这九项使用 `clipHost.entry = "shortcut"`，核对 Rust 命令、启动器下限和公共子程序更新授权。每批只写回一次共用的 CeaCore_Run 和 ClipHost。**修改公共子程序会影响该账号下所有引用者**，包括未参与本次发布的动作。跳过项不会单独更新其分享。普通 EaClip 应用升级无需重发动作。
+九项快捷入口使用 `clipHost.entry = "compact"`，`shortcut` 取登记表中的入口名，例如超级菜单用 `{"clipHost":{"entry":"compact","shortcut":"super-menu"}}`。**首次转换会替换启动步骤**，让每个动作独立启动 EaClip，无需在分享中嵌入 CeaCore_Run 和 ClipHost，也不会修改这两个公共子程序。请用「编译并预览」或 `update-source` 核对哪些动作将转换。转换后再次更新时，服务会先校验独立启动结构，再只升级 `rust_version`。超过 `lastVersion` 的入口会跳过，已有分享不会自动下架。普通 EaClip 应用升级无需重发动作。
+
+旧源码仍可使用 `clipHost.entry = "shortcut"` 沿用公共子程序。该模式核对 Rust 命令、启动器下限和更新授权，每批只写回一次共用的 CeaCore_Run 和 ClipHost。**修改公共子程序会影响该账号下所有引用者**，包括未参与本次发布的动作。
 
 ### 从 Clip 和 RaiShot 依赖清单更新
 

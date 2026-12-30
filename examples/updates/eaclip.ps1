@@ -36,11 +36,7 @@ $actions = foreach ($key in $keys) {
     if ($key -eq 'clipboard') {
         $action.clipHost = @{ entry = 'standalone' }
     } else {
-        $action.clipHost = [ordered]@{
-            entry = 'shortcut'
-            minimumLauncherVersion = '0.31.14.1'
-            updateGlobals = $true
-        }
+        $action.clipHost = [ordered]@{ entry = 'compact'; shortcut = $key }
         $action.lastVersion = $LastShortcutVersion
     }
     $action

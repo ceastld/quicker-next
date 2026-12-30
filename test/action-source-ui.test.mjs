@@ -45,3 +45,22 @@ test('源码预览和发布前复核区分步骤、变量与宿主更新，截�
   assert.doesNotMatch(ready, /RaiShot|旧版|已跳过/);
   assert.match(ready, /分享.*share-one.*share-two.*share-three/);
 });
+
+test('快捷入口区分首次转换、仅升级和已保存状态，保留旧版公共子程序模式', () => {
+  const version = '0.34.12.0';
+  const compact = { actionId: 'menu', clipHost: { entry: 'compact', shortcut: 'super-menu', version } };
+  const legacy = { actionId: 'old', clipHost: { entry: 'shortcut', version } };
+  const input = { actions: [compact, legacy], version };
+  assert.match(render(SourceFile, { input }), /替换启动步骤.*不修改公共子程序.*只升级 rust_version/);
+  assert.doesNotMatch(render(SourceFile, { input, compiled: { actions: [legacy] } }), /首次转换/);
+  const item = { key: '1:menu', title: '超级菜单', changes: ['operationPayload'], details: [{ kind: 'steps' }] };
+  const data = { source: input, actions: input.actions, patches: input.actions,
+    items: [item, { key: '1:old', title: '原入口' }], changed: [item] };
+  assert.match(render(Preview, data), /替换启动步骤，改为独立启动.*原入口.*保留原步骤/);
+  item.details = [{ kind: 'variable', key: 'rust_version' }];
+  assert.match(render(Preview, data), /仅升级 rust_version 至 0\.34\.12\.0/);
+  item.changes = [];
+  const ready = render(Preview, { ...data, phase: 'ready', changed: [] });
+  assert.match(ready, /独立启动 · 宿主版本 0\.34\.12\.0/);
+  assert.doesNotMatch(ready, /替换启动步骤|仅升级 rust_version/);
+});

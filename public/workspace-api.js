@@ -322,7 +322,8 @@ export function sourceRequest(result, input) {
     check(Object.keys(row).every((k) => Object.hasOwn(action, k) || allowed.includes(k)));
     if (src.clipHost) {
       check(row.clipHost?.version === input.version && row.clipHost.upgradeOnly === true
-        && row.clipHost.entry === src.clipHost.entry && row.clipHost.updateGlobals === src.clipHost.updateGlobals
+        && row.clipHost.entry === src.clipHost.entry && row.clipHost.shortcut === src.clipHost.shortcut
+        && row.clipHost.updateGlobals === src.clipHost.updateGlobals
         && row.clipHost.minimumLauncherVersion === src.clipHost.minimumLauncherVersion);
     } else if (src.defaults) check(row.defaults && typeof row.defaults === 'object');
     else check(Array.isArray(row.steps) && row.steps.length && Array.isArray(row.variables));

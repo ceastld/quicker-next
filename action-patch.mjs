@@ -2,6 +2,7 @@ import { field, guid, parseObject, Problem, text } from './quicker.mjs';
 import { requireItem } from './cache.mjs';
 import { higherVersion } from './action-manifest.mjs';
 import { rawVariableTypes } from './public/model.js';
+import { compactClip, validateCompact } from './compact-clip.mjs';
 
 const invalid = (message) => new Problem(422, message);
 const object = (v) => v && typeof v === 'object' && !Array.isArray(v) && !JSON.isRawJSON(v);
@@ -174,12 +175,15 @@ function checkUpgrade(current, next) {
 export function validateClipEntry(spec) {
   const keys = ['entry', 'version', 'upgradeOnly'];
   if (spec.entry === 'standalone') fields(spec, keys);
-  else if (spec.entry === 'shortcut') {
+  else if (spec.entry === 'compact') {
+    fields(spec, [...keys, 'shortcut']);
+    validateCompact(spec);
+  } else if (spec.entry === 'shortcut') {
     fields(spec, [...keys, 'minimumLauncherVersion', 'updateGlobals']);
     if (spec.updateGlobals !== true || higherVersion(spec.minimumLauncherVersion, '0.31.14.1') !== spec.minimumLauncherVersion) {
       throw invalid('请确认更新公共子程序并指定兼容的启动器最低版本。');
     }
-  } else throw invalid('请指定 standalone 或 shortcut 入口。');
+  } else throw invalid('请指定 standalone、compact 或 shortcut 入口。');
   if (spec.upgradeOnly !== true) throw invalid('剪贴板入口只允许升级宿主版本。');
   version(spec.version);
 }
@@ -301,6 +305,7 @@ export async function patchAction(action, input, load, sharing, { upgrade = fals
     }
     patchVariables(root, input);
     if (input.clipHost?.entry === 'standalone') return { launcher: patchStandalone(root, input.clipHost) };
+    if (input.clipHost?.entry === 'compact') return compactClip(root, input.clipHost, () => dependencies(root, load));
     if (input.steps !== undefined) {
       if (!Array.isArray(input.steps) || !input.steps.length) throw invalid('不能清空步骤。');
       set(root, 'steps', input.steps);

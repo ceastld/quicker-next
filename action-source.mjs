@@ -75,7 +75,7 @@ function compileAction(row, templates, version, warnings) {
   if (row.clipHost !== undefined) {
     fields(row, [...keys, 'clipHost']);
     const spec = row.clipHost;
-    fields(spec, ['entry', 'minimumLauncherVersion', 'updateGlobals']);
+    fields(spec, ['entry', 'shortcut', 'minimumLauncherVersion', 'updateGlobals']);
     const clipHost = { ...spec, version, upgradeOnly: true };
     validateClipEntry(clipHost);
     return { ...base, clipHost };

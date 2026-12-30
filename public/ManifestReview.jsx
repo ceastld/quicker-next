@@ -23,6 +23,8 @@ export function SourceFile({ input, compiled, warnings = [] }) {
     <strong>{t('版本 {0}', input.version)}</strong>
     <p>{t('这里只发布 Quicker 2.x 版本。需要兼容 1.x 时，请在桌面客户端发布。')}</p>
     {!compiled && <p>{t('编译时会将源码发送到服务器。请先检查文件中是否包含敏感信息。')}</p>}
+    {(compiled ?? input).actions.some((row) => row.clipHost?.entry === 'compact') &&
+      <p>{t('快捷入口首次转换时会替换启动步骤，改为独立启动，不修改公共子程序。后续校验通过后只升级 rust_version。')}</p>}
     {compiled?.actions.some((row) => row.steps) && <p>{t('保存时会替换标记动作的全部步骤，请核对编译结果。')}</p>}
     {warnings.map((warning, i) => <p key={i}>{t(warning)}</p>)}
     <details>
@@ -44,6 +46,17 @@ export function SourceTargets({ actions, choices }) {
   </section>);
 }
 
+function sourceChange(patch, item) {
+  if (patch.steps) return t('替换全部步骤');
+  if (!patch.clipHost) return t('仅更新变量默认值');
+  const { entry, version } = patch.clipHost;
+  if (entry !== 'compact') return t('宿主版本 {0} · 保留原步骤', version);
+  if (item.details?.some((detail) => detail.kind === 'steps') || item.omitted) {
+    return t('宿主版本 {0} · 替换启动步骤，改为独立启动', version);
+  }
+  return item.changes?.length ? t('独立启动 · 仅升级 rust_version 至 {0}', version) : t('独立启动 · 宿主版本 {0}', version);
+}
+
 export function Preview({ items, actions, phase, patches, changed, source, skipped, choices }) {
   return <>
     {actions.map((action) => {
@@ -54,8 +67,7 @@ export function Preview({ items, actions, phase, patches, changed, source, skipp
         <strong>{action.shareTitle || item.title}</strong>
         <p>{t(action.isPublic ? '公开' : '仅链接')} · {t('账号 r{0} · 分享 r{1} · 元数据 v{2}', item.revision, action.shareRevision, action.metadataVersion)}</p>
         <code>{action.sharedActionId}</code>
-        {source ? <b>{patch.steps ? t('替换全部步骤') : patch.clipHost
-          ? t('宿主版本 {0} · 保留原步骤', patch.clipHost.version) : t('仅更新变量默认值')}</b>
+        {source ? <b>{sourceChange(patch, item)}</b>
           : <b>{patch.clipHost ? 'Clip ' + patch.clipHost.version + ' · ' + patch.clipHost.command
             : 'RaiShot ≥ ' + patch.defaults.package_version}</b>}
         {lastVersion && <p>{lastVersion === source.version ? t('这是最后一次更新。') : t('仅更新至 {0}（含）', lastVersion)}</p>}

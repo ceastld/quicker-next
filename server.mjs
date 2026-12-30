@@ -306,7 +306,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
           ? content.length : 80_000;
         return { content: content.slice(0, limit), truncated: content.length > limit };
       }
-      const manifest = /^\/api\/publish\/manifest\/(prepare|review|resume|apply|publish|status|recheck)$/.exec(path);
+      const manifest = /^\/api\/publish\/manifest\/(prepare|compile|review|resume|apply|publish|status|recheck)$/.exec(path);
       if (post && manifest) {
         if (!session.tag || request.headers['x-quicker-session'] !== session.tag) {
           throw new Problem(403, '当前浏览器已切换账号，请重新打开工作台。');
@@ -430,7 +430,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         const relay = custom ? relayCustomModel : relayPingStream;
         return await relay(request, response, path, origin, config, modelFetch);
       }
-      const limit = path === '/api/program/prepare' ? 5 * 1024 * 1024
+      const limit = ['/api/program/prepare', '/api/publish/manifest/compile'].includes(path) ? 5 * 1024 * 1024
         : ['/api/page/prepare', '/api/publish/manifest/prepare'].includes(path) ? 512 * 1024 : undefined;
       const input = request.method === 'POST' ? await readJson(request, limit, path.startsWith('/api/publish/manifest/')) : null;
       const result = await store.run(sessionId, (session) => dispatch(request, response, url, sessionId, session, input));

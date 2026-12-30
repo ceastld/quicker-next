@@ -5,6 +5,7 @@ import { prepareProgram, saveAndVerify } from './program-service.mjs';
 import { preparePublish, releaseBody, publish, shareVersions } from './publishing.mjs';
 import { fields, patchAction, releaseSource } from './action-patch.mjs';
 import { manifestPreview, reviewedUpdate } from './action-manifest.mjs';
+import { compileSource } from './action-source.mjs';
 import { manifestResume } from './public/workspace-api.js';
 
 // PowerShell 等调用端可能在两次运行之间改变 JSON 属性顺序。
@@ -13,7 +14,7 @@ const hash = (value) => createHash('sha256').update(JSON.stringify(value, (_, v)
     ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v)).digest('hex');
 const invalid = (message) => new Problem(400, message);
 
-function validate(input, fromManifest = false) {
+function validate(input, resolveBatch = false) {
   fields(input, input?.mode === 'template' ? ['actions', 'mode'] : ['actions', 'mode', 'changeLog', 'expectedPlan']);
   const { mode = 'preview', actions, changeLog } = input;
   if (!['template', 'preview', 'apply', 'publish'].includes(mode) || !Array.isArray(actions)
@@ -27,7 +28,7 @@ function validate(input, fromManifest = false) {
       'actionId', 'sharedActionId', 'expectedRevision', 'expectedShareRevision', 'expectedMetadataVersion', 'expectedArtifactHash',
       'presentation', 'contextMenuData', 'requireVariables', 'defaults', 'variables', 'steps', 'clipHost']);
     const id = guid(action.actionId), share = guid(action.sharedActionId);
-    const needsShare = mode === 'publish' || action.sharedActionId !== undefined || (!fromManifest &&
+    const needsShare = mode === 'publish' || action.sharedActionId !== undefined || (!resolveBatch &&
       ['expectedShareRevision', 'expectedMetadataVersion', 'expectedArtifactHash'].some((key) => action[key] !== undefined));
     if (!id || ids.has(id) || (share && shares.has(share)) || (!share && needsShare)) {
       throw invalid('请检查动作 ID 和分享 ID，不能重复，发布时必须同时提供。');
@@ -46,7 +47,7 @@ function validate(input, fromManifest = false) {
   return mode;
 }
 
-async function prepare(client, session, input, fromManifest = false) {
+async function prepare(client, session, input, resolveBatch = false) {
   const records = new Map(), targets = [];
   const shareIds = new Set();
   let totalBytes = 0;
@@ -66,7 +67,7 @@ async function prepare(client, session, input, fromManifest = false) {
   for (const action of input.actions) {
     const record = await load('1:' + guid(action.actionId));
     const binding = field(field(record.value, 'sharedActionInfo'), 'sharedActionId');
-    const infer = fromManifest || input.mode === 'template';
+    const infer = resolveBatch || input.mode === 'template';
     const share = guid(action.sharedActionId) ?? (infer ? guid(binding) : null);
     if (infer && !share) {
       throw invalid('动作没有可用的分享绑定，请明确提供已有的 sharedActionId。');
@@ -75,7 +76,7 @@ async function prepare(client, session, input, fromManifest = false) {
     if (share && shareIds.has(share)) throw invalid('多个动作指向同一个分享，请核对绑定。');
     if (share) shareIds.add(share);
     if (action.expectedRevision !== undefined && action.expectedRevision !== record.item.revision) throw outdated();
-    const patch = await patchAction(record.value, action, load, !!share, { upgrade: fromManifest });
+    const patch = await patchAction(record.value, action, load, !!share, { upgrade: resolveBatch });
     targets.push({ record, share, action, ...patch });
   }
   const items = [];
@@ -92,7 +93,7 @@ async function prepare(client, session, input, fromManifest = false) {
   const releases = [];
   for (const { record, share, action, globals, launcher } of targets) {
     const result = { actionId: record.item.id, hostVersion: action.clipHost?.version, launcherVersion: launcher };
-    if (fromManifest && action.clipHost) result.minimumLauncherVersion = action.clipHost.minimumLauncherVersion;
+    if (resolveBatch && action.clipHost) result.minimumLauncherVersion = action.clipHost.minimumLauncherVersion;
     if (share) {
       const scope = { ...session };
       const preview = await preparePublish(client, scope, record.key, {
@@ -116,8 +117,8 @@ async function prepare(client, session, input, fromManifest = false) {
     record.result = result;
   }
   const actions = targets.map(({ record }) => record.result);
-  // 清单入口只做一次预览，按可直接复用的标准请求计算计划，绝不把原始包清单带进写入请求。
-  const resolved = (fromManifest || input.mode === 'template') && targets.map(({ record, action }) => ({
+  // 清单和源码都只预览一次。计划绑定解析后的标准更新请求，不把模板或依赖清单带入写入请求。
+  const resolved = (resolveBatch || input.mode === 'template') && targets.map(({ record, action }) => ({
     ...action, actionId: record.item.id, sharedActionId: record.result.sharedActionId,
     expectedRevision: record.item.revision, expectedShareRevision: record.result.shareRevision,
     expectedMetadataVersion: record.result.metadataVersion,
@@ -128,13 +129,13 @@ async function prepare(client, session, input, fromManifest = false) {
       return [preview.id, preview.revision, preview.metadataVersion, remoteSource, preview.isPublic];
     })]);
   if (input.expectedPlan !== undefined && input.expectedPlan !== plan) {
-    if (fromManifest) throw new Problem(409, '更新文件或云端内容与原计划不符，请重新生成。');
+    if (resolveBatch) throw new Problem(409, '更新文件或云端内容与原计划不符，请重新生成。');
     throw outdated();
   }
   const result = { plan, items, actions };
   if (resolved) {
     result.request = { mode: 'preview', actions: resolved, changeLog: input.changeLog ?? '' };
-    if (fromManifest) result.request.expectedPlan = plan;
+    if (resolveBatch) result.request.expectedPlan = plan;
   }
   return { records, releases, result };
 }
@@ -145,16 +146,26 @@ function manifestPlan(input) {
   return request;
 }
 
-async function inspectManifest(client, token, request) {
+async function inspectBatch(client, token, request, compiled) {
   const session = { token };
   await refresh(client, session, { full: true });
   const { result } = await prepare(client, session, request, true);
+  if (compiled) {
+    return { mode: 'compile', account: 'untouched', published: [], ...result,
+      skipped: compiled.skipped, warnings: compiled.warnings };
+  }
   return { mode: 'manifest', account: 'untouched', published: [], ...result };
 }
 
 // 独立读取最新目录，预览不触碰工作台的未提交草稿和缓存。
 export function previewManifest(client, token, input, review = false) {
-  return inspectManifest(client, token, review ? reviewedUpdate(input) : manifestPlan(input));
+  return inspectBatch(client, token, review ? reviewedUpdate(input) : manifestPlan(input));
+}
+
+export function previewSource(client, token, input) {
+  const compiled = compileSource(input);
+  validate(compiled.request, true);
+  return inspectBatch(client, token, compiled.request, compiled);
 }
 
 function checkRevisions(session, revisions) {
@@ -333,14 +344,15 @@ export async function updateActions(client, authorization, input) {
       throw invalid('续发请先预览，发布时提供新的计划摘要。');
     }
   }
-  const mode = resume ? input.mode : manifest ? 'manifest' : validate(input);
+  const mode = resume ? input.mode : manifest ? 'manifest' : input?.mode === 'compile' ? 'compile' : validate(input);
   const saved = resume && resumeBatch(input.resume);
   const progress = saved ? saved.progress : { account: 'untouched', published: [] };
   let session;
   try {
     // 不读取或建立工作台会话，不把令牌、目录或动作正文写入本机。
     session = auth[1].toLowerCase() === 'bearer' ? { token: auth[2] } : await client.authenticate({ token: auth[2] });
-    if (manifest) return await inspectManifest(client, session.token, manifest);
+    if (manifest) return await inspectBatch(client, session.token, manifest);
+    if (mode === 'compile') return await previewSource(client, session.token, input);
     if (saved) {
       const result = await manifestStep(client, session.token, mode === 'publish' ? 'resumePublish' : 'resume',
         { ...saved, plan: input.expectedPlan });

@@ -1,0 +1,37 @@
+{
+  "mode": "compile",
+  "version": "1.1.0.0",
+  "changeLog": "更新两个快捷入口至 {{version}}。",
+  "templates": {
+    "入口": {
+      "variables": [
+        { "name": "入口版本", "type": "Text", "defaultValue": "{{version}}" }
+      ],
+      "steps": [
+        {
+          "runner": "sys:subprogram",
+          "inputs": {
+            "subProgram": "%%00000000-0000-4000-8000-000000000301",
+            "var:cmd": "{{command}}",
+            "var:host_backend": "rust",
+            "var:handleActionParam": "true"
+          },
+          "note": "{{command}} · {{version}}"
+        }
+      ]
+    }
+  },
+  "actions": [
+    {
+      "actionId": "00000000-0000-4000-8000-000000000101",
+      "template": "入口",
+      "args": { "command": "clip toggle" }
+    },
+    {
+      "actionId": "00000000-0000-4000-8000-000000000102",
+      "template": "入口",
+      "args": { "command": "menu" },
+      "lastVersion": "1.1.0.0"
+    }
+  ]
+}

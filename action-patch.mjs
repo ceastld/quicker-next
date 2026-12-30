@@ -1,6 +1,7 @@
 import { field, guid, parseObject, Problem, text } from './quicker.mjs';
 import { requireItem } from './cache.mjs';
 import { higherVersion } from './action-manifest.mjs';
+import { rawVariableTypes } from './public/model.js';
 
 const invalid = (message) => new Problem(422, message);
 const object = (v) => v && typeof v === 'object' && !Array.isArray(v) && !JSON.isRawJSON(v);
@@ -37,7 +38,7 @@ function patchVariables(program, input) {
   if (!Array.isArray(input.variables)) throw invalid('variables 应为变量数组。');
   const keys = new Set(Object.keys(input.defaults ?? {}));
   for (const v of input.variables) {
-    fields(v, ['key', 'defaultValue', 'isLocked', 'desc', 'preserveDefault', 'keepHigherVersion']);
+    fields(v, ['key', 'type', 'defaultValue', 'isLocked', 'desc', 'preserveDefault', 'keepHigherVersion']);
     if (keys.has(v.key) || typeof v.defaultValue !== 'string'
         || (v.preserveDefault !== undefined && typeof v.preserveDefault !== 'boolean')
         || (v.keepHigherVersion !== undefined && typeof v.keepHigherVersion !== 'boolean')
@@ -46,6 +47,13 @@ function patchVariables(program, input) {
         || (v.desc !== undefined && typeof v.desc !== 'string')) throw invalid('变量定义无效或重复。');
     keys.add(v.key);
     let target = variable(program, v.key, true);
+    if (v.type !== undefined) {
+      const current = field(target, 'type') ?? 0;
+      if (!Number.isInteger(v.type) || !Object.hasOwn(rawVariableTypes, v.type) || v.type === 97
+          || (target && Number(current.rawJSON ?? current) !== v.type)) {
+        throw invalid('变量类型不支持或与账号中的同名变量不一致。');
+      }
+    }
     let next = v.defaultValue;
     if (v.keepHigherVersion) {
       // 账号上的依赖可能已从清单单独升级。同步源码时，只补足源码要求的最低版本。
@@ -54,7 +62,7 @@ function patchVariables(program, input) {
       next = higherVersion(target ? field(target, 'defaultValue') : next, next, count);
     }
     if (!target) {
-      target = { key: v.key, type: 0, saveState: false, isInput: false, isOutput: false };
+      target = { key: v.key, type: v.type ?? 0, saveState: false, isInput: false, isOutput: false };
       if (!field(program, 'variables')) set(program, 'variables', []);
       field(program, 'variables').push(target);
     }
@@ -64,15 +72,16 @@ function patchVariables(program, input) {
   }
 }
 
-function* steps(program, depth = 0) {
+function* steps(program, depth = 0, enabledOnly = false) {
   if (depth > 40) throw invalid('步骤嵌套过深。');
   for (const key of depth ? ['ifSteps', 'elseSteps'] : ['steps']) {
     const list = field(program, key) ?? [];
     if (!Array.isArray(list)) throw invalid('步骤列表格式错误。');
     for (const step of list) {
       if (!text(field(step, 'stepRunnerKey'))) throw invalid('缺少步骤类型。');
+      if (enabledOnly && field(step, 'disabled')) continue;
       yield step;
-      yield* steps(step, depth + 1);
+      yield* steps(step, depth + 1, enabledOnly);
     }
   }
 }
@@ -83,10 +92,12 @@ function literal(inputs, name) {
   return field(cell, 'value');
 }
 
-function* calls(program) {
-  for (const step of steps(program)) {
-    if (field(step, 'stepRunnerKey') !== 'sys:subprogram' || field(step, 'disabled')) continue;
+function* calls(program, forSnapshot = false) {
+  for (const step of steps(program, 0, !forSnapshot)) {
+    if (field(step, 'stepRunnerKey') !== 'sys:subprogram') continue;
     const inputs = field(step, 'inputParams');
+    // 分享副本也要替换停用分支中指向同一公共子程序的静态引用，不能为此再载入任何依赖。
+    if (forSnapshot && !text(field(field(inputs, 'subProgram'), 'value')).startsWith('%%')) continue;
     const id = text(literal(inputs, 'subProgram'));
     if (!id) throw invalid('子程序引用为空。');
     yield { inputs, id };
@@ -159,34 +170,116 @@ function checkUpgrade(current, next) {
   }
 }
 
+// 离线编译和提交已导出的更新文件使用同一组入口约束。
+export function validateClipEntry(spec) {
+  const keys = ['entry', 'version', 'upgradeOnly'];
+  if (spec.entry === 'standalone') fields(spec, keys);
+  else if (spec.entry === 'shortcut') {
+    fields(spec, [...keys, 'minimumLauncherVersion', 'updateGlobals']);
+    if (spec.updateGlobals !== true || higherVersion(spec.minimumLauncherVersion, '0.31.14.1') !== spec.minimumLauncherVersion) {
+      throw invalid('请确认更新公共子程序并指定兼容的启动器最低版本。');
+    }
+  } else throw invalid('请指定 standalone 或 shortcut 入口。');
+  if (spec.upgradeOnly !== true) throw invalid('剪贴板入口只允许升级宿主版本。');
+  version(spec.version);
+}
+
+// EaClip 第 305 版起，剪贴板独立入口在热启动和首次加载时使用同一变量。
+// 核对两处实际调用，宿主和启动器即使版本号相同也只改宿主变量。
+function patchStandalone(root, spec) {
+  const mismatch = () => invalid('无法核实剪贴板独立入口，请检查步骤、启动器和宿主版本变量。');
+  const list = (owner, key, count) => {
+    const value = field(owner, key);
+    if (!Array.isArray(value) || value.length !== count) throw mismatch();
+    return value;
+  };
+  const params = (step, runner) => {
+    if (field(step, 'stepRunnerKey') !== runner || field(step, 'disabled')) throw mismatch();
+    return field(step, 'inputParams');
+  };
+  if (field(root, 'limitSingleInstance') !== true || ![undefined, 'xAction'].includes(field(root, 'payloadType'))) throw mismatch();
+  list(root, 'subPrograms', 0);
+  list(root, 'variables', 2);
+  const host = variable(root, 'rust_version');
+  for (const v of [host, variable(root, 'packagePath')]) {
+    const type = field(v, 'type');
+    if ((JSON.isRawJSON(type) ? type.rawJSON !== '0' : type !== 0)
+        || ['saveState', 'isInput', 'isOutput'].some((k) => ![undefined, false].includes(field(v, k)))) throw mismatch();
+  }
+  const [gate] = list(root, 'steps', 1);
+  const [dependency, load] = list(gate, 'ifSteps', 2);
+  list(gate, 'elseSteps', 0);
+  if ([dependency, load].some((step) => field(step, 'ifSteps') != null || field(step, 'elseSteps') != null)) throw mismatch();
+  const hot = text(literal(params(gate, 'sys:if'), 'condition')).replaceAll('\r\n', '\n');
+  const check = params(dependency, 'sys:dependencycheck');
+  const assign = params(load, 'sys:assign');
+  const cold = text(literal(assign, 'input')).replaceAll('\r\n', '\n');
+  const launcher = hot.match(/Version\.Parse\("(\d+(?:\.\d+){3})"\)/)?.[1];
+  if (!launcher || higherVersion(launcher, '0.34.11.0') !== launcher
+      || literal(check, 'packageVersion') !== launcher.split('.').slice(0, 3).join('.')
+      || literal(check, 'packageName') !== '$=Environment.Version.Major >= 10 ? "cea.clip.quicker.rust.net10" : "cea.clip.quicker.rust"'
+      || literal(check, 'stopIfFail') !== '1' || literal(assign, 'stopIfFail') !== '1'
+      || field(field(dependency, 'outputParams'), 'packagePath') !== 'packagePath'
+      || field(field(load, 'outputParams'), 'output') !== 'packagePath'
+      || hot !== `$=var e=AppDomain.CurrentDomain.GetData("EaClip.Clipboard.v1") as Tuple<Version,Action<object,string>>;
+if(e==null || e.Item1<Version.Parse("${launcher}")) return true;
+e.Item2.Invoke(_context,{rust_version});
+return false;`
+      || cold !== `$=var file=Directory.GetFiles(Path.GetFullPath({packagePath}),"IntelliTools.Quicker.*.dll").Single();
+var id=System.Reflection.AssemblyName.GetAssemblyName(file);
+if(id.Name!="IntelliTools.Quicker."+id.Version || id.Name+".dll"!=Path.GetFileName(file) || id.Version<Version.Parse("${launcher}"))
+    throw new InvalidOperationException("Invalid EaClip adapter");
+System.Reflection.Assembly.LoadFrom(file).GetType("IntelliTools.Quicker.Bootstrap",true).GetMethod("Run").Invoke(null,new object[]{_context,{rust_version},"${launcher}"});
+return file;`) throw mismatch();
+  checkUpgrade(field(host, 'defaultValue'), spec.version);
+  set(host, 'defaultValue', spec.version);
+  return launcher;
+}
+
 function patchClip({ named, rootCalls, local }, spec, upgrade) {
-  fields(spec, ['version', 'minimumLauncherVersion', 'command', 'updateGlobals', 'upgradeOnly']);
-  if (spec.upgradeOnly !== undefined && typeof spec.upgradeOnly !== 'boolean') throw invalid('upgradeOnly 必须是布尔值。');
+  const shortcut = spec?.entry === 'shortcut';
+  if (!shortcut) {
+    fields(spec, ['version', 'minimumLauncherVersion', 'command', 'updateGlobals', 'upgradeOnly']);
+    if (spec.upgradeOnly !== undefined && typeof spec.upgradeOnly !== 'boolean') throw invalid('upgradeOnly 必须是布尔值。');
+    version(spec.version);
+  }
   const core = named.get('ceacore_run'), host = named.get('cliphost');
   const matches = rootCalls.filter(({ target }) => target === core);
-  if (!core || !host || matches.length !== 1) throw invalid('无法核实 Clip 的启动入口或宿主子程序。');
-  const inputs = matches[0].inputs;
-  if (!text(spec.command) || literal(inputs, 'var:cmd') !== spec.command
-      || literal(inputs, 'var:host_backend') !== 'rust'
-      || ![true, 'true'].includes(literal(inputs, 'var:handleActionParam'))) throw invalid('Clip 入口参数不匹配。');
-  version(spec.version);
+  if (!core || !host || !matches.length || (!shortcut && matches.length !== 1)) {
+    throw invalid('无法核实 Clip 的启动入口或宿主子程序。');
+  }
+  for (const { inputs } of matches) {
+    if (literal(inputs, 'var:host_backend') !== 'rust') throw invalid('Clip 入口参数不匹配。');
+    if (shortcut) {
+      const command = field(inputs, 'var:cmd');
+      if (!text(field(command, 'varKey')) && !text(field(command, 'value'))) throw invalid('Clip 快捷入口缺少命令。');
+    } else if (!text(spec.command) || literal(inputs, 'var:cmd') !== spec.command
+        || ![true, 'true'].includes(literal(inputs, 'var:handleActionParam'))) throw invalid('Clip 入口参数不匹配。');
+  }
   const launcher = field(variable(core, 'rust_launcher_version'), 'defaultValue');
   const min = version(spec.minimumLauncherVersion);
   const difference = version(launcher).map((part, i) => part - min[i]).find((delta) => delta !== 0);
   const other = variable(host, 'rust_launcher_version', true);
   if (difference < 0 || (other && field(other, 'defaultValue') !== launcher)) throw invalid('启动器版本过低或不一致。');
-  for (const program of [core, host]) {
+  const targets = [core, host].map((program) => {
     const target = variable(program, 'rust_version');
     version(field(target, 'defaultValue'));
     if (upgrade || spec.upgradeOnly) checkUpgrade(field(target, 'defaultValue'), spec.version);
     if (!local.has(program) && spec.updateGlobals !== true) throw invalid('需要明确允许更新 Clip 公共子程序。');
-    set(target, 'defaultValue', spec.version);
-  }
+    return target;
+  });
+  for (const target of targets) set(target, 'defaultValue', spec.version);
   return launcher;
 }
 
 export async function patchAction(action, input, load, sharing, { upgrade = false } = {}) {
   const root = field(action, 'operationPayload');
+  if (input.clipHost?.entry !== undefined) {
+    validateClipEntry(input.clipHost);
+    if (['steps', 'variables', 'defaults', 'presentation', 'contextMenuData'].some((key) => Object.hasOwn(input, key))) {
+      throw invalid('剪贴板独立入口和快捷入口只允许升级宿主版本，请单独处理其他修改。');
+    }
+  }
   if (input.presentation !== undefined) {
     fields(input.presentation, ['title', 'description', 'icon']);
     if (field(action, 'presentation') == null) set(action, 'presentation', {});
@@ -207,13 +300,15 @@ export async function patchAction(action, input, load, sharing, { upgrade = fals
       checkUpgrade(field(variable(root, 'package_version'), 'defaultValue'), input.defaults.package_version);
     }
     patchVariables(root, input);
+    if (input.clipHost?.entry === 'standalone') return { launcher: patchStandalone(root, input.clipHost) };
     if (input.steps !== undefined) {
       if (!Array.isArray(input.steps) || !input.steps.length) throw invalid('不能清空步骤。');
       set(root, 'steps', input.steps);
       for (const step of steps(root)) fieldsForStep(step);
     }
   }
-  if (input.clipHost === undefined && !(sharing && JSON.stringify(root)?.includes('%%'))) return {};
+  const hasCalls = sharing && input.steps !== undefined && !calls(root).next().done;
+  if (input.clipHost === undefined && !hasCalls && !(sharing && JSON.stringify(root)?.includes('%%'))) return {};
   const graph = await dependencies(root, load);
   const launcher = input.clipHost === undefined ? undefined : patchClip(graph, input.clipHost, upgrade);
   return { globals: graph.globals, launcher };
@@ -235,8 +330,7 @@ export function snapshot(raw, globals) {
   const queue = [root];
   for (const program of queue) {
     queue.push(...(field(program, 'subPrograms') ?? []));
-    for (const { id, inputs } of calls(program)) {
-      if (!id.startsWith('%%')) continue;
+    for (const { id, inputs } of calls(program, true)) {
       const record = globals.get(guid(id.slice(2)));
       if (!record) throw invalid('公共子程序引用不完整。');
       set(field(inputs, 'subProgram'), 'value', field(record.value, 'name'));

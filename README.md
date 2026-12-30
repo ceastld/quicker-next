@@ -74,6 +74,68 @@ Remove-Item Env:QUICKER_ACCOUNT_TOKEN, Env:QUICKER_NEXT_SERVER
 
 可直接修改 [Clip 批量示例](examples/updates/clip.json) 或 [RaiShot 变量示例](examples/updates/raishot.json) 的本地副本。使用真实服务时替换动作、分享 ID 和版本，确认依赖已可下载。模板默认 `preview`，网页复制的模板包含版本校验和填写的更新日志，没有账号令牌、动作正文或分享页文案。
 
+### 用一份源码更新多个动作
+
+在[源码示例](examples/updates/source.json)里改一次 `version`，共用模板的动作就会使用新版本。每个动作单独指定账号 ID 和参数。Quicker Next 会把模板编译成 V2 的 `stepRunnerKey`、`inputParams`、`outputParams` 及分支，核对每个已有分享的来源、版本和依赖。**网页和 CLI 发布仅生成 Quicker 2.x 制品**。需要同时支持 1.x 时，在 Next 预览或保存到账号，随后用 Quicker V2 桌面端发布两种制品。
+
+在网页中打开本批次任一待更新动作，选 **发布动作 → 更新分享 → 导入动作源码**。先在本地查看文件，点「编译并预览」才发送到服务器。核对编译后的完整 JSON、每个动作的变更、跳过项和公共子程序，再确认保存到账号。回读通过后，核对分享范围与更新日志，勾选确认并发布。中断时可在当前窗口重新核对剩余项。原有的「从依赖清单更新」仍只接受依赖配置和受限的更新文件。
+
+也可以用 PowerShell 7 试跑。示例中的两个 ID 对应 `npm run demo` 的模拟账号。
+
+```powershell
+# 离线查看编译结果，无需登录
+node cli.mjs compile examples/updates/source.json
+$env:QUICKER_NEXT_SERVER = 'http://127.0.0.1:5098'
+$env:QUICKER_ACCOUNT_TOKEN = 'private-upstream-token'  # 仅限模拟服务
+node cli.mjs update-source examples/updates/source.json --out update.json
+if ($LASTEXITCODE -ne 0) { throw '编译预览失败，请核对目标与版本' }
+Get-Content -Raw update.json
+# 核对后才执行。文件使用新名称，防止覆盖上次预览和进度
+node cli.mjs update update.json --mode publish --confirm --progress progress.json
+Remove-Item Env:QUICKER_ACCOUNT_TOKEN, Env:QUICKER_NEXT_SERVER
+```
+
+`compile` 只在本地编译。`update-source` 在线预览并补齐分享 ID、三项修订条件和计划摘要。两条命令都接受 `-` 标准输入，默认返回含 `request`、`warnings`、`skipped` 的报告，`--out` 单独保存其中的 `request`。发布时使用**在线预览**导出的文件。仅写回账号可将上述 `publish` 改成 `apply`。若命令行发布中断，按[普通动作更新的续发流程](#中断后只续发未完成的分享)处理。
+
+#### 自定义步骤和版本
+
+- 顶层写 `mode: "compile"`、三段或四段数字版本 `version`、更新日志 `changeLog` 和 1 至 20 个 `actions`。每项填写小写的账号 `actionId`。可传 `sharedActionId`，省略时须有可核实的绑定。需要指定最后更新版本的动作加 `lastVersion`，段数和 `version` 一致。截止版仍参与发布，之后跳过，保留原分享。下架需要单独处理。
+- 直接写 `steps`，或把 `steps` 和可选的 `variables` 放在 `templates` 下，用 `template` 引用名称、`args` 传字符串参数。`{{version}}` 来自顶层，`{{command}}` 等取自当前动作的参数。只展开一次，保留 Quicker 的 `{变量名}` 表达式。也可用自己的脚本生成这份 JSON，通过管道传给 CLI。服务器不运行生成脚本。
+- **步骤会整体替换**。每步写 `runner` 和可选的 `inputs`、`outputs`、`ifSteps`、`elseSteps`、`note`。字面量和表达式写成字符串，输入绑定写成 `{"var":"结果"}`，输出绑定直接写变量名。子程序用 `sys:subprogram`，公共引用写 `"subProgram":"%%子程序GUID"`，参数名使用 `var:` 前缀。单个动作最多 80 步、8 层分支。
+- 声明变量用 `{"name":"结果","type":"Text"}`，也可指定 `defaultValue` 和 `description`。同名变量按类型核对并合并，省略默认值时保留账号现值。只需更新已有变量时，用 `"defaults":{"package_version":"{{version}}"}` 代替步骤。省略的动作外观、菜单和分享信息保持原样。
+
+例如，可以在本地脚本里用函数描述步骤，直接将生成的 JSON 交给 `node cli.mjs compile -` 或 `node cli.mjs update-source - --out update.json`。
+
+```js
+const notify = (msg) => ({ runner: 'sys:notify', inputs: { msg } });
+const entry = (actionId, title) => ({ actionId, steps: [notify(title + ' · {{version}}')] });
+console.log(JSON.stringify({
+  mode: 'compile', version: '1.2.0', changeLog: '更新提示至 {{version}}',
+  actions: [
+    entry('00000000-0000-4000-8000-000000000101', '示例一'),
+    entry('00000000-0000-4000-8000-000000000102', '示例二'),
+  ],
+}));
+```
+
+#### EaClip 主动作和快捷入口
+
+[生成脚本](examples/updates/eaclip.ps1)从本机 quicker-workspace 的登记表读取账号动作和分享 ID。它只输出源码，保留每个快捷入口的参数、菜单和步骤。以下版本仅供演示，实际更新前请核对宿主已可安装。生成文件含账号 ID，请保存在仓库之外或忽略目录内。
+
+```powershell
+$workspace = '../quicker/quicker-workspace'
+New-Item -ItemType Directory -Force .data | Out-Null
+$version = '0.34.12.0'
+$last = '0.34.12.0'  # 后续保持不变，或按动作分别编辑生成文件中的 lastVersion
+./examples/updates/eaclip.ps1 -WorkspaceRoot $workspace -Version $version -LastShortcutVersion $last `
+    -ChangeLog '更新剪贴板宿主至 {{version}}。' | Set-Content -Encoding utf8 .data/eaclip-source.json
+node cli.mjs compile .data/eaclip-source.json
+```
+
+不传 `-LastShortcutVersion` 时只生成主动作。独立入口 `clipHost.entry = "standalone"` 核对第 305 版的启动结构，只升级 `rust_version`，保留启动器版本和空的否则分支。传入截止版会另列超级菜单、重开、剪贴板粘贴第二项、选中收藏、CeaBox、书签菜单、窗口菜单、文本菜单和文件菜单。老版本不在此组。
+
+这九项使用 `clipHost.entry = "shortcut"`，核对 Rust 命令、启动器下限和公共子程序更新授权。每批只写回一次共用的 CeaCore_Run 和 ClipHost。**修改公共子程序会影响该账号下所有引用者**，包括未参与本次发布的动作。跳过项不会单独更新其分享。普通 EaClip 应用升级无需重发动作。
+
 ### 从 Clip 和 RaiShot 依赖清单更新
 
 在「发布动作 → 更新分享」中点「从依赖清单更新」。为当前动作选择入口，也可以添加同账号的其他动作。载入依赖清单，填写更新日志，再点「预览更新」。网页会列出修改前后的版本、受影响的资源和每个分享的可见范围。下载的 `update.json` 供 CLI 或 HTTP 客户端使用。预检不会修改已打开的分享草稿，也不会保存或发布。
@@ -227,6 +289,7 @@ $preview.items
 | `mode` | 行为 |
 |---|---|
 | `template` | 只读取指定动作与已有分享，返回可编辑的预览请求 `request` |
+| `compile` | [从源码编译并预览](#用一份源码更新多个动作)，返回标准更新请求 `request`、风险提示 `warnings` 和跳过项 `skipped` |
 | `manifest` | [按清单预览](#从-clip-和-raishot-依赖清单更新)，返回变化、计划与绑定版本的标准预览请求 `request` |
 | `preview`（默认） | 只读取。返回条目、修改字段、修订号、分享范围及 `plan` |
 | `apply` | 保存并回读核对。只改账号可省略 `sharedActionId` 和 `changeLog` |
@@ -271,6 +334,8 @@ node cli.mjs update update.json --resume progress.json --mode publish --plan $re
 令牌 API 仍用 `POST /api/v1/actions/update`。发送 `{ "mode": "preview", "resume": { "request": 原更新文件内容, "progress": 处理记录的 progress 对象 } }`。发布时改用 `mode: "publish"`，在顶层提供本次预览返回的 `expectedPlan`（取 `plan` 值）。不可用 `apply` 续发。返回的 `published` 包含此前已确认的分享。`checkpoint` 用来核对文件和云端数据的一致性，请只使用可信来源的文件。
 
 **普通动作更新**按下述方式保留原有的续发流程。
+
+源码批次可以在原网页窗口重新核对剩余项。关闭窗口前请下载更新文件和处理记录。切到命令行时用 `node cli.mjs update update.json --resume progress.json` 预览剩余分享，按下方示例传入新计划。请保留原日志和已完成的回执。
 
 账号写回已核实、分享提交中断时，API 的错误响应会提供 `progress.recovery`。它只包括未收到成功回执的动作和版本条件，不包含原来的修改指令。可直接将它作为预览请求，补上原来的 `changeLog`。复核后再传 `mode: "publish"` 与本次预览的 `expectedPlan`。若连账号保存结果也未确认，不会提供续发请求。
 

@@ -18,17 +18,47 @@ export function Targets({ rows, choices, sourceKey, remove }) {
     </div>);
 }
 
-export function Preview({ items, actions, phase, patches, changed }) {
+export function SourceFile({ input, compiled, warnings = [] }) {
+  return <>
+    <strong>{t('版本 {0}', input.version)}</strong>
+    <p>{t('这里只发布 Quicker 2.x 版本。需要兼容 1.x 时，请在桌面客户端发布。')}</p>
+    {!compiled && <p>{t('编译时会将源码发送到服务器。请先检查文件中是否包含敏感信息。')}</p>}
+    {compiled?.actions.some((row) => row.steps) && <p>{t('保存时会替换标记动作的全部步骤，请核对编译结果。')}</p>}
+    {warnings.map((warning, i) => <p key={i}>{t(warning)}</p>)}
+    <details>
+      <summary>{t('查看动作源码')}</summary>
+      <pre tabIndex="0">{JSON.stringify(input, null, 2)}</pre>
+    </details>
+    {compiled && <details>
+      <summary>{t('查看编译后的更新文件')}</summary>
+      <pre tabIndex="0">{JSON.stringify(compiled, null, 2)}</pre>
+    </details>}
+  </>;
+}
+
+export function SourceTargets({ actions, choices }) {
+  return actions.map(({ actionId, lastVersion }) => <section key={actionId}>
+    <strong>{choices.find((v) => v.id === actionId)?.title ?? actionId}</strong>
+    <p><code>{actionId}</code></p>
+    {lastVersion && <b>{t('仅更新至 {0}（含）', lastVersion)}</b>}
+  </section>);
+}
+
+export function Preview({ items, actions, phase, patches, changed, source, skipped, choices }) {
   return <>
     {actions.map((action) => {
       const item = items.find((v) => v.key === '1:' + action.actionId);
       const patch = patches.find((row) => row.actionId === action.actionId);
+      const lastVersion = source?.actions.find((v) => v.actionId === action.actionId)?.lastVersion;
       return <section key={action.actionId}>
         <strong>{action.shareTitle || item.title}</strong>
         <p>{t(action.isPublic ? '公开' : '仅链接')} · {t('账号 r{0} · 分享 r{1} · 元数据 v{2}', item.revision, action.shareRevision, action.metadataVersion)}</p>
         <code>{action.sharedActionId}</code>
-        <b>{patch.clipHost ? 'Clip ' + patch.clipHost.version + ' · ' + patch.clipHost.command
-          : 'RaiShot ≥ ' + patch.defaults.package_version}</b>
+        {source ? <b>{patch.steps ? t('替换全部步骤') : patch.clipHost
+          ? t('宿主版本 {0} · 保留原步骤', patch.clipHost.version) : t('仅更新变量默认值')}</b>
+          : <b>{patch.clipHost ? 'Clip ' + patch.clipHost.version + ' · ' + patch.clipHost.command
+            : 'RaiShot ≥ ' + patch.defaults.package_version}</b>}
+        {lastVersion && <p>{lastVersion === source.version ? t('这是最后一次更新。') : t('仅更新至 {0}（含）', lastVersion)}</p>}
       </section>;
     })}
     {phase !== 'ready' && (changed.length ? <>
@@ -36,7 +66,11 @@ export function Preview({ items, actions, phase, patches, changed }) {
       {changed.map((item) =>
         <p key={item.key}>{item.title}{item.details?.map((detail, i) =>
           detail.beforeVersion && detail.afterVersion && <b key={i}>{detail.beforeVersion} → {detail.afterVersion}</b>)}</p>)}
-    </> : <p>{t('依赖版本没有变化。')}</p>)}
+    </> : <p>{source ? t('账号版本未变化') : t('依赖版本没有变化。')}</p>)}
+    {!!skipped?.length && <>
+      <strong>{t('已跳过 {0} 个动作，不会下架已有分享。', skipped.length)}</strong>
+      <SourceTargets actions={skipped} choices={choices} />
+    </>}
   </>;
 }
 

@@ -163,6 +163,12 @@ export function manifestProgress(data) {
   return Object.fromEntries(progressKeys.filter((key) => data[key] !== undefined).map((key) => [key, data[key]]));
 }
 
+// 源码生成的是普通更新文件，跨会话按 CLI 的普通更新协议续发。完整清单凭据仅用于当前窗口的复核。
+export function sourceProgress(data) {
+  const { account, revisions, published, pendingShare, recovery } = data;
+  return manifestProgress({ account, revisions, published, pendingShare, recovery });
+}
+
 // 只承认原批次的连续回执和完整剩余队列，禁止从文件中插入、跳过或调整待发布目标。
 export function manifestResume(request, progress) {
   const check = (ok) => {
@@ -226,16 +232,61 @@ export function manifestTargets(config, choices, draft) {
   return config.actions;
 }
 
-// 下载文件始终从只读预览开始，按原顺序核对目标、修订和允许的修改，避免混入其他写入指令。
-export function manifestRequest(result, input) {
-  const check = (ok) => { if (!ok) throw new Error('依赖预览与请求不一致，请重新核对。'); };
-  const request = result?.request;
-  const pinned = input.mode === 'preview' ? reviewFile(input) : null;
-  if (pinned) {
-    check(input.expectedPlan === result?.plan
-      && JSON.stringify(pinned.request) === JSON.stringify(reviewFile(request).request));
+// 截止版本含当次。先选定目标，跳过的动作不需要仍在账号中，也不参与依赖解析。
+export function sourceSelection(input) {
+  const fail = () => { throw new Error('请核对动作源码的版本、更新日志和 1 至 20 个目标动作。'); };
+  const version = (s) => {
+    if (typeof s !== 'string' || !/^(0|[1-9]\d{0,9})(\.(0|[1-9]\d{0,9})){2,3}$/.test(s)
+        || s.split('.').some((n) => Number(n) > 2147483647)) fail();
+    return s.split('.').map(Number);
+  };
+  if (input?.mode !== 'compile' || Object.keys(input).some((k) => !['mode', 'version', 'changeLog', 'templates', 'actions'].includes(k))
+      || typeof input.changeLog !== 'string' || !input.changeLog.trim() || input.changeLog.length > 2000
+      || !Array.isArray(input.actions) || !input.actions.length || input.actions.length > 20) fail();
+  const current = version(input.version);
+  const actions = [], skipped = [], ids = new Set(), shares = new Set();
+  for (const row of input.actions) {
+    const id = row?.actionId, share = row?.sharedActionId;
+    if (!manifestId(id) || ids.has(id) || (share !== undefined && (!manifestId(share) || shares.has(share)))) fail();
+    ids.add(id);
+    if (share) shares.add(share);
+    if (row.lastVersion !== undefined) {
+      const last = version(row.lastVersion);
+      if (current.length !== last.length) fail();
+      if (current.map((v, i) => v - last[i]).find((d) => d !== 0) > 0) {
+        skipped.push({ actionId: id, lastVersion: row.lastVersion });
+        continue;
+      }
+    }
+    actions.push(row);
   }
-  check(result?.mode === 'manifest' && result.account === 'untouched' && Array.isArray(result.published) && !result.published.length
+  if (!actions.length) throw new Error('所有动作均已超过最后更新版本。');
+  return { actions, skipped, changeLog: input.changeLog.replaceAll('{{version}}', input.version) };
+}
+
+export function sourceInput(input, choices, draft) {
+  const { actions } = sourceSelection(input);
+  if (!draft) return input;
+  const mismatch = () => { throw new Error('请核对源码中的目标与当前账号、动作和分享版本。'); };
+  if (!actions.some((row) => '1:' + row.actionId === draft.sourceKey)) mismatch();
+  return { ...input, actions: input.actions.map((row) => {
+    if (!actions.includes(row)) return row;
+    const item = choices.find((v) => v.id === row.actionId);
+    if (!item) mismatch();
+    const pins = { expectedRevision: item.revision };
+    if ('1:' + row.actionId === draft.sourceKey) {
+      if (item.revision !== draft.catalogRevision) mismatch();
+      Object.assign(pins, { sharedActionId: draft.id, expectedShareRevision: draft.revision, expectedMetadataVersion: draft.metadataVersion });
+    }
+    for (const [key, value] of Object.entries(pins)) if (row[key] !== undefined && row[key] !== value) mismatch();
+    return { ...row, ...pins };
+  }) };
+}
+
+// 下载文件始终从只读预览开始，按原顺序核对目标、修订和允许的修改，避免混入其他写入指令。
+function batchPreview(result, input, mode, check) {
+  const request = result?.request;
+  check(result?.mode === mode && result.account === 'untouched' && Array.isArray(result.published) && !result.published.length
     && request?.mode === 'preview' && request.changeLog === input.changeLog
     && typeof result.plan === 'string' && /^[a-f0-9]{64}$/.test(result.plan) && request.expectedPlan === result.plan
     && Array.isArray(request.actions) && request.actions.length === input.actions?.length && request.actions.length > 0
@@ -243,7 +294,7 @@ export function manifestRequest(result, input) {
   const seen = new Set();
   const preview = updatePreview(request.actions, input.changeLog);
   for (const [i, action] of preview.actions.entries()) {
-    const src = input.actions[i], row = request.actions[i], shown = result.actions[i];
+    const src = input.actions[i], shown = result.actions[i];
     check(shown?.actionId === action.actionId && shown.sharedActionId === action.sharedActionId
       && shown.shareRevision === action.expectedShareRevision && shown.metadataVersion === action.expectedMetadataVersion
       && result.items.find((item) => item.key === '1:' + action.actionId)?.revision === action.expectedRevision);
@@ -255,6 +306,42 @@ export function manifestRequest(result, input) {
       check(Number.isSafeInteger(action[key]) && action[key] >= (key === 'expectedShareRevision' ? 1 : 0)
         && (src[key] === undefined || action[key] === src[key]));
     }
+  }
+  return { ...preview, expectedPlan: result.plan };
+}
+
+export function sourceRequest(result, input) {
+  const check = (ok) => { if (!ok) throw new Error('编译结果与动作源码不一致，请重新核对。'); };
+  const selected = sourceSelection(input);
+  const preview = batchPreview(result, selected, 'compile', check);
+  check(Array.isArray(result.warnings) && result.warnings.every((v) => typeof v === 'string')
+    && JSON.stringify(result.skipped) === JSON.stringify(selected.skipped));
+  for (const [i, action] of preview.actions.entries()) {
+    const row = result.request.actions[i], src = selected.actions[i];
+    const allowed = src.clipHost ? ['clipHost'] : src.defaults ? ['defaults'] : ['steps', 'variables'];
+    check(Object.keys(row).every((k) => Object.hasOwn(action, k) || allowed.includes(k)));
+    if (src.clipHost) {
+      check(row.clipHost?.version === input.version && row.clipHost.upgradeOnly === true
+        && row.clipHost.entry === src.clipHost.entry && row.clipHost.updateGlobals === src.clipHost.updateGlobals
+        && row.clipHost.minimumLauncherVersion === src.clipHost.minimumLauncherVersion);
+    } else if (src.defaults) check(row.defaults && typeof row.defaults === 'object');
+    else check(Array.isArray(row.steps) && row.steps.length && Array.isArray(row.variables));
+    for (const k of allowed) action[k] = row[k];
+  }
+  return preview;
+}
+
+export function manifestRequest(result, input) {
+  const check = (ok) => { if (!ok) throw new Error('依赖预览与请求不一致，请重新核对。'); };
+  const request = result?.request;
+  const pinned = input.mode === 'preview' ? reviewFile(input) : null;
+  if (pinned) {
+    check(input.expectedPlan === result?.plan
+      && JSON.stringify(pinned.request) === JSON.stringify(reviewFile(request).request));
+  }
+  const preview = batchPreview(result, input, 'manifest', check);
+  for (const [i, action] of preview.actions.entries()) {
+    const src = input.actions[i], row = request.actions[i], shown = result.actions[i];
     const role = pinned?.config.actions[i].role ?? src.role;
     if (role === 'raishot') {
       check(row.requireVariables?.package_name === 'cea.rustshot' && (pinned || input.raiseMinimum === true)
@@ -272,7 +359,7 @@ export function manifestRequest(result, input) {
       action.clipHost = { version, command, minimumLauncherVersion, updateGlobals };
     }
   }
-  return { ...preview, expectedPlan: result.plan };
+  return preview;
 }
 
 // 浏览器和 CLI 只需各自实现会话传输。所有资源都使用服务端发回的 key + etag。
@@ -290,6 +377,7 @@ export function createWorkspaceApi(request) {
     ...createProgramApi(request),
     previewRelease: ({ key, etag }) => request('/api/publish/prepare', { key, etag }),
     previewManifest: (input) => request('/api/publish/manifest/prepare', manifestInput(input)),
+    previewSource: (input) => request('/api/publish/manifest/compile', sourceInput(input)),
     reviewManifest: (file) => request('/api/publish/manifest/review', reviewFile(file).request),
     resumeManifest: (file, progress) => request('/api/publish/manifest/resume', manifestResume(file, progress)),
     saveManifest: (ticket) => request('/api/publish/manifest/apply', { ticket, confirmed: true }),

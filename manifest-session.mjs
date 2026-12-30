@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { manifestStep, previewManifest, resumeBatch } from './action-update.mjs';
+import { manifestStep, previewManifest, previewSource, resumeBatch } from './action-update.mjs';
 import { Problem } from './quicker.mjs';
 
 // 与普通分享草稿分开，仅存当前会话的一批操作。store.run 已串行化同一浏览器的请求。
@@ -21,8 +21,9 @@ export async function manifestCommand(client, session, step, input) {
     batches.set(session, { ...batch, step: 'publish', ticket, plan: result.plan, changed: new Set(), expires: expiry() });
     return { phase: 'ready', ticket, ...result, ...batch.progress };
   }
-  if (step === 'prepare' || step === 'review') {
-    const preview = await previewManifest(client, session.token, input, step === 'review');
+  if (step === 'prepare' || step === 'review' || step === 'compile') {
+    const preview = step === 'compile' ? await previewSource(client, session.token, input)
+      : await previewManifest(client, session.token, input, step === 'review');
     const ticket = randomUUID();
     // 保存前还没有回执。用预览里的变更集保护其他分享草稿依赖的公共子程序。
     const changed = new Set(preview.items.filter((item) => item.changes.length).map((item) => item.key));

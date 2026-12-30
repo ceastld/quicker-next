@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { createWorkspaceApi, manifestFiles, manifestInput, manifestProgress, manifestRequest, manifestResume,
-  parseManifestText, updatePreview } from './public/workspace-api.js';
+  parseManifestText, sourceInput, sourceRequest, updatePreview } from './public/workspace-api.js';
 import { reviewedUpdate } from './action-manifest.mjs';
 import { guid, Problem } from './quicker.mjs';
 
@@ -29,6 +29,8 @@ const help = [
   '    --mode preview|publish|bind  覆盖文件模式，默认 preview。发布和补绑定分开确认。',
   '    写入需 --confirm 及 --plan <预览 SHA-256> 或文件中的 expectedPlan。',
   '  quicker-next update-template <动作ID[=分享ID]> [...] [--out 文件]  读取已有分享，生成批量更新预览请求',
+  '  quicker-next compile <源码.json> [--out 文件]  离线编译步骤，不连接账号',
+  '  quicker-next update-source <源码.json> [--out 文件]  编译并预览已有分享，导出带修订条件的更新请求',
   '  quicker-next update-manifest <配置> [--clip version.json] [--rai manifest.json] [--out 文件]',
   '    --package 接收 Clip 或 RaiShot 导出的 JSON，可重复。--notes 从文本文件读取本次更新日志',
   '  quicker-next update <更新文件> [--confirm]  用 QUICKER_ACCOUNT_TOKEN 预览或执行 V2 动作更新',
@@ -353,6 +355,25 @@ export async function runCli(args, env = process.env) {
   if (cmd !== 'update' && ['mode', 'plan', 'resume', 'progress'].some((name) => values[name] !== undefined)) {
     throw new Error('--mode 和 --plan 仅适用于 update 或 first-share，--progress 和 --resume 仅适用于 update。');
   }
+  if (cmd === 'compile' || cmd === 'update-source') {
+    const allowed = cmd === 'compile' ? ['out'] : ['out', 'server'];
+    if (!arg || positionals.length !== 2 || Object.keys(values).some((key) => !allowed.includes(key))) {
+      throw new Error('源码编译只接受一个 JSON 文件与 --out，在线预览可指定 --server。');
+    }
+    const source = sourceInput(await readJson(arg, { manifest: true }));
+    let preview;
+    if (cmd === 'compile') {
+      const { compileSource } = await import('./action-source.mjs');
+      preview = compileSource(source);
+    } else {
+      const server = originOf(values.server ?? env.QUICKER_NEXT_SERVER ?? 'http://127.0.0.1:5088');
+      preview = await sendUpdate(server, accountToken(env), source);
+      preview.request = sourceRequest(preview, source);
+    }
+    if (!values.out) return preview;
+    const { request, ...report } = preview;
+    return { ...report, ...await output(request) };
+  }
   const template = cmd === 'update-template';
   const manifest = cmd === 'update-manifest';
   const packages = ['clip', 'rai', 'package', 'notes'];
@@ -405,7 +426,7 @@ export async function runCli(args, env = process.env) {
     if (values.progress !== undefined && (!['apply', 'publish'].includes(input?.mode) || !values.progress || values.progress === '-')) {
       throw new Error('--progress 仅用于保存或发布，请指定新的处理记录文件。');
     }
-    if (!['preview', 'template', 'manifest'].includes(input?.mode ?? 'preview')) confirm();
+    if (!['preview', 'template', 'manifest', 'compile'].includes(input?.mode ?? 'preview')) confirm();
     const data = await sendUpdate(origin, accountToken(env), input, values.progress, originalPlan);
     if (template) return output(templateResponse(data, input.actions));
     if (manifest) return output(manifestRequest(data, input));
@@ -431,7 +452,7 @@ export async function runCli(args, env = process.env) {
         }
         const path = arg.split('?')[0];
         const readOnly = path.endsWith('/prepare') || ['/api/catalog/refresh',
-          '/api/publish/manifest/review', '/api/publish/manifest/resume', '/api/publish/manifest/status',
+          '/api/publish/manifest/compile', '/api/publish/manifest/review', '/api/publish/manifest/resume', '/api/publish/manifest/status',
           '/api/publish/manifest/recheck'].includes(path);
         if (values.body && !readOnly) confirm();
         return request(arg, values.body ? await readJson(values.body, { manifest: path.startsWith('/api/publish/manifest/') }) : undefined);

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // 从 server.mjs 的运行时依赖出发。不要遍历工作区、.data、node_modules 或全部 public 目录。
 const runtime = [
   'LICENSE', 'server.mjs', 'account-models.mjs', 'action-deletion.mjs', 'action-manifest.mjs',
-  'action-patch.mjs', 'action-service.mjs', 'action-update.mjs', 'agent-accounts.mjs', 'agent/module-search.mjs',
+  'action-patch.mjs', 'action-service.mjs', 'action-source.mjs', 'action-update.mjs', 'agent-accounts.mjs', 'agent/module-search.mjs',
   'alinko-oidc.mjs', 'cache.mjs', 'custom-model-relay.mjs', 'first-share.mjs', 'manifest-session.mjs',
   'mcp-accounts.mjs', 'mcp-store.mjs', 'mcp.mjs', 'model-endpoint.mjs', 'model-transport.mjs',
   'page-service.mjs', 'panel-operations.mjs', 'panel-service.mjs', 'pingstream.mjs', 'program-changes.mjs',

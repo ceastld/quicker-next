@@ -1,9 +1,9 @@
 import { createElement as h } from 'react';
 import { manifestView } from './publishing-view.js';
-import { Targets, Preview, FileVersions, FileTargets, Receipts, Dependencies, Summary } from './ManifestReview.jsx';
+import { Targets, Preview, FileVersions, FileTargets, SourceFile, SourceTargets, Receipts, Dependencies, Summary } from './ManifestReview.jsx';
 import { t } from './i18n.js';
 import { manifestConfig, manifestFiles, manifestProgress, manifestRequest, manifestResume,
-  manifestTargets, parseManifestText, reviewFile } from './workspace-api.js';
+  manifestTargets, parseManifestText, reviewFile, sourceInput, sourceProgress, sourceRequest } from './workspace-api.js';
 
 const get = (id) => document.getElementById('manifest-' + id);
 const { update } = manifestView;
@@ -17,12 +17,12 @@ async function readManifest(file) {
   }
 }
 
-function showResult({ items, actions, phase }, request) {
+function showResult({ items, actions, phase, skipped }, request, source, choices) {
   const changed = items.filter((item) => item.changes.length);
   get('empty').hidden = true;
   update({
     count: t('{0} 个动作', actions.length),
-    result: h(Preview, { items, actions, phase, patches: request.actions, changed }),
+    result: h(Preview, { items, actions, phase, patches: request.actions, changed, source, choices, skipped }),
     ...(phase !== 'ready' && { status: t('已核对 {0} 个动作，{1} 项资源有变化。', actions.length, changed.length) }),
   });
 }
@@ -59,14 +59,15 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     hideActions();
     fields.hidden = fields.disabled = !!imported;
     fileView.hidden = fileView.disabled = !imported;
-    get('scope').hidden = false;
+    get('scope').hidden = !!imported?.source;
     get('restart').hidden = !!imported;
-    get('file-title').textContent = imported?.progress ? t('继续上次发布') : t('复核更新文件');
-    check.textContent = imported?.progress ? t('重新核对剩余分享') : imported ? t('复核更新文件') : t('预览更新');
+    get('file-title').textContent = imported?.source ? t('动作源码') : imported?.progress ? t('继续上次发布') : t('复核更新文件');
+    check.textContent = imported?.source ? t('编译并预览') : imported?.progress ? t('重新核对剩余分享') : imported ? t('复核更新文件') : t('预览更新');
     review.hidden = true;
     get('export').hidden = true;
     check.hidden = false;
-    update({ heading: t('更新预览'), log: '', receipts: null, dependencies: null, stage: '', consent: null,
+    update({ title: imported?.source ? t('从源码更新动作') : t('从依赖清单更新'), back: imported?.source ? t('返回') : t('返回填写'),
+      heading: t('更新预览'), log: '', receipts: null, dependencies: null, stage: '', consent: null,
       count: '', status: '', result: null, fileLog: '', filePlan: '', fileVersions: null });
     get('empty').hidden = false;
     showNotice('manifest-notice', '');
@@ -97,15 +98,54 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     renderTargets();
     if (!first) targets.lastElementChild.querySelector('select').focus();
   }
-  get('open').onclick = () => {
-    if (!state.draft?.revision || !state.user || state.offline || !parent.open || dialog.open) return;
+  const canOpen = () => state.draft?.revision && state.user && !state.offline && parent.open && !dialog.open
+    && !document.getElementById('publish-form').elements.changeLog.disabled;
+  function startBatch(input) {
+    const items = state.items.filter((item) => item.type === 1);
+    if (input !== undefined) imported = { source: input, request: sourceInput(input, items, state.draft) };
     owner = state.session;
     draft = state.draft;
-    choices = state.items.filter((item) => item.type === 1);
+    choices = items;
+  }
+  get('open').onclick = () => {
+    if (!canOpen()) return;
+    startBatch();
     controls.changeLog.value = document.getElementById('publish-form').elements.changeLog.value;
     addTarget(true);
     dialog.showModal();
     targets.querySelector('.manifest-role').focus();
+  };
+  // 动作源码可以替换步骤，单独选取。普通依赖文件仍须经过 reviewFile 的严格校验。
+  const sourceFile = get('source');
+  get('source-open').onclick = () => { if (canOpen()) sourceFile.click(); };
+  sourceFile.onchange = async () => {
+    const file = sourceFile.files[0];
+    sourceFile.value = '';
+    if (!file || !canOpen()) return;
+    const previous = state.draft, session = state.session;
+    const valid = () => canOpen() && state.draft === previous && state.session === session;
+    try {
+      const input = await readManifest(file);
+      if (!valid()) return;
+      startBatch(input);
+      showNotice('publish-notice', '');
+      resetPreview();
+      for (const box of [globals, minimum]) {
+        box.checked = box.disabled = box.required = false;
+        box.parentElement.hidden = true;
+      }
+      get('empty').hidden = true;
+      update({
+        fileVersions: h(SourceFile, { input }), fileLog: input.changeLog, heading: t('文件中的目标'),
+        count: t('{0} 个动作', input.actions.length), result: h(SourceTargets, { actions: input.actions, choices }),
+        status: t('文件已在本地读取，尚未核对云端。'),
+      });
+      dialog.showModal();
+      grid.scrollTop = 0;
+      check.focus({ preventScroll: true });
+    } catch (error) {
+      if (valid()) showNotice('publish-notice', t(error.message), true);
+    }
   };
   get('close').onclick = finish.onclick = () => dialog.close();
   get('add').onclick = () => addTarget();
@@ -164,6 +204,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   }
   get('back').onclick = () => {
     if (started || check.disabled) return;
+    if (imported?.source) return dialog.close();
     imported = null;
     changed();
     get('import').focus();
@@ -220,6 +261,11 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
         if (imported) {
           // 保留文件的原始顺序和日志换行，不能从当前表单生成一个替代计划。
           const input = imported.request;
+          if (imported.source) {
+            const preview = await serialize(() => current() && at === revision ? api.previewSource(input) : null);
+            if (current() && at === revision) showPreview(preview, input);
+            return;
+          }
           if (imported.progress) {
             const ready = await serialize(() => current() && at === revision
               ? api.resumeManifest(input, imported.progress) : null);
@@ -271,13 +317,21 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     }, 'manifest-notice');
   };
   function showPreview(preview, input) {
-    const output = manifestRequest(preview, input);
+    const source = imported?.source;
+    const output = source ? sourceRequest(preview, input) : manifestRequest(preview, input);
     get('restart').hidden = true;
     update({ heading: t('更新预览') });
-    showResult(preview, output);
+    if (source) {
+      update({ fileVersions: h(SourceFile, { input: source, compiled: output, warnings: preview.warnings }),
+        fileLog: output.changeLog, filePlan: output.expectedPlan });
+      globals.required = preview.items.some((item) => item.key.startsWith('2:') && item.changes.length);
+      globals.parentElement.hidden = !globals.required;
+    } else {
+      config = imported?.config ?? manifestConfig(input, output);
+      get('export').hidden = false;
+    }
+    showResult(preview, output, source, choices);
     request = output;
-    config = imported?.config ?? manifestConfig(input, output);
-    get('export').hidden = false;
     result = preview;
     ticket = preview.ticket;
     check.hidden = true;
@@ -294,7 +348,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   };
   report.onclick = () => {
     if (!current() || !result?.phase) return;
-    saveFile('progress.json', { progress: manifestProgress(result) });
+    saveFile('progress.json', { progress: imported?.source ? sourceProgress(result) : manifestProgress(result) });
   };
   function renderProgress(data) {
     result = data;
@@ -313,9 +367,9 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
     report.hidden = false;
     if (ready) {
       ticket = data.ticket;
-      showResult(data, request);
+      showResult(data, request, imported?.source, choices);
       const refs = new Map(data.actions.flatMap((action) => action.dependencies.map((v) => [v.id, v])));
-      update({ heading: t('待发布的分享'), dependencies: refs.size ? h(Dependencies, { refs }) : null,
+      update({ heading: t('待发布的分享') + (imported?.source ? ' · Quicker 2.x' : ''), dependencies: refs.size ? h(Dependencies, { refs }) : null,
         consent: refs.size ? t('我已核对分享范围和更新日志，同意一并分享列出的公共子程序正文。') : t('我已核对分享范围和更新日志。'),
       });
       get('consent').hidden = publish.hidden = download.hidden = false;
@@ -333,6 +387,7 @@ export function bindManifest({ api, state, run, serialize, showNotice, refresh }
   approve.onchange = () => { publish.disabled = !approve.checked; };
   function execute(button, action) {
     if (!current() || busy || !ticket || button.disabled || button.hidden || (button === publish && !approve.checked)) return;
+    if (button === apply && imported?.source && !globals.reportValidity()) return;
     started = busy = true;
     fields.disabled = fileView.disabled = get('close').disabled = approve.disabled = true;
     const key = ticket;

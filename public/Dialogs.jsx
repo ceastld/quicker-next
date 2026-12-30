@@ -38,6 +38,8 @@ function Release() {
           <div className="release-id"><span>分享 ID</span><code id="release-id">{view.id}</code></div>
           <button className="button text-button copy-request" type="button" id="copy-request" hidden={!view.canCopy}><Icon spec="fa:Solid_Copy" className="ui-icon" /><span>复制 API 更新模板</span></button>
           <button className="button text-button copy-request" type="button" id="manifest-open" aria-haspopup="dialog"><Icon spec="fa:Solid_FileImport" className="ui-icon" /><span>从依赖清单更新</span></button>
+          <button className="button text-button copy-request" type="button" id="manifest-source-open" aria-haspopup="dialog"><Icon spec="fa:Solid_Code" className="ui-icon" /><span>导入动作源码</span></button>
+          <input type="file" id="manifest-source" accept=".json" hidden />
           <span className="request-status" id="request-status" role="status">{view.requestStatus}</span>
         </aside>
       </div>
@@ -56,7 +58,7 @@ function Manifest() {
   const view = manifestView.useView();
   return <dialog id="manifest-dialog" aria-labelledby="manifest-title">
     <header className="release-head">
-      <div><h2 id="manifest-title">从依赖清单更新</h2><p>先预览变更，再分别确认保存到账号和更新分享。</p></div>
+      <div><h2 id="manifest-title">{view.title ?? '从依赖清单更新'}</h2><p>先预览变更，再分别确认保存到账号和更新分享。</p></div>
       <button className="button text-button" type="button" id="manifest-close" aria-label="关闭"><Icon spec="fa:Solid_Times" className="ui-icon" /></button>
     </header>
     <form id="manifest-form" method="dialog">
@@ -89,11 +91,11 @@ function Manifest() {
         <fieldset className="release-fields" id="manifest-file" hidden>
           <div className="release-caption">
             <strong id="manifest-file-title">复核更新文件</strong>
-            <button type="button" className="button text-button" id="manifest-back">返回填写</button>
+            <button type="button" className="button text-button" id="manifest-back">{view.back ?? '返回填写'}</button>
           </div>
           <section id="manifest-file-versions">{view.fileVersions}</section>
           <div><strong>更新日志</strong><p id="manifest-file-log">{view.fileLog}</p></div>
-          <div><strong>计划摘要</strong><code id="manifest-file-plan">{view.filePlan}</code></div>
+          <div hidden={!view.filePlan}><strong>计划摘要</strong><code id="manifest-file-plan">{view.filePlan}</code></div>
           <label className="checkbox"><input type="checkbox" id="manifest-globals" />允许更新公共子程序，所有引用它们的动作都会受影响</label>
           <label className="checkbox"><input type="checkbox" id="manifest-minimum" />将动作的最低依赖版本设为所选包版本</label>
         </fieldset>

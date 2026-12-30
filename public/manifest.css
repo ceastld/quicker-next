@@ -1,7 +1,7 @@
-#copy-request[hidden] + #manifest-open,
-#publish-form:has([name="changeLog"]:disabled) #manifest-open,
+#copy-request[hidden] ~ :is(#manifest-open, #manifest-source-open),
+#publish-form:has([name="changeLog"]:disabled) :is(#manifest-open, #manifest-source-open),
 #manifest-dialog [hidden] { display: none; }
-#publish-dialog #manifest-open { display: flex; margin-top: 4px; }
+#publish-dialog :is(#manifest-open, #manifest-source-open) { display: flex; margin-top: 4px; }
 body:has(#manifest-dialog[open]) #publish-dialog { visibility: hidden; }
 body:has(#manifest-dialog[open]) #publish-dialog::backdrop { background: transparent; }
 #manifest-dialog {
@@ -23,6 +23,22 @@ body:has(#manifest-dialog[open]) #publish-dialog::backdrop { background: transpa
 #manifest-file-plan { display: block; margin-top: 8px; font-size: 12px; overflow-wrap: anywhere; color: var(--muted); user-select: all; }
 #manifest-file-versions strong { color: var(--accent-ink); display: block; }
 #manifest-file-versions p + strong { margin-top: 12px; }
+#manifest-file-versions { min-width: 0; overflow-wrap: anywhere; }
+#manifest-file-versions summary { margin-top: 10px; font-size: 13px; cursor: pointer; color: var(--accent-ink); }
+#manifest-file-versions pre {
+  max-height: min(34dvh, 340px);
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+}
 #manifest-fields section, #manifest-file-versions {
   padding: 14px;
   background: var(--accent-subtle);

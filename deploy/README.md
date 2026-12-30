@@ -49,3 +49,24 @@ bash test-model-network.sh
 发布程序在新的 `releases/ci-*` 目录解包，复用上一版的静态分块，链接已有的 `.data`，切换 `current` 后重启服务。健康检查验证提交号、首页和匿名会话。失败时自动切回上一版。重启后未勾选保持登录的用户需重新登录。
 
 若要人工回退，先在生产机持有 `/opt/quicker-web-sync/ci/deploy.lock` 的排他锁，核对上一版目录及数据链接，将 `current` 原子切回该目录并重启 `quicker-web-sync.service`，再核对线上版本。修复后从 `main` 重新发布。历史版本保存在 `releases/`，定期核对磁盘用量并保留当前和可回退的版本。
+
+## 用户反馈中转（可选）
+在同一个 Quicker Next Node.js 服务中运行，不依赖浏览器、QQ 邮箱或额外进程。默认未启用，不影响原工作台、MCP 和发布 API。
+生产配置使用现有 `quicker-web-sync.service` 安全环境配置（不要将明文密钥放入仓库）：
+- `QUICKER_FEEDBACK_OWNER`：本人 Quicker 账号 ID 或登录用户名（非昵称）。
+- `QUICKER_FEEDBACK_KEY`：至少 32 字符的独立自动化密钥。生成随机值，勿与 Quicker 登录令牌或 MCP 密钥混用。
+- 可选 `QUICKER_FEEDBACK_WEBHOOK_URL`、`QUICKER_FEEDBACK_WEBHOOK_SECRET`：管理员指定的 HTTPS 接收地址和至少 32 字符签名密钥。Webhook 只含事件编号和序号，不转发内容；使用时间戳和 HMAC-SHA256 验签。
+- 可选 `QUICKER_FEEDBACK_ALLOW_REPLY=1`：启用经过明确确认、原帖回读、请求编号去重的公开话题回复。默认只读。
+
+通过当前登录且已校验 `X-Quicker-Session` 的同源 POST `/api/feedback/enable`（`{"confirmed":true,"baseline":169893}`）启用自己账号；或使用独立密钥调用 POST `/api/v1/feedback/enroll`（`{"confirmed":true,"token":"新鲜的临时登录令牌","baseline":169893}`），服务器直接通过现有 Quicker 正常认证。不要从浏览器提取 Cookie 或通过聊天转移令牌。首次上游只读校验成功后才保存加密授权。省略 baseline 时建立当前通知基线，不重放历史。授权最长 90 天且不能超过上游登录有效期；过期需重新授权。启用至多一分钟后开始轮询。
+
+自动化接口需 `Authorization: Bearer <独立密钥>`，不接受浏览器 Cookie：
+- GET `/api/v1/feedback/status`、`/api/v1/feedback/events?after=0`。
+- GET `/api/v1/feedback/topic?eventId=notification:...`：仅已收取事件关联的原话题。
+- POST `/api/v1/feedback/ack`，`{"eventId":"notification:..."}`：处理成功后确认，不清空原网站通知。
+- POST `/api/v1/feedback/reply`，`{"eventId":"notification:...","requestId":"唯一请求编号至少16字符","content":"明确确认的回复","confirmed":true}`。仅在启用回复权限且核对原帖后提交；未确认回执绝不自动重试。
+- POST `/api/v1/feedback/disable`，`{"confirmed":true}`，撤销服务器保存的账号授权。
+
+通知通过真实 HTTP 读取 `/Member/Notifications?p=N`；留言列表通过 `/Member/Msg`，目前上游返回服务端 HTML，无浏览器渲染。通知 ID 持久去重，分页失败不推进水位；留言列表只提供会话 ID/预览，检测不同的新未读预览，连续完全相同的留言仍需后续详情或 SignalR 协议确认。公开话题回复使用 `/site/CreateAnswer` 与真实评论目标映射后的 `/site/AddQuestionComment`，不自动发布测试文本。
+
+服务将数据库和加密密钥保存在现有持久化 `.data/feedback/` 中，原有发布打包流程自动包含模块。上线前必须验证真实账号的无副作用读取；用户确认前不启用自动回复。不公开状态或用户反馈。

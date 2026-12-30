@@ -25,6 +25,7 @@ import { mcpStore, openMcpStore } from './mcp-store.mjs';
 import { mcpHandler } from './mcp.mjs';
 import { mcpAccounts } from './mcp-accounts.mjs';
 import { relayCustomModel } from './custom-model-relay.mjs';
+import { openFeedbackService } from './feedback-service.mjs';
 
 const gzipAsync = promisify(gzip);
 const assets = new Map([
@@ -198,7 +199,7 @@ async function readJson(request, maxBytes = 128 * 1024, manifest = false) {
   }
 }
 
-export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch, apiOnly = false, mcp = apiOnly ? null : mcpStore() } = {}) {
+export function createWebServer(source, origin, { viewerStage = 2, viewerStageFile, vault, agents, modelFetch, apiOnly = false, mcp = apiOnly ? null : mcpStore(), feedback = null } = {}) {
   const client = cacheClient(source);
   const store = sessionStore(vault);
   const accounts = mcp && mcpAccounts(mcp, store, client, origin);
@@ -259,6 +260,15 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
     }
     if (!session) throw new Problem(401, '请登录 Quicker 账号。');
     try {
+      if (path.startsWith('/api/feedback/')) {
+        if (!feedback) throw new Problem(404, '未启用反馈服务。');
+        if (request.headers['x-quicker-session'] !== session.tag) throw new Problem(403, '请重新登录后管理反馈。');
+        const action = path.slice('/api/feedback/'.length);
+        if ((get && action === 'status') || (post && ['enable', 'disable'].includes(action))) {
+          return feedback.manage(session, action, input ?? {});
+        }
+        throw new Problem(404, '反馈接口不存在。');
+      }
       if (post && path === '/api/catalog/refresh') {
         await refresh(client, session, { auto: input.auto === true, reconnect: input.reconnect === true });
         return catalogResponse(session.catalog, input.version);
@@ -367,6 +377,18 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
         const handler = request.url.endsWith('/first-share') ? firstShare : updateActions;
         return json(response, 200, await handler(client, request.headers.authorization, input));
       }
+      if (request.url.split('?')[0].startsWith('/api/v1/feedback/')) {
+        if (!feedback || apiOnly) throw new Problem(404, '未启用反馈服务。');
+        if (['origin', 'cookie', 'x-quicker-session', 'sec-fetch-site'].some(h => h in request.headers)) {
+          throw new Problem(403, '反馈自动化接口只接受独立的令牌请求。');
+        }
+        feedback.authorize(request.headers.authorization);
+        const url = new URL(request.url, origin);
+        if (url.origin !== origin) throw new Problem(400, '请求地址无效。');
+        const action = url.pathname.slice('/api/v1/feedback/'.length);
+        const input = request.method === 'POST' ? await readJson(request, 16 * 1024) : {};
+        return json(response, 200, await feedback.api(request.method, action, url.searchParams, input, credential => client.authenticate(credential)));
+      }
       if (apiOnly) throw new Problem(404, '此服务只提供 V2 动作分享和更新接口。');
       if (request.method === 'POST' && request.headers.origin !== origin) {
         throw new Problem(403, '请求必须来自当前网页。');
@@ -461,6 +483,7 @@ export function createWebServer(source, origin, { viewerStage = 2, viewerStageFi
     clearInterval(cleanup);
     mcp?.close();
     agents?.close();
+    feedback?.close().catch(() => console.error('关闭反馈服务失败。'));
   });
   return server;
 }
@@ -505,7 +528,8 @@ export async function startWorkspaceServer({ apiOnly = false } = {}) {
   const vault = await openVault(new URL('./.data/sessions/', import.meta.url), origin.origin);
   const agents = await openAgentAccounts(origin.origin);
   const mcp = await openMcpStore(new URL('./.data/mcp/', import.meta.url), origin.origin);
-  return createWebServer(client, origin.origin, { vault, agents, mcp, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
+  const feedback = await openFeedbackService(new URL('./.data/feedback/', import.meta.url));
+  return createWebServer(client, origin.origin, { vault, agents, mcp, feedback, viewerStage, viewerStageFile: process.env.QUICKER_VIEWER_STAGE_FILE })
     .listen(port, '127.0.0.1', () => console.log('Quicker Next · ' + origin.origin));
 }
 

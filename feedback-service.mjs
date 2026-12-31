@@ -214,6 +214,26 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
     db.prepare("UPDATE replies SET state='done',receipt=? WHERE id=?").run(seal('reply:'+requestId,result),requestId);
     return result;
   }
+  async function archive(input) {
+    if (!allowReply) throw fail(403,'Feedback moderation is disabled');
+    const {eventId, confirmed}=input??{};
+    if (confirmed!==true || typeof eventId!=='string') throw fail(400,'Archive requires a confirmed event');
+    const {data}=event(eventId);
+    if (data.type!=='topic' || !data.actionId) throw fail(400,'Only action feedback may be archived');
+    // Every queued event for the topic must already be handled; ACK itself is not an archive.
+    const pending=db.prepare('SELECT id,data FROM events WHERE ack=0').all()
+      .some(row=>{const value=unseal(row.id,row.data);return value.type==='topic' && value.topicId===data.topicId;});
+    if (pending) throw fail(409,'Topic still has pending feedback');
+    const receipts=db.prepare("SELECT r.id,r.receipt,e.id eventId,e.data FROM replies r JOIN events e ON e.id=r.event WHERE r.state='done'").all()
+      .filter(row=>unseal(row.eventId,row.data).topicId===data.topicId)
+      .map(row=>unseal('reply:'+row.id,row.receipt));
+    if (!receipts.length) throw fail(409,'No verified reply for this topic');
+    const session=grant(), thread=await upstream.topic(session,data.topicId);
+    if (!receipts.some(receipt=>thread.anchors.includes(receipt.id))) throw fail(409,'Verified reply is no longer present');
+    const result=await upstream.archive(session,data.topicId);
+    if (result.archived!==true) throw fail(409,'Archive not confirmed');
+    return {...result,topicId:data.topicId,url:data.url};
+  }
   return {
     tick, status, authorize,
     async manage(session,method,input={}) {
@@ -239,6 +259,7 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
           return upstream.topic(grant(),data.topicId);
         }
         if (method==='POST' && action==='reply') return reply(input);
+        if (method==='POST' && action==='archive') return archive(input);
         if (method==='POST' && action==='disable' && input.confirmed===true) return revoke();
         throw fail(404,'反馈接口不存在。');
       });

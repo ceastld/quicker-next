@@ -65,6 +65,7 @@ bash test-model-network.sh
 - GET `/api/v1/feedback/topic?eventId=notification:...`：仅已收取事件关联的原话题。
 - POST `/api/v1/feedback/ack`，`{"eventId":"notification:..."}`：处理成功后确认，不清空原网站通知。
 - POST `/api/v1/feedback/reply`，`{"eventId":"notification:...","requestId":"唯一请求编号至少16字符","content":"明确确认的回复","confirmed":true}`。仅在启用回复权限且核对原帖后提交；未确认回执绝不自动重试。
+- POST `/api/v1/feedback/archive`，`{"eventId":"notification:...","confirmed":true}`：仅归档已确认回复、无待处理事件且有管理权限的动作话题；归档前后读取真实状态，重复调用不会取消归档。
 - POST `/api/v1/feedback/disable`，`{"confirmed":true}`，撤销服务器保存的账号授权。
 
 通知通过真实 HTTP 读取 `/Member/Notifications?p=N`；留言列表通过 `/Member/Msg`，目前上游返回服务端 HTML，无浏览器渲染。通知 ID 持久去重，分页失败不推进水位；留言列表只提供会话 ID/预览，检测不同的新未读预览，连续完全相同的留言仍需后续详情或 SignalR 协议确认。公开话题回复使用 `/site/CreateAnswer` 与真实评论目标映射后的 `/site/AddQuestionComment`，不自动发布测试文本。

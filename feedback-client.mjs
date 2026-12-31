@@ -122,6 +122,27 @@ export function parseTopic(source) {
     anchors: [...anchors], targets, attachments: [...attachments] };
 }
 
+// Only the actual same-origin, per-topic moderation form is accepted.
+export function parseArchiveForm(source, topicId) {
+  if (!Number.isSafeInteger(topicId) || topicId <= 0) throw malformed();
+  const root = tree(source), expected = '/QA/AdminQuestion';
+  const matches = [...walk(root)].filter(n => n.tag === 'form' && n.attrs.method?.toLowerCase() === 'post')
+    .flatMap(form => [...walk(form)].filter(n => n.tag === 'button').map(button => ({form, button})))
+    .filter(({button}) => {
+      const q = query(button.attrs.formaction, expected);
+      return q?.get('id') === String(topicId) && q.get('handler') === 'Archive'
+        && [...q.keys()].length === 2;
+    });
+  if (matches.length !== 1) throw malformed();
+  const {form, button} = matches[0];
+  const label = text({...button,tag:'span'});
+  if (label !== '归档' && label !== '取消归档') throw malformed();
+  const tokens = [...walk(form)].filter(n => n.tag === 'input' && n.attrs.type === 'hidden'
+    && n.attrs.name === '__RequestVerificationToken');
+  if (tokens.length !== 1 || !tokens[0].attrs.value) throw malformed();
+  return {archived: label === '取消归档', token: tokens[0].attrs.value};
+}
+
 async function body(response) {
   const chunks = [];
   let size = 0;
@@ -149,14 +170,14 @@ export function createFeedbackClient({ fetcher = fetch, now = Date.now } = {}) {
         ...opts, headers: { 'User-Agent': 'quicker-next/0.1', ...opts.headers } });
     } catch { throw new Problem(502, 'Quicker 反馈上游暂时不可达。'); }
   }
-  async function website(path, { method = 'GET', data } = {}) {
+  async function website(path, { method = 'GET', data, form } = {}) {
     let url = new URL(path, web);
     for (let i = 0; i < 5; i++) {
       if (url.origin !== web) throw malformed();
       const response = await request(url.href, { method,
-        ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+        ...(form === undefined ? (data === undefined ? {} : { body: JSON.stringify(data) }) : { body: form.toString() }),
         headers: { Accept: data === undefined ? 'text/html' : 'application/json',
-          ...(data === undefined ? {} : { 'Content-Type': 'application/json', Origin: web }),
+          ...(form === undefined ? (data === undefined ? {} : { 'Content-Type': 'application/json', Origin: web }) : { 'Content-Type': 'application/x-www-form-urlencoded', Origin: web }),
           ...(cookies.size ? { Cookie: [...cookies].map(([k,v]) => k + '=' + v).join('; ') } : {}) },
       });
       for (const value of response.headers.getSetCookie?.() ?? []) {
@@ -224,6 +245,22 @@ export function createFeedbackClient({ fetcher = fetch, now = Date.now } = {}) {
       const id = positive(String(field(field(result,'data'),target ? 'commentId' : 'id') ?? ''));
       if (field(result,'isSuccess') !== true || !id) throw malformed();
       return { id };
+    },
+    async archive(session, topicId) {
+      if (!Number.isSafeInteger(topicId) || topicId <= 0) throw malformed();
+      const path = '/QA/AdminQuestion?id=' + topicId;
+      const readForm = () => read(session, path, value => parseArchiveForm(value, topicId));
+      const before = await readForm();
+      if (before.archived) return {archived:true, changed:false};
+      // The upstream handler toggles. Submit only once, then verify using a new GET,
+      // including an ambiguous POST response. Never replay the toggle on a redirect/error.
+      try {
+        await website(path + '&handler=Archive', {method:'POST',
+          form:new URLSearchParams({__RequestVerificationToken:before.token})});
+      } catch {}
+      const after = await readForm();
+      if (!after.archived) throw new Problem(409, 'Archive not confirmed; inspect topic before retrying');
+      return {archived:true, changed:true};
     },
     clear() { cookies.clear(); ready = false; accountToken = ''; },
   };

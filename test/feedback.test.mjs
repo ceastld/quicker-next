@@ -4,7 +4,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseNotifications, parseMessages, parseTopic, createFeedbackClient } from '../feedback-client.mjs';
+import { parseNotifications, parseMessages, parseTopic, parseArchiveForm, createFeedbackClient } from '../feedback-client.mjs';
 import { createFeedbackService } from '../feedback-service.mjs';
 import { mockWorkspace } from '../fixtures/workspace.mjs';
 
@@ -192,4 +192,61 @@ test('授权页复用现有登录，不暴露独立密钥或会话凭据',async(
   assert.match(page,/Webhook 与 API/);
   assert.match(page,/最近反馈事件/);
   assert.match(script,/dashboard/);
+});
+
+const archiveForm=(archived,id=43446)=>'<form method="post"><button formaction="/QA/AdminQuestion?id='+id+'&amp;handler=Archive">'
+  +(archived?'取消归档':'归档')+'</button><input name="__RequestVerificationToken" type="hidden" value="csrf-test"></form>';
+
+test('archive form validates exact topic, action and state',()=>{
+  assert.deepEqual(parseArchiveForm(archiveForm(false),43446),{archived:false,token:'csrf-test'});
+  assert.equal(parseArchiveForm(archiveForm(true),43446).archived,true);
+  assert.throws(()=>parseArchiveForm(archiveForm(false,43447),43446));
+  assert.throws(()=>parseArchiveForm(archiveForm(false).replace('/QA/','https://evil.invalid/QA/'),43446));
+  assert.throws(()=>parseArchiveForm(archiveForm(false).replace('csrf-test',''),43446));
+});
+
+test('archive uses authenticated CSRF form, never re-toggles after success',async()=>{
+  let archived=false,writes=0;
+  const fetcher=async(url,req)=>{
+    const u=new URL(url);
+    if(u.hostname==='api.getquicker.net') return Response.json({IsSuccess:true,Data:'temp-test'});
+    if(u.pathname==='/member/redirect')return new Response('',{status:302,headers:{Location:'/Member/Notifications','Set-Cookie':'site=test; Path=/; Secure'}});
+    assert.equal(req.headers.Cookie,'site=test');
+    if(u.pathname==='/Member/Notifications')return new Response(page(169893));
+    assert.equal(u.pathname,'/QA/AdminQuestion');
+    assert.equal(u.searchParams.get('id'),'43446');
+    if(req.method==='POST'){
+      writes++;
+      assert.equal(u.searchParams.get('handler'),'Archive');
+      assert.equal(req.headers['Content-Type'],'application/x-www-form-urlencoded');
+      assert.equal(new URLSearchParams(req.body).get('__RequestVerificationToken'),'csrf-test');
+      archived=!archived;
+      return new Response('',{status:302,headers:{Location:'/QA/AdminQuestion?id=43446'}});
+    }
+    return new Response(archiveForm(archived));
+  };
+  const c=createFeedbackClient({fetcher});
+  assert.deepEqual(await c.archive(account,43446),{archived:true,changed:true});
+  assert.deepEqual(await c.archive(account,43446),{archived:true,changed:false});
+  assert.equal(writes,1);
+});
+
+test('archive requires confirmed existing action, verified reply and all topic events acknowledged',async(t)=>{
+  const upstream=fake(), s=setup({upstream,allowReply:true});t.after(()=>s.close());
+  let archived=false,writes=0;
+  upstream.archive=async(session,id)=>{assert.equal(id,43446);const changed=!archived;if(changed)writes++;archived=true;return {archived,changed};};
+  await s.manage(account,'enable',{confirmed:true,baseline:169893});
+  upstream.pages={1:{notices:[parsed(169895),parsed(169894),parsed(169893)],next:null}};await s.tick();
+  const input={eventId:'notification:169894',confirmed:true};
+  await assert.rejects(post(s,'archive',{...input,confirmed:false}));
+  await assert.rejects(post(s,'archive',input),/pending/);
+  await post(s,'ack',{eventId:input.eventId});
+  await assert.rejects(post(s,'archive',input),/pending/);
+  await post(s,'ack',{eventId:'notification:169895'});
+  await assert.rejects(post(s,'archive',input),/No verified reply/);
+  await post(s,'reply',{...input,requestId:'unique-reply-archive-01',content:'verified reply'});
+  assert.equal((await post(s,'archive',input)).changed,true);
+  assert.equal((await post(s,'archive',input)).changed,false);
+  assert.equal(writes,1);
+  assert.equal(s.status().pending,0);
 });

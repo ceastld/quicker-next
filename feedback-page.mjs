@@ -19,7 +19,7 @@ export const feedbackHtml = `<!doctype html>
 <h2 id="webhook-title">Webhook 与 API</h2><p id="webhook-state"></p>
 <dl><dt>成功推送</dt><dd id="webhook-delivered"></dd><dt>等待重试</dt><dd id="webhook-retrying"></dd><dt>后端回复权限</dt><dd id="feedback-replies"></dd></dl>
 <p class="hint">Webhook 由服务器管理员配置，仅推送签名事件编号；未配置时仍可通过独立密钥拉取队列。这里不会显示签名密钥、账号令牌或私密回调地址。</p>
-<details><summary>接入接口</summary><ul><li><code>GET /api/v1/feedback/status</code> · 收取状态</li><li><code>GET /api/v1/feedback/events?after=0</code> · 读取待处理事件</li><li><code>GET /api/v1/feedback/topic?eventId=…</code> · 读取原话题</li><li><code>POST /api/v1/feedback/reply</code> · 确认后回复</li><li><code>POST /api/v1/feedback/ack</code> · 确认处理</li></ul><p class="hint">接口使用独立 Bearer 密钥，Webhook 使用 X-Quicker-Timestamp 和 X-Quicker-Signature 验证。</p></details>
+<details><summary>接入接口</summary><ul><li><code>GET /api/v1/feedback/status</code> · 收取状态</li><li><code>GET /api/v1/feedback/events?after=0</code> · 读取待处理事件</li><li><code>GET /api/v1/feedback/topic?eventId=…</code> · 读取原话题</li><li><code>POST /api/v1/feedback/reply</code> · 确认后回复</li><li><code>POST /api/v1/feedback/archive</code> · 归档已处理话题</li><li><code>POST /api/v1/feedback/ack</code> · 确认处理</li></ul><p class="hint">接口使用独立 Bearer 密钥，Webhook 使用 X-Quicker-Timestamp 和 X-Quicker-Signature 验证。</p></details>
 </section>
 <section id="feedback-history" hidden aria-labelledby="history-title"><h2 id="history-title">最近反馈事件</h2><p class="hint">最近 50 条，包含已处理事件。点击话题打开原帖，不会改变队列。</p><div id="feedback-events"></div></section>
 </main></body></html>`;

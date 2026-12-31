@@ -118,7 +118,14 @@ export function parseTopic(source) {
         attachments.add(u.href);
     } catch {}
   }
-  return { title: text(title).replace(/ - Quicker$/, ''), content: text(body).slice(0, 60_000),
+  // Comment notifications sometimes omit SharedAction. The actual discussion
+  // breadcrumb links identify the owning action without relying on the notification.
+  const actionCodes = new Set(nodes.filter(n => n.tag === 'a')
+    .map(n => query(n.attrs.href, '/Share/Actions/Topics')?.get('code'))
+    .filter(code => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(code ?? ''))
+    .map(code => code.toLowerCase()));
+  const actionId = actionCodes.size === 1 ? [...actionCodes][0] : null;
+  return { title: text(title).replace(/ - Quicker$/, ''), actionId, content: text(body).slice(0, 60_000),
     anchors: [...anchors], targets, attachments: [...attachments] };
 }
 

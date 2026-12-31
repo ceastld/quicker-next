@@ -250,3 +250,20 @@ test('archive requires confirmed existing action, verified reply and all topic e
   assert.equal(writes,1);
   assert.equal(s.status().pending,0);
 });
+
+test('nested comment without action ID is bound to the actual action discussion',async(t)=>{
+  const actionId='a9c8d61e-dbab-4d5a-991f-08da410f3c1c';
+  assert.equal(parseTopic('<title>Topic - Quicker</title><body><a href="/Share/Actions/Topics?code='+actionId+'">Discussion</a></body>').actionId,actionId);
+  const upstream=fake(),s=setup({upstream,allowReply:true});t.after(()=>s.close());
+  const topic=await upstream.topic();
+  upstream.topic=async()=>({...topic,actionId:null});
+  upstream.archive=async()=>({archived:true,changed:true});
+  await s.manage(account,'enable',{confirmed:true,baseline:169893});
+  upstream.pages={1:{notices:[{...parsed(169894),actionId:null},parsed(169893)],next:null}};await s.tick();
+  const eventId='notification:169894';
+  await post(s,'reply',{eventId,confirmed:true,requestId:'unique-reply-nested-01',content:'verified reply'});
+  await post(s,'ack',{eventId});
+  await assert.rejects(post(s,'archive',{eventId,confirmed:true}),/Only verified action/);
+  upstream.topic=async()=>({...topic,actionId});
+  assert.equal((await post(s,'archive',{eventId,confirmed:true})).archived,true);
+});

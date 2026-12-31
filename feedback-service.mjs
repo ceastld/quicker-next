@@ -219,7 +219,7 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
     const {eventId, confirmed}=input??{};
     if (confirmed!==true || typeof eventId!=='string') throw fail(400,'Archive requires a confirmed event');
     const {data}=event(eventId);
-    if (data.type!=='topic' || !data.actionId) throw fail(400,'Only action feedback may be archived');
+    if (data.type!=='topic') throw fail(400,'Only action feedback may be archived');
     // Every queued event for the topic must already be handled; ACK itself is not an archive.
     const pending=db.prepare('SELECT id,data FROM events WHERE ack=0').all()
       .some(row=>{const value=unseal(row.id,row.data);return value.type==='topic' && value.topicId===data.topicId;});
@@ -229,6 +229,8 @@ export function createFeedbackService({ owner, apiKey, file = ':memory:', master
       .map(row=>unseal('reply:'+row.id,row.receipt));
     if (!receipts.length) throw fail(409,'No verified reply for this topic');
     const session=grant(), thread=await upstream.topic(session,data.topicId);
+    if ((!data.actionId && !thread.actionId) || (data.actionId && thread.actionId &&
+      data.actionId.toLowerCase()!==thread.actionId.toLowerCase())) throw fail(400,'Only verified action feedback may be archived');
     if (!receipts.some(receipt=>thread.anchors.includes(receipt.id))) throw fail(409,'Verified reply is no longer present');
     const result=await upstream.archive(session,data.topicId);
     if (result.archived!==true) throw fail(409,'Archive not confirmed');
